@@ -40,6 +40,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @keyframes pulse{50%{opacity:.25}}@keyframes flash{from{background:#fff5}}
 @media(prefers-reduced-motion:reduce){.liveline i,.liveline .flash{animation:none}}
 .verdict .btn{border-color:#fff;color:#fff;margin-top:8px}
+.verdict .side{font-size:14px;margin-top:12px;padding-top:10px;border-top:1px solid #fff4}
+.rulepick label{color:#fffc;margin-top:12px}.rulepick select{background:transparent;color:#fff;border:1px solid #fff8}.rulepick option{color:#111}
 .ta{height:440px}
 label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
 select,input{width:100%;font:16px "Instrument Sans",sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -81,7 +83,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
 
   <div class="hero">
     <div class="chart" id="chart"></div>
-    <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div></div>
+    <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="both">Both must agree</option></select></div></div>
   </div>
 
   <div class="cards">
@@ -250,12 +252,21 @@ function analyze(raw,k){
     }
     return {tr,w,tot,open,hist};
   }
-  const S=sim(sig),old=sim(oldSig),L=n-1,open=S.open;
-  const recent=b.slice(-3).map(x=>Math.sign(x.c-x.o));
-  return {n,...S,old,prov:!!open&&open.i===L,last:c[L],time:b[L].t,from:b[s0].t,trend:up(L)?1:dn(L)?-1:0,
-    ma:{10:e10[L],50:e50[L],100:e100[L],200:e200[L]},slope10:e10[L]-e10[L-3],recent,cur:Math.sign(c[L]-b[L].o),atr:A[L],
-    unreal:open?(c[L]-open.e)*open.d/open.risk:0,ago:open?L-open.i:0};
+  const L=n-1,st=(S,trend)=>({...S,trend,prov:!!S.open&&S.open.i===L,ago:S.open?L-S.open.i:0,unreal:S.open?(c[L]-S.open.e)*S.open.d/S.open.risk:0});
+  const RL={ma:st(sim(sig),up(L)?1:dn(L)?-1:0),rsi:st(sim(oldSig),c[L]>e200[L]&&e50[L]>e200[L]?1:c[L]<e200[L]&&e50[L]<e200[L]?-1:0)};
+  return {n,RL,last:c[L],time:b[L].t,from:b[s0].t,rsi:R[L],
+    ma:{10:e10[L],50:e50[L],100:e100[L],200:e200[L]},slope10:e10[L]-e10[L-3],recent:b.slice(-3).map(x=>Math.sign(x.c-x.o)),cur:Math.sign(c[L]-b[L].o),atr:A[L]};
 }
+const RULE_NAMES={ma:'Moving averages',rsi:'RSI pullback',both:'Both must agree'};
+const ruleOf=k=>{const r=store.get('rule.'+k,'ma');return RULE_NAMES[r]?r:'ma'};
+// The state that drives the prediction for the chosen rule. "both" shows a trade only when both rules hold one the same way.
+function pick(a,mode){
+  if(mode!=='both')return {...a.RL[mode],mode};
+  const m=a.RL.ma,r=a.RL.rsi;
+  if(m.open&&r.open&&m.open.d===r.open.d){const x=m.open.i>=r.open.i?m:r;return {...x,prov:m.prov||r.prov,mode}}
+  return {open:null,trend:m.trend===r.trend?m.trend:0,mode};
+}
+const stateWord=s=>s.open?(s.prov?(s.open.d>0?'Buy forming':'Sell forming'):(s.open.d>0?'Buy':'Sell')):s.trend>0?'Leaning buy':s.trend<0?'Leaning sell':'No trend';
 
 /* ---------- rendering ---------- */
 function renderTabs(){$('tabs').innerHTML=Object.entries(PAIRS).map(([k,p])=>`<button type="button" data-k="${k}" aria-pressed="${k===pair}">${p.name}</button>`).join('')}
@@ -285,24 +296,27 @@ function render(){
   $('sess').innerHTML=ss.list.map(s=>`<span class="${s.on?'on':''}">${s.n} ${s.on?'open':'closed'}</span>`).join('')+(ss.overlap?'<span class="on">London–NY overlap</span>':'');
   const hi=newsHold(pair,now),nextHi=relevant().filter(e=>e.impact==='High'&&e.t>now).sort((x,y)=>x.t-y.t)[0];
   const nx=nextHi?`Next big news: ${nextHi.country} ${nextHi.title} in ${fmtIn(nextHi.t-now)}.`:'';
-  const v=$('verdict');
-  const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};
+  const v=$('verdict'),mode=ruleOf(pair),s=a&&!a.err?pick(a,mode):null;
+  const both=s?`<p class="side">${esc(RULE_NAMES.ma)}: <strong>${esc(stateWord(a.RL.ma))}</strong> · ${esc(RULE_NAMES.rsi)}: <strong>${esc(stateWord(a.RL.rsi))}</strong></p>`:'';
+  const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction · ${esc(RULE_NAMES[mode])}</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}${both}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};
+  const lean=d=>mode==='ma'?(d>0?`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it.`:`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it.`)
+    :mode==='rsi'?(d>0?`Uptrend (price and the 50 above the 200). A Buy fires when RSI dips below 40 and turns back up (RSI now ${a.rsi.toFixed(0)}).`:`Downtrend (price and the 50 below the 200). A Sell fires when RSI rises above 60 and turns back down (RSI now ${a.rsi.toFixed(0)}).`)
+    :`Both rules lean ${d>0?'up':'down'}. A ${d>0?'Buy':'Sell'} shows only when both rules are in a ${d>0?'Buy':'Sell'} trade at the same time.`;
   if(!a)set('','Loading…','Fetching live prices.');
   else if(a.err)set('','No data',a.err+' Retrying every minute.');
   else if(ss.closed)set('','Market closed','Spot FX and gold reopen Sunday 17:00 New York time. Weekend gaps can jump past stops.');
   else if(hi)set('stop','Stand aside',`${hi.country} ${hi.title} ${hi.t>now?'in '+fmtIn(hi.t-now):'just released'}. Predictions pause around big news: it overrules the chart.`);
-  else if(a.open&&a.prov){
-    const o=a.open;
+  else if(s.open&&s.prov){
+    const o=s.open;
     set(o.d>0?'lean-up':'lean-dn',(o.d>0?'Buy':'Sell')+' forming',`The live candle meets the ${o.d>0?'Buy':'Sell'} conditions right now. It becomes a signal only if they still hold when this candle closes (see the countdown above). ${nx}`);
   }
-  else if(a.open){
-    const o=a.open;
-    set(o.d>0?'go':'sell',o.d>0?'Buy':'Sell',`Signal confirmed ${a.ago+' candle'+(a.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}, target ${o.tg.toFixed(dg)}. ${nx}`,
+  else if(s.open){
+    const o=s.open;
+    set(o.d>0?'go':'sell',o.d>0?'Buy':'Sell',`Signal confirmed ${s.ago+' candle'+(s.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}, target ${o.tg.toFixed(dg)}. ${nx}`,
       `<p id="pnl"></p><button type="button" class="btn" id="useLv">Use these levels</button>`);
   }
-  else if(a.trend>0)set('lean-up','Leaning buy',`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it. ${nx}`);
-  else if(a.trend<0)set('lean-dn','Leaning sell',`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it. ${nx}`);
-  else set('','No trend','The 50, 100 and 200-candle averages are not stacked in order, so the rule makes no prediction. '+nx);
+  else if(s.trend)set(s.trend>0?'lean-up':'lean-dn',s.trend>0?'Leaning buy':'Leaning sell',lean(s.trend)+' '+nx);
+  else set('','No trend',(mode==='ma'?'The 50, 100 and 200-candle averages are not stacked in order, so the rule makes no prediction. ':mode==='rsi'?'Price and the 50-candle average sit on different sides of the 200, so the rule makes no prediction. ':'The two rules disagree right now, so there is no combined prediction. ')+nx);
 
   const why=$('whyBody'),tb=$('trackBody');
   if(!a||a.err){why.textContent=a?a.err:'Loading…';tb.textContent=why.textContent;return}
@@ -312,14 +326,19 @@ function render(){
     [M[100]>M[200]?1:-1,'100-candle average',`${M[100].toFixed(dg)}: ${M[100]>M[200]?'above':'below'} the 200`],
     [M[50]>M[100]?1:-1,'50-candle average',`${M[50].toFixed(dg)}: ${M[50]>M[100]?'above':'below'} the 100`],
     [a.slope10>0?1:-1,'10-candle average',`${M[10].toFixed(dg)}: price ${a.last>M[10]?'above':'below'} it, ${a.slope10>0?'rising':'falling'} over the last 3 candles`],
-    [a.cur,'Present candle',`${cw(a.cur)} so far; last 3 candles: ${a.recent.map(cw).join(', ')}`]
+    [a.cur,'Present candle',`${cw(a.cur)} so far; last 3 candles: ${a.recent.map(cw).join(', ')}`],
+    [a.rsi>60?1:a.rsi<40?-1:0,'RSI(14)',`${a.rsi.toFixed(1)} (the RSI rule buys when it turns up from under 40 in an uptrend, sells when it turns down from over 60 in a downtrend)`]
   ];
-  why.innerHTML=`<p style="margin:0 0 8px"><strong>Rule: moving-average pullback.</strong> The trend is set by the 50, 100 and 200-candle averages stacked in order. The entry uses the latest candles: after a candle dips to the 10-candle average, the present candle must close back beyond it in the trend's direction. Stop 1.5× the average candle range (now ${esc((1.5*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles.</p><ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
-  const wr=a.tr?Math.round(100*a.w/a.tr):0,df=d=>d.toLocaleDateString([], {day:'numeric',month:'short'});
-  tb.innerHTML=`<p style="margin:0">This rule on ${esc(p.name)} ${esc($('tf').value)} candles since ${esc(df(a.from))}, after an estimated spread:</p>
-  <div class="kpis"><div><b>${a.tr}</b>signals</div><div><b>${a.tr?wr+'%':'–'}</b>won</div><div><b class="${a.tot>0?'ok':'bad'}">${a.tr?fmtR(a.tot):'–'}</b>total</div><div><b>${a.tr?fmtR(a.tot/a.tr):'–'}</b>per signal</div></div>
-  <p style="margin:0 0 8px">${a.tr<15?'Fewer than 15 signals: far too few to judge. ':''}Last results: ${a.hist.slice(-8).map(h=>`<span class="${h.r>0?'ok':'bad'}">${h.d>0?'B':'S'} ${fmtR(h.r)}</span>`).join(', ')||'none yet'}.</p>
-  <p style="margin:0">Previous rule (RSI pullback) over the same candles: ${a.old.tr} signals, ${a.old.tr?Math.round(100*a.old.w/a.old.tr)+'% won, '+fmtR(a.old.tot):'no results'}. A few dozen signals is a small sample either way. 1R is the amount risked per trade.</p>`;
+  const desc={ma:'<strong>Moving averages.</strong> Trend from the 50, 100 and 200-candle averages stacked in order; entry when a candle dips to the 10-candle average and the present candle closes back beyond it in the trend\'s colour.',
+    rsi:'<strong>RSI pullback.</strong> Trend when price and the 50-candle average are on the same side of the 200; entry when RSI turns back from a dip against the trend.',
+    both:'<strong>Both must agree.</strong> A Buy or Sell shows only when the moving-average rule and the RSI rule are in the same trade direction at once. Fewer signals, each backed by both.'};
+  why.innerHTML=`<p style="margin:0 0 8px">${desc[mode]} Stop 1.5× the average candle range (now ${esc((1.5*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles.</p><ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
+  const df=d=>d.toLocaleDateString([], {day:'numeric',month:'short'}),row=(key,S)=>`<tr${key===mode?' style="font-weight:600"':''}><td>${esc(RULE_NAMES[key])}${key===mode?' (in use)':''}</td><td class="n">${S.tr}</td><td class="n">${S.tr?Math.round(100*S.w/S.tr)+'%':'–'}</td><td class="n ${S.tot>0?'ok':'bad'}">${S.tr?fmtR(S.tot):'–'}</td><td class="n">${S.tr?fmtR(S.tot/S.tr):'–'}</td><td>${esc(stateWord(S))}</td></tr>`;
+  const last=(S)=>S.hist.slice(-8).map(h=>`<span class="${h.r>0?'ok':'bad'}">${h.d>0?'B':'S'} ${fmtR(h.r)}</span>`).join(', ')||'none yet';
+  tb.innerHTML=`<p style="margin:0">Both rules on ${esc(p.name)} ${esc($('tf').value)} candles since ${esc(df(a.from))}, side by side, after an estimated spread:</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Signals</th><th>Won</th><th>Total</th><th>Per signal</th><th>Right now</th></tr></thead><tbody>${row('ma',a.RL.ma)}${row('rsi',a.RL.rsi)}</tbody></table></div>
+  <p style="margin:10px 0 4px">Last results, moving averages: ${last(a.RL.ma)}.</p><p style="margin:0 0 8px">Last results, RSI pullback: ${last(a.RL.rsi)}.</p>
+  <p style="margin:0">${Math.min(a.RL.ma.tr,a.RL.rsi.tr)<15?'Under 15 signals is far too few to judge. ':''}Which rule leads can swap from month to month. 1R is the amount risked per trade.</p>`;
 }
 
 function renderCal(){
@@ -379,7 +398,7 @@ function liveLine(){
     (px?`<span class="px${t&&t.changed?' flash':''}">${arrow} ${esc(px.toFixed(p.dg))}</span>`:'')+
     (tr.length>1?`<span>${ch>=0?'+':''}${esc(chU)} in 5 min</span>`:'')+(left?`<span>${esc(left)}</span>`:'');
   if(t)t.changed=false;
-  const pn=$('pnl');if(pn&&a&&a.open&&!a.prov)pn.textContent=`Trade now ${fmtR(a.unreal)} (${a.unreal>=0?'in profit':'losing'}).`;
+  const sp=a&&!a.err?pick(a,ruleOf(pair)):null,pn=$('pnl');if(pn&&sp&&sp.open&&!sp.prov)pn.textContent=`Trade now ${fmtR(sp.unreal)} (${sp.unreal>=0?'in profit':'losing'}).`;
 }
 setInterval(()=>{
   let any=false;
@@ -390,10 +409,10 @@ setInterval(()=>{
 },1000);
 $('verdict').addEventListener('click',e=>{
   if(!e.target.closest('#useLv'))return;
-  const a=ana[pair],o=a&&a.open,dg=PAIRS[pair].dg;if(!o)return;
+  const a=ana[pair],o=a&&!a.err?pick(a,ruleOf(pair)).open:null,dg=PAIRS[pair].dg;if(!o)return;
   $('entry').value=a.last.toFixed(dg);$('stop').value=o.st.toFixed(dg);$('tgt').value=o.tg.toFixed(dg);size();$('entry').scrollIntoView({behavior:'smooth',block:'center'});
 });
-function choose(k){pair=k;store.set('pair',k);renderTabs();loadWidgets();render();renderCal();size()}
+function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);renderTabs();loadWidgets();render();renderCal();size()}
 
 /* ---------- alerts ---------- */
 let alertsOn=store.get('alerts',false),audio=null;const lastSig={};
@@ -411,10 +430,10 @@ function alertState(){
 function alertTick(){
   const now=new Date();
   for(const k of Object.keys(PAIRS)){
-    const a=ana[k],id=a&&a.open&&!a.prov?String(+a.open.t):'none',first=!(k in lastSig);
+    const a=ana[k],sp=a&&!a.err?pick(a,ruleOf(k)):null,o=sp&&sp.open&&!sp.prov?sp.open:null,id=o?String(+o.t):'none',first=!(k in lastSig);
     const watched=$('watchSel').value==='all'||k===pair;
     if(alertsOn&&watched&&!first&&id!=='none'&&id!==lastSig[k]&&!sessions(now).closed&&!newsHold(k,now))
-      notify(`${PAIRS[k].name}: new ${a.open.d>0?'Buy':'Sell'} signal`,`Entry ${a.open.e.toFixed(PAIRS[k].dg)}, stop ${a.open.st.toFixed(PAIRS[k].dg)}, target ${a.open.tg.toFixed(PAIRS[k].dg)}. Size it so a loss is affordable.`);
+      notify(`${PAIRS[k].name}: new ${o.d>0?'Buy':'Sell'} signal (${RULE_NAMES[ruleOf(k)]})`,`Entry ${o.e.toFixed(PAIRS[k].dg)}, stop ${o.st.toFixed(PAIRS[k].dg)}, target ${o.tg.toFixed(PAIRS[k].dg)}. Size it so a loss is affordable.`);
     lastSig[k]=id;
   }
   if(!alertsOn)return;
@@ -478,6 +497,7 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)c
 $('tf').addEventListener('change',()=>{store.set('tf',$('tf').value);for(const k in ana)delete ana[k];for(const k in lastSig)delete lastSig[k];for(const k in bars)delete bars[k];loadWidgets();render();refreshAll()});
 $('win').addEventListener('change',()=>{store.set('win',+$('win').value);renderCal();render()});
 $('watchSel').addEventListener('change',()=>store.set('watch',$('watchSel').value));
+$('ruleSel').addEventListener('change',()=>{store.set('rule.'+pair,$('ruleSel').value);delete lastSig[pair];vHtml='';render();alertTick()});
 for(const id of ['bal','risk','entry','stop','tgt'])$(id).addEventListener('input',size);
 $('tf').value=store.get('tf','1h');$('win').value=String(store.get('win',30));$('watchSel').value=store.get('watch','current');
 $('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',1);

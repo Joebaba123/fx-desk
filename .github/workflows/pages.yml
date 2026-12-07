@@ -1,0 +1,49 @@
+name: Publish FX desk
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/30 * * * *'   # refresh the ForexFactory calendar about every 30 minutes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch ForexFactory calendar
+        run: |
+          for i in 1 2 3; do
+            if curl -sf -A "Mozilla/5.0 (fx-desk)" https://nfs.faireconomy.media/ff_calendar_thisweek.json -o cal.json \
+               && head -c 1 cal.json | grep -q '\['; then
+              { printf 'window.FF_CAL = '; cat cal.json; printf ';\nwindow.FF_CAL_FETCHED = "%s";\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } > calendar.js
+              echo "Calendar updated"
+              break
+            fi
+            echo "Attempt $i failed; waiting"
+            sleep 45
+          done
+          rm -f cal.json
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FX decision desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm trading desk card — states conditions, never promises outcomes.
+   IDEA: a pre-flight checklist pinned beside the live chart.
+   PICTURE: the live TradingView chart, large, with the verdict block beside it.
+   COLOUR and TYPE: white/black with vermilion for "stand aside"; Sofia Sans Condensed + Instrument Sans.
+   LAYOUT: pair tabs, chart + verdict, then checklist, risk sizing, news calendar. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f2ece8);--mute:light-dark(#5f5a57,#a89f99);--line:light-dark(#e2dedb,#2e2623);--card:light-dark(#f6f4f2,#1b1513);--red:#ff4a1c;--go:light-dark(#0b7a4b,#3ccf8e);--warn:light-dark(#a86400,#f2b14a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:28px;margin-bottom:12px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1400px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+.note{color:var(--mute);font-size:14px;max-width:70ch}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs button,.btn{font:600 16px "Instrument Sans",sans-serif;min-height:44px;padding:0 18px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;margin-top:20px}
+.chart{height:min(68vh,640px);min-height:420px;border:1px solid var(--line)}
+.side{display:flex;flex-direction:column;gap:16px}
+.verdict{padding:20px;color:#fff;background:#555}
+.verdict.stop{background:var(--red)}.verdict.go{background:#0b7a4b}.verdict.wait{background:#3b3533}
+.verdict .big{font-size:34px;margin:4px 0 8px}.verdict p{margin:0;font-size:15px}
+.ta{height:430px;border:1px solid var(--line)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{background:var(--card);padding:20px}
+label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
+select,input{width:100%;font:16px "Instrument Sans",sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.checks{list-style:none;padding:0;margin:0}
+.checks li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.checks b{flex:none;width:22px;text-align:center}
+.ok{color:var(--go)}.bad{color:var(--red)}.caution{color:var(--warn)}
+.out{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:clamp(28px,4vw,40px);white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{text-align:right;white-space:nowrap}td.t{white-space:nowrap}
+tr.past{opacity:.45}tr.soon td{background:color-mix(in srgb,var(--red) 14%,transparent)}
+.imp{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.High{background:var(--red)}.Medium{background:#f2a33a}.Low{background:#e8d26a}.Holiday{background:#999}
+.sess{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.sess span{padding:4px 10px;border:1px solid var(--line);font-size:14px}
+.sess span.on{border-color:var(--go);color:var(--go);font-weight:600}
+.warnbox{border-left:6px solid var(--red);padding:12px 16px;background:var(--card);margin-top:16px}
+a{color:inherit}
+.h3{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:22px;margin:0 0 8px}
+.grid6{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;align-items:start}
+.mini{font:600 14px "Instrument Sans",sans-serif;min-height:36px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;margin:2px}
+.mini:hover{border-color:var(--ink)}
+@media(max-width:980px){.grid6{grid-template-columns:repeat(2,minmax(0,1fr))}}
+pre,.scroll{overflow-x:auto}
+@media(max-width:980px){.main{grid-template-columns:minmax(0,1fr)}.grid3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="band">
+  <div class="top">
+    <div>
+      <h1>FX decision desk</h1>
+      <p class="note">Checks whether conditions line up for EUR/USD, GBP/USD and gold. It cannot know the future and is not a buy/sell oracle: most retail CFD accounts lose money, and the final call is always yours.</p>
+    </div>
+    <div class="tabs" id="tabs" role="group" aria-label="Instrument"></div>
+  </div>
+
+  <div class="main">
+    <div class="chart" id="chart"></div>
+    <div class="side">
+      <div class="verdict wait" id="verdict" aria-live="polite"><p>Checking…</p></div>
+      <div class="sess" id="sess"></div>
+      <div class="card" id="autoCard"><h3 class="h3">Automatic chart reading</h3><div id="autoBody" class="note">Loading…</div></div>
+      <div class="ta" id="ta"></div>
+    </div>
+  </div>
+
+  <details class="card" id="dataSet" style="margin-top:20px">
+    <summary><strong>Live data settings</strong> <span class="note" id="dataSum"></span></summary>
+    <div class="grid3" style="margin-top:8px">
+      <div>
+        <label for="src">Price source</label>
+        <select id="src"><option value="oanda">OANDA (free demo account)</option><option value="td">Twelve Data (free key)</option></select>
+        <label for="acct">OANDA account type</label>
+        <select id="acct"><option value="practice">Practice / demo</option><option value="live">Live</option></select>
+      </div>
+      <div>
+        <label for="apiKey">API token or key</label>
+        <input id="apiKey" type="password" autocomplete="off" spellcheck="false">
+        <label for="tf">Timeframe analysed</label>
+        <select id="tf"><option value="15m">15 minutes</option><option value="1h" selected>1 hour</option><option value="4h">4 hours</option></select>
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input id="auto" type="checkbox" style="width:22px;min-height:22px" checked> Fill the technical reading automatically</label>
+        <button type="button" class="btn" id="saveData" style="margin-top:12px">Save and connect</button>
+      </div>
+      <div class="note">
+        <p style="margin-top:12px"><strong>OANDA:</strong> open a free demo account at oanda.com, then in the account area go to <em>Manage API Access</em> and generate a token. Use a <strong>demo</strong> token: this page only reads prices, but a live token can place real trades, so never share it.</p>
+        <p><strong>Twelve Data:</strong> sign up free at twelvedata.com and copy your API key (800 requests a day; the page refreshes every 10 minutes to stay inside it).</p>
+        <p>The key is saved only in this browser on this device. Each friend uses their own.</p>
+      </div>
+    </div>
+  </details>
+</div>
+
+<div class="band">
+  <div class="grid3">
+    <div class="card">
+      <h2>Your reading</h2>
+      <label for="taRead">Technical reading (filled automatically when live data is connected; otherwise copy the TradingView gauge)</label>
+      <select id="taRead">
+        <option value="2">Strong buy</option><option value="1">Buy</option>
+        <option value="0" selected>Neutral</option>
+        <option value="-1">Sell</option><option value="-2">Strong sell</option>
+      </select>
+      <label for="bias">Fundamental bias (rate-path view)</label>
+      <select id="bias">
+        <option value="1">Bullish</option><option value="0">Neutral</option><option value="-1">Bearish</option>
+      </select>
+      <p class="note" id="biasNote"></p>
+      <label for="win">Stay out this many minutes before high-impact news</label>
+      <select id="win"><option>15</option><option selected>30</option><option>60</option></select>
+    </div>
+    <div class="card">
+      <h2>Checklist</h2>
+      <ul class="checks" id="checks"></ul>
+    </div>
+    <div class="card">
+      <h2>Position size</h2>
+      <label for="bal">Account balance (USD)</label><input id="bal" type="number" inputmode="decimal" value="1000">
+      <label for="risk">Risk per trade (%)</label><input id="risk" type="number" inputmode="decimal" step="0.1" value="1">
+      <label for="entry">Entry price</label><input id="entry" type="number" inputmode="decimal" step="any">
+      <label for="stop">Stop-loss price</label><input id="stop" type="number" inputmode="decimal" step="any">
+      <label for="tgt">Target price</label><input id="tgt" type="number" inputmode="decimal" step="any">
+      <p style="margin:16px 0 0"><span class="out" id="lots">–</span></p>
+      <p class="note" id="sizeNote"></p>
+    </div>
+  </div>
+</div>
+
+<div class="band">
+  <h2>This week's news (ForexFactory)</h2>
+  <p class="note" id="calNote"></p>
+  <div class="scroll"><table class="stack" id="cal"><thead><tr><th>When (your time)</th><th>Cur.</th><th>Impact</th><th>Event</th><th>Forecast</th><th>Previous</th><th>Starts in</th></tr></thead><tbody></tbody></table></div>
+  <div class="warnbox">
+    <strong>How professionals use this.</strong> Price moves on the <em>surprise</em> versus forecast, not the number itself, and spreads widen sharply in the minutes around red-impact releases (FOMC, CPI, NFP, ECB, BoE). Many desks simply do not hold new positions through them. Check the actual result on <a href="https://www.forexfactory.com/calendar">forexfactory.com/calendar</a> after release.
+  </div>
+</div>
+
+<div class="band">
+  <h2>Alerts</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3 class="h3">On this page</h3>
+      <p class="note">Pings with a notification and a sound when a pair you watch flips to "Conditions line up", and 30 minutes before high-impact news. Works while this tab stays open.</p>
+      <button type="button" class="btn" id="alertBtn">Turn on alerts</button>
+      <p class="note" id="alertState"></p>
+      <label for="watchSel">Watch for setups on</label>
+      <select id="watchSel"><option value="current">The pair on screen</option><option value="all">All three pairs</option></select>
+      <p class="note">Each pair uses the gauge reading and bias you last set for it, so update the gauge when you look at the chart.</p>
+    </div>
+    <div class="card">
+      <h3 class="h3">From Windows</h3>
+      <p class="note">"Start FX Desk.bat" also shows a Windows notification 30 and 5 minutes before every high-impact USD, EUR and GBP release, even with the browser closed. Keep its black window open (you can minimise it).</p>
+    </div>
+    <div class="card">
+      <h3 class="h3">On your phone (TradingView)</h3>
+      <ol class="note" style="padding-left:18px;margin:0">
+        <li>Make a free account at <a href="https://www.tradingview.com">tradingview.com</a> and install the TradingView app.</li>
+        <li>Open the chart for EURUSD, GBPUSD or XAUUSD.</li>
+        <li>Press <strong>Alt + A</strong> (or the alarm-clock icon). Set the condition: price crossing a level you choose, or an indicator such as RSI crossing 30 or 70.</li>
+        <li>Tick <strong>Notify in app</strong>, then <strong>Create</strong>. The free plan allows a small number of active alerts.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="warnbox" id="banner" hidden></div>
+</div>
+
+<div class="band">
+  <h2>Call tracker</h2>
+  <p class="note">TJR, fxalexg and other trading educators don't publish a live, verified trade feed, so nothing can copy them automatically. Log the calls they post here, and record how each ended. Over 20–30 calls you'll see each trader's real win rate and whether following them actually makes money. For audited copy trading, regulated platforms such as eToro CopyTrader or MT5 Signals publish verified track records.</p>
+  <form id="callForm" class="grid6">
+    <div><label for="cTrader">Trader</label><input id="cTrader" list="traderList" required placeholder="e.g. TJR"><datalist id="traderList"></datalist></div>
+    <div><label for="cPair">Pair</label><select id="cPair"><option>EURUSD</option><option>GBPUSD</option><option>XAUUSD</option></select></div>
+    <div><label for="cDir">Direction</label><select id="cDir"><option>Buy</option><option>Sell</option></select></div>
+    <div><label for="cEntry">Entry</label><input id="cEntry" type="number" step="any" required></div>
+    <div><label for="cStop">Stop</label><input id="cStop" type="number" step="any" required></div>
+    <div><label for="cTgt">Target</label><input id="cTgt" type="number" step="any" required></div>
+    <div><button class="btn" type="submit" style="margin-top:34px;width:100%">Add call</button></div>
+  </form>
+  <p class="note" id="formErr"></p>
+  <div class="scroll" style="margin-top:12px"><table class="stack" id="stats"><thead><tr><th>Trader</th><th>Closed calls</th><th>Win rate</th><th>Total R</th><th>Average R</th><th>Open</th></tr></thead><tbody></tbody></table></div>
+  <div class="scroll" style="margin-top:20px"><table class="stack" id="calls"><thead><tr><th>Logged</th><th>Trader</th><th>Call</th><th>Entry / stop / target</th><th>Result</th><th>Remove</th></tr></thead><tbody></tbody></table></div>
+  <p class="note">R is profit or loss in units of the risk taken: hitting the stop is −1R, hitting a 2:1 target is +2R. Calls are stored in this browser only.</p>
+</div>
+
+<script src="calendar.js"></script>
+<script>
+{
+const PAIRS={
+  EURUSD:{name:'EUR/USD',tv:'OANDA:EURUSD',cur:['EUR','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 EUR)',def:[1.0790,1.0760,1.0850],bias:-1,
+    why:'As of 7 Dec 2026: dollar index at a 21-month high, markets see the Fed hiking more credibly than the ECB; EUR/USD near 1.08 in a downtrend. Re-check after FOMC (9 Dec) and ECB (17 Dec).'},
+  GBPUSD:{name:'GBP/USD',tv:'OANDA:GBPUSD',cur:['GBP','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 GBP)',def:[1.2960,1.2920,1.3040],bias:-1,
+    why:'As of 7 Dec 2026: lower highs since late August, 20-month low near 1.296; the move is dollar-driven (EUR/GBP flat). Re-check after FOMC (9 Dec), UK CPI (~16 Dec) and BoE (17 Dec).'},
+  XAUUSD:{name:'Gold',tv:'OANDA:XAUUSD',cur:['USD'],pip:1,unit:'dollars',per:100,lot:'lots of 100 oz',def:[3750,3720,3810],bias:-1,
+    why:'As of 7 Dec 2026: three straight monthly losses, Fed hiking, 10-year yields near 5%. Central-bank buying still supports dips. Re-check after FOMC (9 Dec) and US CPI.'}
+};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('fxdesk.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('fxdesk.'+k,JSON.stringify(v))}catch(e){}}};
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+let pair=store.get('pair','EURUSD');if(!PAIRS[pair])pair='EURUSD';
+
+function widget(el,src,cfg){
+  el.innerHTML='';
+  const box=document.createElement('div');box.className='tradingview-widget-container';box.style.height='100%';
+  const w=document.createElement('div');w.className='tradingview-widget-container__widget';w.style.height='100%';
+  const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/'+src;s.async=true;s.textContent=JSON.stringify(cfg);
+  box.append(w,s);el.append(box);
+}
+function loadWidgets(){
+  const p=PAIRS[pair],th=dark()?'dark':'light';
+  widget($('chart'),'embed-widget-advanced-chart.js',{autosize:true,symbol:p.tv,interval:'60',timezone:'exchange',theme:th,style:'1',locale:'en',allow_symbol_change:false,hide_side_toolbar:false,studies:['STD;RSI','STD;MACD']});
+  widget($('ta'),'embed-widget-technical-analysis.js',{interval:'1h',width:'100%',height:'100%',isTransparent:true,symbol:p.tv,showIntervalTabs:true,displayMode:'single',locale:'en',colorTheme:th});
+}
+
+function renderTabs(){
+  $('tabs').innerHTML=Object.entries(PAIRS).map(([k,p])=>`<button type="button" data-k="${k}" aria-pressed="${k===pair}">${p.name}</button>`).join('');
+}
+function choose(k){
+  pair=k;store.set('pair',k);renderTabs();
+  const p=PAIRS[k],sv=store.get('in.'+k,null);
+  $('bias').value=String(store.get('bias.'+k,p.bias));$('biasNote').textContent=p.why;
+  $('taRead').value=String(store.get('ta.'+k,0));
+  const [e,s,t]=sv||p.def;$('entry').value=e;$('stop').value=s;$('tgt').value=t;
+  loadWidgets();renderAuto();size();evaluate();renderCal();
+}
+
+function size(){
+  const p=PAIRS[pair],bal=+$('bal').value,r=+$('risk').value,e=+$('entry').value,s=+$('stop').value,t=+$('tgt').value;
+  store.set('bal',bal);store.set('risk',r);store.set('in.'+pair,[e,s,t]);
+  const dist=Math.abs(e-s)/p.pip;
+  if(!(bal>0&&r>0&&dist>0)){$('lots').textContent='–';$('sizeNote').textContent='Enter balance, risk, entry and stop.';return null}
+  const amt=bal*r/100,lots=amt/(dist*p.per),rr=t?Math.abs(t-e)/Math.abs(e-s):0;
+  $('lots').textContent=lots.toFixed(2)+' lots';
+  $('sizeNote').textContent=`Risking $${amt.toFixed(2)} over ${dist.toFixed(p.pip<1?1:2)} ${p.unit} to the stop, in ${p.lot}. Reward-to-risk ${rr?rr.toFixed(2)+' : 1':'n/a'}.`+(lots<0.01?' Below the usual 0.01-lot minimum: widen nothing, trade smaller or skip.':'');
+  return {r,rr};
+}
+
+function sessions(now){
+  const hr=tz=>{const f=new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',weekday:'short',hour12:false}).formatToParts(now);const g=t=>f.find(x=>x.type===t).value;return {h:+g('hour')%24+ +g('minute')/60,d:g('weekday')}};
+  const ny=hr('America/New_York');
+  const closed=(ny.d==='Sat')||(ny.d==='Fri'&&ny.h>=17)||(ny.d==='Sun'&&ny.h<17);
+  const list=[['Sydney','Australia/Sydney'],['Tokyo','Asia/Tokyo'],['London','Europe/London'],['New York','America/New_York']].map(([n,tz])=>{const x=hr(tz);return {n,on:!closed&&x.h>=8&&x.h<17&&x.d!=='Sat'&&x.d!=='Sun'}});
+  return {closed,list,overlap:list[2].on&&list[3].on};
+}
+
+function events(){return Array.isArray(window.FF_CAL)?window.FF_CAL.map(e=>({...e,t:new Date(e.date)})).filter(e=>!isNaN(e.t)):[]}
+function relevant(){const c=PAIRS[pair].cur;return events().filter(e=>c.includes(e.country))}
+function fmtIn(ms){if(ms<0)return 'done';const m=Math.round(ms/60000);if(m<60)return m+'m';const h=Math.floor(m/60);return h<48?h+'h '+(m%60)+'m':Math.round(h/24)+' days'}
+
+function evaluate(){
+  const now=new Date(),p=PAIRS[pair],ss=sessions(now),win=+$('win').value*60000;
+  $('sess').innerHTML=ss.list.map(s=>`<span class="${s.on?'on':''}">${s.n} ${s.on?'open':'closed'}</span>`).join('')+(ss.overlap?'<span class="on">London–NY overlap: peak liquidity</span>':'');
+  const ev=relevant(),haveCal=Array.isArray(window.FF_CAL);
+  const hi=ev.filter(e=>e.impact==='High'&&e.t-now>-15*60000&&e.t-now<win).sort((a,b)=>a.t-b.t)[0];
+  const nextHi=ev.filter(e=>e.impact==='High'&&e.t>now).sort((a,b)=>a.t-b.t)[0];
+  const med=ev.filter(e=>e.impact==='Medium'&&e.t-now>-10*60000&&e.t-now<win).sort((a,b)=>a.t-b.t)[0];
+  const ta=+$('taRead').value,bias=+$('bias').value,sz=size();
+  const dir=ta>0&&bias>0?'long':ta<0&&bias<0?'short':null;
+  const checks=[
+    [!ss.closed,'Market is open',ss.closed?'Weekend close: no new positions.':'Spot FX and gold are trading.'],
+    [haveCal?!hi:null,'No high-impact news inside your window',!haveCal?(location.protocol==='file:'?'Calendar not loaded: run "Start FX Desk.bat".':'Calendar not loaded yet: it refreshes about every 30 minutes.'):hi?`${hi.country} ${hi.title} ${hi.t>now?'in '+fmtIn(hi.t-now):'just released'}.`:nextHi?`Next: ${nextHi.country} ${nextHi.title} in ${fmtIn(nextHi.t-now)}.`:'None left this week.'],
+    [med?'warn':true,'No medium-impact news close by',med?`${med.country} ${med.title} in ${fmtIn(med.t-now)}: expect wider spreads.`:'Clear.'],
+    [ta!==0,'Technical gauge has a direction',['Strong sell','Sell','Neutral','Buy','Strong buy'][ta+2]+' (as you read it from TradingView).'],
+    [dir!==null,'Technicals agree with your fundamental bias',dir?`Both point ${dir}.`:'They disagree or one is neutral: most losses start here.'],
+    [sz?sz.r<=2:null,'Risk per trade at or below 2%',sz?sz.r+'% of balance.':'Fill in the position size.'],
+    [sz?sz.rr>=1.5:null,'Reward is at least 1.5× risk',sz&&sz.rr?sz.rr.toFixed(2)+' : 1':'Set a target.'],
+    [ss.overlap||ss.list[2].on||ss.list[3].on?true:'warn','Liquid session',ss.overlap?'London–New York overlap.':ss.list[2].on||ss.list[3].on?'London or New York open.':'Asian hours: thinner for these pairs.']
+  ];
+  $('checks').innerHTML=checks.map(([ok,t,d])=>`<li><b class="${ok===true?'ok':ok==='warn'?'caution':'bad'}">${ok===true?'✓':ok==='warn'?'!':ok===null?'?':'✕'}</b><span><strong>${esc(t)}</strong><br><span class="note">${esc(d)}</span></span></li>`).join('');
+  const hard=checks.filter(c=>c[0]===false||c[0]===null).length;
+  const v=$('verdict');
+  if(ss.closed){v.className='verdict wait';v.innerHTML='<p>'+esc(p.name)+'</p><div class="big">Market closed</div><p>Reopens Sunday 17:00 New York time. Weekend gaps can jump straight past stops.</p>'}
+  else if(hi){v.className='verdict stop';v.innerHTML=`<p>${esc(p.name)}</p><div class="big">Stand aside</div><p>${esc(hi.country+' '+hi.title)} ${hi.t>now?'in '+fmtIn(hi.t-now):'just released'}. Spreads and slippage spike around red-impact news.</p>`}
+  else if(hard===0&&dir){v.className='verdict go';v.innerHTML=`<p>${esc(p.name)}</p><div class="big">Conditions line up ${dir==='long'?'for a long':'for a short'}</div><p>Every check passes. That is a setup, not a guarantee: keep the stop where you sized it.</p>`}
+  else{v.className='verdict wait';v.innerHTML=`<p>${esc(p.name)}</p><div class="big">No setup — wait</div><p>${hard} check${hard===1?'':'s'} not met. Waiting is a position too.</p>`}
+}
+
+function renderCal(){
+  const now=new Date(),body=$('cal').tBodies[0];
+  if(!Array.isArray(window.FF_CAL)){
+    $('calNote').innerHTML=location.protocol!=='file:'?'Calendar not loaded yet: the site refreshes it from ForexFactory about every 30 minutes. Meanwhile see <a href="https://www.forexfactory.com/calendar">forexfactory.com/calendar</a>.':'Calendar not loaded yet. Double-click <strong>Start FX Desk.bat</strong> in this folder: it fetches the ForexFactory feed every 15 minutes. Or open <a href="https://www.forexfactory.com/calendar">forexfactory.com/calendar</a>.';
+    body.innerHTML='';return;
+  }
+  const f=window.FF_CAL_FETCHED?new Date(window.FF_CAL_FETCHED):null;
+  $('calNote').textContent=`Showing ${PAIRS[pair].cur.join(' and ')} events, medium and high impact.`+(f?` Feed updated ${f.toLocaleString()}.`:'');
+  const win=+$('win').value*60000;
+  body.innerHTML=relevant().filter(e=>e.impact==='High'||e.impact==='Medium').sort((a,b)=>a.t-b.t).map(e=>{
+    const d=e.t-now,cls=d<0?'past':(e.impact==='High'&&d<win)?'soon':'';
+    return `<tr class="${cls}"><td class="t">${esc(e.t.toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</td><td>${esc(e.country)}</td><td><span class="imp ${esc(e.impact)}"></span>${esc(e.impact)}</td><td>${esc(e.title)}</td><td class="n">${esc(e.forecast)}</td><td class="n">${esc(e.previous)}</td><td class="n">${esc(fmtIn(d))}</td></tr>`;
+  }).join('')||'<tr><td colspan="7">No medium or high impact events for these currencies this week.</td></tr>';
+}
+
+function reloadCal(){
+  const s=document.createElement('script');s.src='calendar.js?t='+Date.now();
+  s.onload=()=>{s.remove();renderCal();evaluate()};s.onerror=()=>s.remove();document.body.append(s);
+}
+
+/* ---------- automatic chart reading ---------- */
+const SRC={oanda:{EURUSD:'EUR_USD',GBPUSD:'GBP_USD',XAUUSD:'XAU_USD'},td:{EURUSD:'EUR/USD',GBPUSD:'GBP/USD',XAUUSD:'XAU/USD'}};
+const TF={'15m':['M15','15min'],'1h':['H1','1h'],'4h':['H4','4h']};
+const ana={};let anaTimer=null;
+const cfg=()=>({src:store.get('src','oanda'),acct:store.get('acct','practice'),key:store.get('key',''),tf:store.get('tf','1h'),auto:store.get('auto',true)});
+async function candles(k){
+  const c=cfg();
+  if(c.src==='oanda'){
+    const host=c.acct==='live'?'https://api-fxtrade.oanda.com':'https://api-fxpractice.oanda.com';
+    const r=await fetch(`${host}/v3/instruments/${SRC.oanda[k]}/candles?granularity=${TF[c.tf][0]}&count=300&price=M`,{headers:{Authorization:'Bearer '+c.key}});
+    if(!r.ok)throw new Error(r.status===401?'OANDA rejected the token (check it, and the practice/live setting).':'OANDA error '+r.status+'.');
+    const j=await r.json();
+    return j.candles.map(x=>({t:new Date(x.time),h:+x.mid.h,l:+x.mid.l,c:+x.mid.c}));
+  }
+  const r=await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(SRC.td[k])}&interval=${TF[c.tf][1]}&outputsize=300&timezone=UTC&apikey=${encodeURIComponent(c.key)}`);
+  const j=await r.json();
+  if(j.status==='error'||!Array.isArray(j.values))throw new Error('Twelve Data: '+(j.message||'no data')+'.');
+  return j.values.slice().reverse().map(x=>({t:new Date(x.datetime.replace(' ','T')+'Z'),h:+x.high,l:+x.low,c:+x.close}));
+}
+const ema=(a,n)=>{const k=2/(n+1),o=[];a.forEach((v,i)=>o.push(i?v*k+o[i-1]*(1-k):v));return o};
+function rsi(c,n=14){let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d}g/=n;l/=n;for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n}return l===0?100:100-100/(1+g/l)}
+function atr(b,n=14){const tr=b.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-b[i-1].c),Math.abs(x.l-b[i-1].c)):x.h-x.l);let a=tr.slice(1,n+1).reduce((s,v)=>s+v,0)/n;for(let i=n+1;i<tr.length;i++)a=(a*(n-1)+tr[i])/n;return a}
+function analyze(b,k){
+  const c=b.map(x=>x.c),last=c.at(-1),dg=k==='XAUUSD'?2:5;
+  const e20=ema(c,20).at(-1),e50=ema(c,50).at(-1),e200=ema(c,200).at(-1);
+  const e12=ema(c,12),e26=ema(c,26),macd=e12.map((v,i)=>v-e26[i]),hist=macd.at(-1)-ema(macd,9).at(-1);
+  const r=rsi(c),a=atr(b);
+  const parts=[
+    [last>e200?1:-1,'Long-term trend',`price ${last>e200?'above':'below'} the 200 EMA (${e200.toFixed(dg)})`],
+    [e20>e50?1:-1,'Short-term trend',`20 EMA ${e20>e50?'above':'below'} the 50 EMA`],
+    [hist>0?1:-1,'Momentum',`MACD histogram ${hist>0?'positive':'negative'}`],
+    [r>55?1:r<45?-1:0,'RSI(14)',r.toFixed(1)+(r>70?' (overbought: late to buy)':r<30?' (oversold: late to sell)':'')]
+  ];
+  const s=parts.reduce((t,p)=>t+p[0],0);
+  return {level:s>=3?2:s===2?1:s<=-3?-2:s===-2?-1:0,score:s,parts,last,atr:a,rsi:r,dg,time:b.at(-1).t};
+}
+function renderAuto(){
+  const c=cfg(),a=ana[pair],el=$('autoBody');
+  $('dataSum').textContent=c.key?`· ${c.src==='oanda'?'OANDA':'Twelve Data'}, ${c.tf} candles`:'· not connected';
+  const live=c.key&&c.auto&&a&&!a.err;$('taRead').disabled=!!live;
+  if(!c.key){el.innerHTML='Not connected. Open <strong>Live data settings</strong> below the chart and add a free OANDA demo token, and the desk will read the chart for you.';return}
+  if(!a){el.textContent='Fetching prices…';return}
+  if(a.err){el.textContent=a.err;return}
+  const words=['Strong sell','Sell','Neutral','Buy','Strong buy'][a.level+2],sg=Math.sign(a.level);
+  const lv=sg?{e:a.last,s:a.last-sg*1.5*a.atr,t:a.last+sg*3*a.atr}:null;
+  el.innerHTML=`<p class="out" style="margin:0;color:${a.level>0?'var(--go)':a.level<0?'var(--red)':'var(--ink)'}">${words}</p>
+  <p style="margin:2px 0 8px">Score ${a.score>0?'+':''}${a.score} of ±4 on ${esc(c.tf)} candles · last ${esc(a.last.toFixed(a.dg))} · ${esc(a.time.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</p>
+  <ul class="checks">${a.parts.map(([v,t,d])=>`<li><b class="${v>0?'ok':v<0?'bad':''}">${v>0?'▲':v<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>
+  ${lv?`<p style="margin:10px 0 6px">Volatility-based levels: stop 1.5× ATR (${esc((1.5*a.atr).toFixed(a.dg))}) away, target 2× the risk.</p><button type="button" class="btn" id="useLv">Put ${esc(lv.e.toFixed(a.dg))} / ${esc(lv.s.toFixed(a.dg))} / ${esc(lv.t.toFixed(a.dg))} in the calculator</button>`:'<p style="margin:10px 0 0">Indicators disagree: no direction to size.</p>'}
+  <p style="margin:8px 0 0">An indicator summary, not a prediction. Compare it with TradingView's gauge below.</p>`;
+  if(lv)$('useLv').onclick=()=>{$('entry').value=lv.e.toFixed(a.dg);$('stop').value=lv.s.toFixed(a.dg);$('tgt').value=lv.t.toFixed(a.dg);evaluate();$('entry').scrollIntoView({behavior:'smooth',block:'center'})};
+}
+async function refreshAll(){
+  const c=cfg();clearTimeout(anaTimer);
+  if(c.key){
+    for(const k of Object.keys(PAIRS)){
+      try{ana[k]=analyze(await candles(k),k);if(c.auto)store.set('ta.'+k,ana[k].level)}
+      catch(e){ana[k]={err:e.message==='Failed to fetch'?'Could not reach the price server (offline, or blocked).':e.message}}
+    }
+    if(c.auto&&ana[pair]&&!ana[pair].err)$('taRead').value=String(ana[pair].level);
+    anaTimer=setTimeout(refreshAll,(c.src==='td'?10:2)*60000);
+  }
+  renderAuto();evaluate();alertTick();
+}
+function loadDataForm(){const c=cfg();$('src').value=c.src;$('acct').value=c.acct;$('apiKey').value=c.key;$('tf').value=c.tf;$('auto').checked=c.auto;$('acct').disabled=c.src!=='oanda';if(!c.key)$('dataSet').open=true}
+$('src').addEventListener('change',()=>{$('acct').disabled=$('src').value!=='oanda'});
+$('saveData').addEventListener('click',()=>{
+  store.set('src',$('src').value);store.set('acct',$('acct').value);store.set('key',$('apiKey').value.trim());store.set('tf',$('tf').value);store.set('auto',$('auto').checked);
+  for(const k in ana)delete ana[k];renderAuto();refreshAll();
+});
+
+/* ---------- alerts ---------- */
+function quickCheck(k){
+  const p=PAIRS[k],now=new Date(),ss=sessions(now),win=+$('win').value*60000;
+  if(ss.closed||!Array.isArray(window.FF_CAL))return {go:false};
+  const hi=events().some(e=>p.cur.includes(e.country)&&e.impact==='High'&&e.t-now>-15*60000&&e.t-now<win);
+  const ta=+store.get('ta.'+k,0),bias=+store.get('bias.'+k,p.bias);
+  const dir=ta>0&&bias>0?'long':ta<0&&bias<0?'short':null;
+  const [e,s,t]=store.get('in.'+k,p.def),r=+store.get('risk',1),rr=Math.abs(t-e)/Math.abs(e-s);
+  return {go:!hi&&!!dir&&r<=2&&rr>=1.5,dir};
+}
+let alertsOn=store.get('alerts',false),audio=null;const lastState={};
+function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}}
+function notify(title,body){
+  const b=$('banner');b.hidden=false;b.innerHTML=`<strong>${esc(title)}</strong><br>${esc(body)} <span class="note">(${esc(new Date().toLocaleTimeString())})</span>`;
+  beep();
+  try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body})}catch(e){}
+  const old=document.title;document.title='● '+title;setTimeout(()=>document.title=old,8000);
+}
+function alertState(){
+  const perm=window.Notification?Notification.permission:'unsupported';
+  $('alertBtn').textContent=alertsOn?'Turn off alerts':'Turn on alerts';
+  $('alertState').textContent=!alertsOn?'Alerts are off.':perm==='granted'?'On: desktop notifications and sound.':'On: sound and an on-page banner only (the browser did not allow desktop notifications for this file).';
+}
+function alertTick(){
+  if(!alertsOn)return;
+  const keys=$('watchSel').value==='all'?Object.keys(PAIRS):[pair];
+  for(const k of keys){
+    const st=quickCheck(k),key=st.go?st.dir:'no';
+    if(st.go&&lastState[k]!==undefined&&lastState[k]!==key)notify(`${PAIRS[k].name}: conditions line up for a ${st.dir}`,'Every check on the desk passes. Look at the chart before deciding; this is a setup, not a guarantee.');
+    lastState[k]=key;
+  }
+  const now=new Date(),sent=store.get('sentNews',{});
+  for(const e of events()){
+    if(e.impact!=='High'||!['USD','EUR','GBP'].includes(e.country))continue;
+    const d=e.t-now,id=e.date+'|'+e.country+'|'+e.title;
+    if(d>0&&d<=30*60000&&!sent[id]){sent[id]=1;notify(`High-impact news in ${Math.round(d/60000)} min`,`${e.country} ${e.title}. Avoid opening ${e.country==='USD'?'any of the three':e.country} trades around it.`)}
+  }
+  store.set('sentNews',sent);
+}
+$('alertBtn').addEventListener('click',async()=>{
+  alertsOn=!alertsOn;store.set('alerts',alertsOn);
+  if(alertsOn){
+    try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();await audio.resume()}catch(e){}
+    try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}
+    beep();
+  }
+  alertState();alertTick();
+});
+$('watchSel').addEventListener('change',()=>{store.set('watch',$('watchSel').value);alertTick()});
+$('watchSel').value=store.get('watch','current');
+
+/* ---------- call tracker ---------- */
+let calls=store.get('calls',[]);
+const callR=c=>{const risk=Math.abs(c.entry-c.stop),sg=c.dir==='Buy'?1:-1;if(c.res==null||!risk)return null;const exit=c.res==='target'?c.tgt:c.res==='stop'?c.stop:c.res==='be'?c.entry:+c.res;return sg*(exit-c.entry)/risk};
+function renderCalls(){
+  store.set('calls',calls);
+  const by={};for(const c of calls){(by[c.trader]=by[c.trader]||[]).push(c)}
+  $('traderList').innerHTML=Object.keys(by).map(t=>`<option value="${esc(t)}">`).join('');
+  $('stats').tBodies[0].innerHTML=Object.entries(by).map(([t,cs])=>{
+    const rs=cs.map(callR).filter(r=>r!=null),w=rs.filter(r=>r>0).length,tot=rs.reduce((a,b)=>a+b,0);
+    return `<tr><td>${esc(t)}</td><td class="n">${rs.length}</td><td class="n">${rs.length?Math.round(100*w/rs.length)+'%':'–'}</td><td class="n ${tot>0?'ok':tot<0?'bad':''}">${rs.length?(tot>0?'+':'')+tot.toFixed(1)+'R':'–'}</td><td class="n">${rs.length?(tot/rs.length).toFixed(2)+'R':'–'}</td><td class="n">${cs.length-rs.length}</td></tr>`;
+  }).join('')||'<tr><td colspan="6">No calls logged yet.</td></tr>';
+  $('calls').tBodies[0].innerHTML=calls.slice().reverse().map(c=>{
+    const r=callR(c);
+    const res=r==null?`<button class="mini" data-act="target" data-id="${c.id}">Hit target</button><button class="mini" data-act="stop" data-id="${c.id}">Hit stop</button><button class="mini" data-act="be" data-id="${c.id}">Breakeven</button><button class="mini" data-act="exit" data-id="${c.id}">Closed at…</button>`:`<strong class="${r>0?'ok':r<0?'bad':''}">${r>0?'+':''}${r.toFixed(2)}R</strong> <button class="mini" data-act="undo" data-id="${c.id}">Undo</button>`;
+    return `<tr><td class="t">${esc(new Date(c.ts).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</td><td>${esc(c.trader)}</td><td>${esc(c.dir+' '+c.pair)}</td><td class="t">${esc(c.entry)} / ${esc(c.stop)} / ${esc(c.tgt)}</td><td>${res}</td><td><button class="mini" data-act="del" data-id="${c.id}" aria-label="Remove call">✕</button></td></tr>`;
+  }).join('')||'<tr><td colspan="6">Log a call above when a trader posts one.</td></tr>';
+}
+$('callForm').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const c={id:Date.now(),ts:Date.now(),trader:$('cTrader').value.trim(),pair:$('cPair').value,dir:$('cDir').value,entry:+$('cEntry').value,stop:+$('cStop').value,tgt:+$('cTgt').value,res:null};
+  const okSide=c.dir==='Buy'?c.stop<c.entry&&c.entry<c.tgt:c.tgt<c.entry&&c.entry<c.stop;
+  if(!c.trader||!okSide){$('formErr').textContent=c.dir==='Buy'?'For a buy, the stop must be below entry and the target above it.':'For a sell, the stop must be above entry and the target below it.';return}
+  $('formErr').textContent='';calls.push(c);renderCalls();
+  for(const id of ['cEntry','cStop','cTgt'])$(id).value='';
+});
+$('calls').addEventListener('click',ev=>{
+  const b=ev.target.closest('button[data-act]');if(!b)return;
+  const c=calls.find(x=>x.id===+b.dataset.id);if(!c)return;
+  const a=b.dataset.act;
+  if(a==='del'){calls=calls.filter(x=>x!==c)}
+  else if(a==='undo'){c.res=null}
+  else if(a==='exit'){
+    const cell=b.parentElement;cell.innerHTML=`<input class="exitIn" type="number" step="any" aria-label="Exit price" style="width:120px;min-height:36px"> <button class="mini" data-act="exitok" data-id="${c.id}">Save</button>`;cell.querySelector('input').focus();return;
+  }
+  else if(a==='exitok'){const v=+b.parentElement.querySelector('input').value;if(!v)return;c.res=v}
+  else c.res=a;
+  renderCalls();
+});
+
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(b.dataset.k)});
+$('taRead').addEventListener('change',()=>{store.set('ta.'+pair,+$('taRead').value);evaluate()});
+$('bias').addEventListener('change',()=>{store.set('bias.'+pair,+$('bias').value);evaluate()});
+$('win').addEventListener('change',()=>{renderCal();evaluate()});
+for(const id of ['bal','risk','entry','stop','tgt'])$(id).addEventListener('input',evaluate);
+$('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',1);
+choose(pair);
+renderCalls();alertState();loadDataForm();refreshAll();
+for(const k of Object.keys(PAIRS)){const st=quickCheck(k);lastState[k]=st.go?st.dir:'no'}
+setInterval(()=>{evaluate();alertTick()},30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
+}
+</script>
+</body>
+</html>

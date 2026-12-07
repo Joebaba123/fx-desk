@@ -74,7 +74,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
   <div class="top">
     <div>
       <h1>FX decision desk</h1>
-      <p class="note">Live Buy/Sell predictions for EUR/USD, GBP/USD and gold from the trend pullback rule, with its track record. No prediction is certain, and most retail CFD accounts lose money: size every trade so being wrong is affordable.</p>
+      <p class="note">Live Buy/Sell predictions for EUR/USD, GBP/USD and gold from the 10, 50, 100 and 200-candle moving averages, with its track record. No prediction is certain, and most retail CFD accounts lose money: size every trade so being wrong is affordable.</p>
     </div>
     <div class="tabs" id="tabs" role="group" aria-label="Instrument"></div>
   </div>
@@ -206,7 +206,7 @@ function widget(el,src,cfg){
 }
 function loadWidgets(){
   const p=PAIRS[pair],th=dark()?'dark':'light',iv={'15m':'15','1h':'60','4h':'240'}[$('tf').value];
-  widget($('chart'),'embed-widget-advanced-chart.js',{autosize:true,symbol:p.tv,interval:iv,timezone:'exchange',theme:th,style:'1',locale:'en',allow_symbol_change:false,studies:['STD;RSI','STD;EMA']});
+  widget($('chart'),'embed-widget-advanced-chart.js',{autosize:true,symbol:p.tv,interval:iv,timezone:'exchange',theme:th,style:'1',locale:'en',allow_symbol_change:false,studies:[10,50,100,200].map(n=>({id:'MAExp@tv-basicstudies',inputs:{length:n}}))});
   widget($('ta'),'embed-widget-technical-analysis.js',{interval:$('tf').value,width:'100%',height:'100%',isTransparent:true,symbol:p.tv,showIntervalTabs:true,displayMode:'single',locale:'en',colorTheme:th});
 }
 
@@ -216,32 +216,44 @@ async function candles(k){
   const j=await r.json();
   if(j.error&&j.error.length)throw new Error('Price feed: '+j.error.join(', '));
   const key=Object.keys(j.result).find(x=>x!=='last');
-  return j.result[key].map(x=>({t:new Date(x[0]*1000),h:+x[2],l:+x[3],c:+x[4]}));
+  return j.result[key].map(x=>({t:new Date(x[0]*1000),o:+x[1],h:+x[2],l:+x[3],c:+x[4]}));
 }
 
 /* ---------- trend pullback engine ---------- */
 const ema=(a,n)=>{const k=2/(n+1),o=[];a.forEach((v,i)=>o.push(i?v*k+o[i-1]*(1-k):v));return o};
 function rsiS(c,n=14){const o=new Array(c.length).fill(50);let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d}g/=n;l/=n;o[n]=l===0?100:100-100/(1+g/l);for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;o[i]=l===0?100:100-100/(1+g/l)}return o}
 function atrS(b,n=14){const tr=b.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-b[i-1].c),Math.abs(x.l-b[i-1].c)):x.h-x.l),o=new Array(b.length).fill(tr[0]);let a=tr.slice(1,n+1).reduce((s,v)=>s+v,0)/n;o[n]=a;for(let i=n+1;i<tr.length;i++){a=(a*(n-1)+tr[i])/n;o[i]=a}return o}
-function analyze(b,k){
+function analyze(raw,k){
+  // Trim freak wicks (thin-market spikes) to 4× the typical candle range beyond the candle body.
+  const rg=raw.map(x=>x.h-x.l).sort((x,y)=>x-y),med=rg[rg.length>>1]||0;
+  const b=raw.map(x=>{const o=x.o??x.c,top=Math.max(o,x.c),bot=Math.min(o,x.c);return {...x,o,h:Math.min(x.h,top+4*med),l:Math.max(x.l,bot-4*med)}});
   const p=PAIRS[k],c=b.map(x=>x.c),n=c.length,s0=210,H=48;
   if(n<300)throw new Error('Not enough price history from the feed.');
-  const e50=ema(c,50),e200=ema(c,200),R=rsiS(c),A=atrS(b);
-  const up=i=>c[i]>e200[i]&&e50[i]>e200[i],dn=i=>c[i]<e200[i]&&e50[i]<e200[i];
-  const sig=i=>up(i)&&R[i-1]<40&&R[i]>=40?1:dn(i)&&R[i-1]>60&&R[i]<=60?-1:0;
-  let i=s0,tr=0,w=0,tot=0,open=null;const hist=[];
-  while(i<n){
-    const d=sig(i);if(!d){i++;continue}
-    const e=c[i],risk=1.5*A[i],st=e-d*risk,tg=e+d*3*A[i];let r=null,j=i+1;
-    for(;j<n&&j<=i+H;j++){
-      if(d>0?b[j].l<=st:b[j].h>=st){r=-1;break}
-      if(d>0?b[j].h>=tg:b[j].l<=tg){r=2;break}
+  const e10=ema(c,10),e50=ema(c,50),e100=ema(c,100),e200=ema(c,200),R=rsiS(c),A=atrS(b);
+  // Trend: the 50, 100 and 200-candle averages stacked in order, with price on the right side of the 200.
+  const up=i=>e50[i]>e100[i]&&e100[i]>e200[i]&&c[i]>e200[i],dn=i=>e50[i]<e100[i]&&e100[i]<e200[i]&&c[i]<e200[i];
+  // Entry uses the most recent candles: the previous candle dipped to the 10-candle average,
+  // and the present candle closes back beyond it, in the trend's colour.
+  const sig=i=>up(i)&&b[i-1].l<=e10[i-1]&&c[i]>e10[i]&&c[i]>b[i].o?1:dn(i)&&b[i-1].h>=e10[i-1]&&c[i]<e10[i]&&c[i]<b[i].o?-1:0;
+  const oldSig=i=>c[i]>e200[i]&&e50[i]>e200[i]&&R[i-1]<40&&R[i]>=40?1:c[i]<e200[i]&&e50[i]<e200[i]&&R[i-1]>60&&R[i]<=60?-1:0;
+  function sim(f){
+    let i=s0,tr=0,w=0,tot=0,open=null;const hist=[];
+    while(i<n){
+      const d=f(i);if(!d){i++;continue}
+      const e=c[i],risk=1.5*A[i],st=e-d*risk,tg=e+d*3*A[i];let r=null,j=i+1;
+      for(;j<n&&j<=i+H;j++){
+        if(d>0?b[j].l<=st:b[j].h>=st){r=-1;break}
+        if(d>0?b[j].h>=tg:b[j].l<=tg){r=2;break}
+      }
+      if(r===null){if(i+H<n){j=i+H;r=(c[j]-e)*d/risk}else{open={d,e,st,tg,i,t:b[i].t,risk};break}}
+      r-=p.spread/risk;tr++;tot+=r;if(r>0)w++;hist.push({t:b[i].t,d,r});i=j+1;
     }
-    if(r===null){if(i+H<n){j=i+H;r=(c[j]-e)*d/risk}else{open={d,e,st,tg,i,t:b[i].t,risk};break}}
-    r-=p.spread/risk;tr++;tot+=r;if(r>0)w++;hist.push({t:b[i].t,d,r});i=j+1;
+    return {tr,w,tot,open,hist};
   }
-  const L=n-1;
-  return {n,tr,w,tot,open,hist,prov:!!open&&open.i===L,last:c[L],time:b[L].t,from:b[s0].t,trend:up(L)?1:dn(L)?-1:0,rsi:R[L],e50:e50[L],e200:e200[L],atr:A[L],
+  const S=sim(sig),old=sim(oldSig),L=n-1,open=S.open;
+  const recent=b.slice(-3).map(x=>Math.sign(x.c-x.o));
+  return {n,...S,old,prov:!!open&&open.i===L,last:c[L],time:b[L].t,from:b[s0].t,trend:up(L)?1:dn(L)?-1:0,
+    ma:{10:e10[L],50:e50[L],100:e100[L],200:e200[L]},slope10:e10[L]-e10[L-3],recent,cur:Math.sign(c[L]-b[L].o),atr:A[L],
     unreal:open?(c[L]-open.e)*open.d/open.risk:0,ago:open?L-open.i:0};
 }
 
@@ -288,23 +300,26 @@ function render(){
     set(o.d>0?'go':'sell',o.d>0?'Buy':'Sell',`Signal confirmed ${a.ago+' candle'+(a.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}, target ${o.tg.toFixed(dg)}. ${nx}`,
       `<p id="pnl"></p><button type="button" class="btn" id="useLv">Use these levels</button>`);
   }
-  else if(a.trend>0)set('lean-up','Leaning buy',`Uptrend, no entry yet. A Buy fires when RSI dips below 40 and turns back up (RSI now ${a.rsi.toFixed(0)}). ${nx}`);
-  else if(a.trend<0)set('lean-dn','Leaning sell',`Downtrend, no entry yet. A Sell fires when RSI rises above 60 and turns back down (RSI now ${a.rsi.toFixed(0)}). ${nx}`);
-  else set('','No trend','Price and the 50-candle average sit on different sides of the 200-candle average, so the rule makes no prediction. '+nx);
+  else if(a.trend>0)set('lean-up','Leaning buy',`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it. ${nx}`);
+  else if(a.trend<0)set('lean-dn','Leaning sell',`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it. ${nx}`);
+  else set('','No trend','The 50, 100 and 200-candle averages are not stacked in order, so the rule makes no prediction. '+nx);
 
   const why=$('whyBody'),tb=$('trackBody');
   if(!a||a.err){why.textContent=a?a.err:'Loading…';tb.textContent=why.textContent;return}
+  const M=a.ma,cw=s=>s>0?'up':s<0?'down':'flat';
   const rows=[
-    [a.last>a.e200?1:-1,'Long-term trend',`price ${a.last>a.e200?'above':'below'} the 200-candle average (${a.e200.toFixed(dg)})`],
-    [a.e50>a.e200?1:-1,'Medium-term trend',`50-candle average ${a.e50>a.e200?'above':'below'} the 200`],
-    [a.rsi>60?1:a.rsi<40?-1:0,'RSI(14)',a.rsi.toFixed(1)+' (pullback zone: under 40 in an uptrend, over 60 in a downtrend)']
+    [a.last>M[200]?1:-1,'200-candle average',`${M[200].toFixed(dg)}: price ${a.last>M[200]?'above':'below'}`],
+    [M[100]>M[200]?1:-1,'100-candle average',`${M[100].toFixed(dg)}: ${M[100]>M[200]?'above':'below'} the 200`],
+    [M[50]>M[100]?1:-1,'50-candle average',`${M[50].toFixed(dg)}: ${M[50]>M[100]?'above':'below'} the 100`],
+    [a.slope10>0?1:-1,'10-candle average',`${M[10].toFixed(dg)}: price ${a.last>M[10]?'above':'below'} it, ${a.slope10>0?'rising':'falling'} over the last 3 candles`],
+    [a.cur,'Present candle',`${cw(a.cur)} so far; last 3 candles: ${a.recent.map(cw).join(', ')}`]
   ];
-  why.innerHTML=`<p style="margin:0 0 8px"><strong>Rule: trend pullback.</strong> Trade only in the direction of the trend (both trend lines agree), and enter when RSI turns back from a dip against it. Stop 1.5× the average candle range (now ${esc((1.5*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles if neither is hit.</p><ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
+  why.innerHTML=`<p style="margin:0 0 8px"><strong>Rule: moving-average pullback.</strong> The trend is set by the 50, 100 and 200-candle averages stacked in order. The entry uses the latest candles: after a candle dips to the 10-candle average, the present candle must close back beyond it in the trend's direction. Stop 1.5× the average candle range (now ${esc((1.5*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles.</p><ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
   const wr=a.tr?Math.round(100*a.w/a.tr):0,df=d=>d.toLocaleDateString([], {day:'numeric',month:'short'});
   tb.innerHTML=`<p style="margin:0">This rule on ${esc(p.name)} ${esc($('tf').value)} candles since ${esc(df(a.from))}, after an estimated spread:</p>
   <div class="kpis"><div><b>${a.tr}</b>signals</div><div><b>${a.tr?wr+'%':'–'}</b>won</div><div><b class="${a.tot>0?'ok':'bad'}">${a.tr?fmtR(a.tot):'–'}</b>total</div><div><b>${a.tr?fmtR(a.tot/a.tr):'–'}</b>per signal</div></div>
   <p style="margin:0 0 8px">${a.tr<15?'Fewer than 15 signals: far too few to judge. ':''}Last results: ${a.hist.slice(-8).map(h=>`<span class="${h.r>0?'ok':'bad'}">${h.d>0?'B':'S'} ${fmtR(h.r)}</span>`).join(', ')||'none yet'}.</p>
-  <p style="margin:0">Earlier test on EUR/USD 1h (7 Dec): this rule made +12.8R from mid-Sep to Dec but lost −8.9R from May to Sep. One good stretch is not proof. 1R is the amount risked per trade.</p>`;
+  <p style="margin:0">Previous rule (RSI pullback) over the same candles: ${a.old.tr} signals, ${a.old.tr?Math.round(100*a.old.w/a.old.tr)+'% won, '+fmtR(a.old.tot):'no results'}. A few dozen signals is a small sample either way. 1R is the amount risked per trade.</p>`;
 }
 
 function renderCal(){
@@ -349,7 +364,7 @@ function onTick(k,px){
   const tr=trail[k]=(trail[k]||[]).filter(x=>now-x[0]<5*60000);tr.push([now,px]);
   const b=bars[k];if(!b||!b.length)return;
   const ms=TFM[$('tf').value]*60000,last=b[b.length-1],start=+last.t;
-  if(now>=start+ms){b.push({t:new Date(start+ms*Math.floor((now-start)/ms)),h:px,l:px,c:px});if(b.length>800)b.shift()}
+  if(now>=start+ms){b.push({t:new Date(start+ms*Math.floor((now-start)/ms)),o:px,h:px,l:px,c:px});if(b.length>800)b.shift()}
   else{last.c=px;if(px>last.h)last.h=px;if(px<last.l)last.l=px}
   dirty[k]=1;
 }

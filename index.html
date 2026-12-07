@@ -66,7 +66,11 @@ tr.past{opacity:.45}tr.soon td{background:color-mix(in srgb,var(--red) 14%,trans
 .mini{font:600 14px "Instrument Sans",sans-serif;min-height:36px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;margin:2px}
 a{color:inherit}ol{padding-left:18px;margin:0}
 .scroll{overflow-x:auto}
-@media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr)}.form7{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr)}.hero .verdict{order:-1}.chart{height:58vh;min-height:340px}.form7{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cdrow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid #fff4;font-size:14px}
+.cdrow label{margin:0;color:#fffc;font-size:14px}
+.cdrow select{width:auto;min-height:36px;background:transparent;color:#fff;border:1px solid #fff8;padding:0 8px}.cdrow option{color:#111}
+.cdrow output{font:800 26px "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -76,14 +80,14 @@ a{color:inherit}ol{padding-left:18px;margin:0}
   <div class="top">
     <div>
       <h1>FX decision desk</h1>
-      <p class="note">Live Buy/Sell predictions for EUR/USD, GBP/USD and gold from the 10, 50, 100 and 200-candle moving averages, with its track record. No prediction is certain, and most retail CFD accounts lose money: size every trade so being wrong is affordable.</p>
+      <p class="note">Live Buy/Sell predictions for EUR/USD, GBP/USD and gold from three rules (moving averages, RSI pullback, FVG + market structure), each with its track record. No prediction is certain, and most retail CFD accounts lose money: size every trade so being wrong is affordable.</p>
     </div>
     <div class="tabs" id="tabs" role="group" aria-label="Instrument"></div>
   </div>
 
   <div class="hero">
     <div class="chart" id="chart"></div>
-    <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="both">Both must agree</option></select></div></div>
+    <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="fvg">FVG + market structure</option><option value="both">2 of 3 agree</option></select></div></div>
   </div>
 
   <div class="cards">
@@ -213,12 +217,25 @@ function loadWidgets(){
 }
 
 /* ---------- live prices (Kraken public feed, no key) ---------- */
+const nyFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false});
+function ny(d){const f=nyFmt.formatToParts(d),g=t=>f.find(x=>x.type===t).value;return {d:g('weekday'),h:+g('hour')%24,m:+g('minute')}}
+function fxClosed(d){const x=ny(d);return x.d==='Sat'||(x.d==='Fri'&&x.h>=17)||(x.d==='Sun'&&x.h<17)}
+// Time left in the chosen candle. Up to 1 hour: clock-aligned. 4 hours and 1 day: aligned to the 17:00 New York FX day, as on OANDA charts.
+function candleLeft(min,now){
+  if(fxClosed(now))return null;
+  const sec=Math.floor(now/1000);
+  if(min<=60)return min*60-sec%(min*60);
+  const x=ny(now),since=((x.h-17+24)%24)*3600+x.m*60+now.getSeconds();
+  return min*60-since%(min*60);
+}
+const fmtLeft=s=>{const h=Math.floor(s/3600),m=Math.floor(s/60)%60,ss=s%60;return (h?h+':'+String(m).padStart(2,'0'):String(m))+':'+String(ss).padStart(2,'0')};
 async function candles(k){
   const r=await fetch(`https://api.kraken.com/0/public/OHLC?pair=${PAIRS[k].kr}&interval=${TFM[$('tf').value]}`);
   const j=await r.json();
   if(j.error&&j.error.length)throw new Error('Price feed: '+j.error.join(', '));
   const key=Object.keys(j.result).find(x=>x!=='last');
-  return j.result[key].map(x=>({t:new Date(x[0]*1000),o:+x[1],h:+x[2],l:+x[3],c:+x[4]}));
+  // Kraken trades through the weekend; drop candles from the FX weekend close (Fri 17:00 to Sun 17:00 New York) so averages match OANDA/TradingView.
+  return j.result[key].map(x=>({t:new Date(x[0]*1000),o:+x[1],h:+x[2],l:+x[3],c:+x[4]})).filter(x=>!fxClosed(x.t));
 }
 
 /* ---------- trend pullback engine ---------- */
@@ -252,19 +269,39 @@ function analyze(raw,k){
     }
     return {tr,w,tot,open,hist};
   }
+  // FVG + market structure, walked candle by candle so nothing uses future candles.
+  // Swing high/low: a candle whose high (low) beats the 2 candles either side, known 2 candles later.
+  // Break of structure: a close beyond the last swing high (up) or swing low (down) sets the structure.
+  // Fair value gap: in the structure's direction, a 3-candle gap (low of candle i above high of i-2, or the mirror).
+  // Entry: price returns into the most recent gap and the present candle closes back out of it in the trend's colour.
+  const fv=new Array(n).fill(0);let sh=null,sl=null,shPrev=null,slPrev=null,ms=0,gap=null;
+  for(let j=2;j<n;j++){
+    const q=j-2;
+    if(q>=2&&b[q].h>=Math.max(b[q-1].h,b[q-2].h,b[j-1].h,b[j].h)){shPrev=sh;sh={p:b[q].h,i:q}}
+    if(q>=2&&b[q].l<=Math.min(b[q-1].l,b[q-2].l,b[j-1].l,b[j].l)){slPrev=sl;sl={p:b[q].l,i:q}}
+    if(sh&&c[j]>sh.p&&ms!==1){ms=1;gap=null}else if(sl&&c[j]<sl.p&&ms!==-1){ms=-1;gap=null}
+    if(gap&&(j-gap.j>30||(gap.d>0?c[j]<gap.bot:c[j]>gap.top)))gap=null;
+    if(gap&&j>gap.j&&(gap.d>0?b[j].l<=gap.top&&c[j]>gap.top&&c[j]>b[j].o:b[j].h>=gap.bot&&c[j]<gap.bot&&c[j]<b[j].o)){fv[j]=gap.d;gap=null}
+    if(ms>0&&b[j].l>b[j-2].h)gap={d:1,top:b[j].l,bot:b[j-2].h,j};
+    else if(ms<0&&b[j].h<b[j-2].l)gap={d:-1,top:b[j-2].l,bot:b[j].h,j};
+  }
   const L=n-1,st=(S,trend)=>({...S,trend,prov:!!S.open&&S.open.i===L,ago:S.open?L-S.open.i:0,unreal:S.open?(c[L]-S.open.e)*S.open.d/S.open.risk:0});
-  const RL={ma:st(sim(sig),up(L)?1:dn(L)?-1:0),rsi:st(sim(oldSig),c[L]>e200[L]&&e50[L]>e200[L]?1:c[L]<e200[L]&&e50[L]<e200[L]?-1:0)};
-  return {n,RL,last:c[L],time:b[L].t,from:b[s0].t,rsi:R[L],
+  const RL={ma:st(sim(sig),up(L)?1:dn(L)?-1:0),rsi:st(sim(oldSig),c[L]>e200[L]&&e50[L]>e200[L]?1:c[L]<e200[L]&&e50[L]<e200[L]?-1:0),fvg:st(sim(i=>fv[i]),ms)};
+  return {n,RL,last:c[L],time:b[L].t,from:b[s0].t,rsi:R[L],struct:{ms,sh,sl,shPrev,slPrev,gap},
     ma:{10:e10[L],50:e50[L],100:e100[L],200:e200[L]},slope10:e10[L]-e10[L-3],recent:b.slice(-3).map(x=>Math.sign(x.c-x.o)),cur:Math.sign(c[L]-b[L].o),atr:A[L]};
 }
-const RULE_NAMES={ma:'Moving averages',rsi:'RSI pullback',both:'Both must agree'};
+const RULE_NAMES={ma:'Moving averages',rsi:'RSI pullback',fvg:'FVG + structure',both:'2 of 3 agree'};
 const ruleOf=k=>{const r=store.get('rule.'+k,'ma');return RULE_NAMES[r]?r:'ma'};
-// The state that drives the prediction for the chosen rule. "both" shows a trade only when both rules hold one the same way.
+// The state that drives the prediction for the chosen rule. "both" (2 of 3) shows a trade only when at least two rules hold one the same way.
 function pick(a,mode){
   if(mode!=='both')return {...a.RL[mode],mode};
-  const m=a.RL.ma,r=a.RL.rsi;
-  if(m.open&&r.open&&m.open.d===r.open.d){const x=m.open.i>=r.open.i?m:r;return {...x,prov:m.prov||r.prov,mode}}
-  return {open:null,trend:m.trend===r.trend?m.trend:0,mode};
+  const all=[a.RL.ma,a.RL.rsi,a.RL.fvg];
+  for(const d of [1,-1]){
+    const inT=all.filter(x=>x.open&&x.open.d===d);
+    if(inT.length>=2){const x=inT.reduce((p,q)=>q.open.i>p.open.i?q:p);return {...x,prov:inT.some(y=>y.prov),mode}}
+  }
+  const sum=all.reduce((s,x)=>s+x.trend,0);
+  return {open:null,trend:sum>=2?1:sum<=-2?-1:0,mode};
 }
 const stateWord=s=>s.open?(s.prov?(s.open.d>0?'Buy forming':'Sell forming'):(s.open.d>0?'Buy':'Sell')):s.trend>0?'Leaning buy':s.trend<0?'Leaning sell':'No trend';
 
@@ -297,11 +334,13 @@ function render(){
   const hi=newsHold(pair,now),nextHi=relevant().filter(e=>e.impact==='High'&&e.t>now).sort((x,y)=>x.t-y.t)[0];
   const nx=nextHi?`Next big news: ${nextHi.country} ${nextHi.title} in ${fmtIn(nextHi.t-now)}.`:'';
   const v=$('verdict'),mode=ruleOf(pair),s=a&&!a.err?pick(a,mode):null;
-  const both=s?`<p class="side">${esc(RULE_NAMES.ma)}: <strong>${esc(stateWord(a.RL.ma))}</strong> · ${esc(RULE_NAMES.rsi)}: <strong>${esc(stateWord(a.RL.rsi))}</strong></p>`:'';
+  const both=s?`<p class="side">${['ma','rsi','fvg'].map(r=>`${esc(RULE_NAMES[r])}: <strong>${esc(stateWord(a.RL[r]))}</strong>`).join(' · ')}</p>`:'';
+  const G=a&&!a.err?a.struct.gap:null,gapTxt=G?` Open gap ${G.bot.toFixed(dg)}–${G.top.toFixed(dg)}.`:' No open gap yet.';
   const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction · ${esc(RULE_NAMES[mode])}</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}${both}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};
   const lean=d=>mode==='ma'?(d>0?`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it.`:`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it.`)
     :mode==='rsi'?(d>0?`Uptrend (price and the 50 above the 200). A Buy fires when RSI dips below 40 and turns back up (RSI now ${a.rsi.toFixed(0)}).`:`Downtrend (price and the 50 below the 200). A Sell fires when RSI rises above 60 and turns back down (RSI now ${a.rsi.toFixed(0)}).`)
-    :`Both rules lean ${d>0?'up':'down'}. A ${d>0?'Buy':'Sell'} shows only when both rules are in a ${d>0?'Buy':'Sell'} trade at the same time.`;
+    :mode==='fvg'?(d>0?`Structure is bullish (last break was above a swing high). A Buy fires when price dips into a bullish fair value gap and a candle closes green back above it.`:`Structure is bearish (last break was below a swing low). A Sell fires when price rises into a bearish fair value gap and a candle closes red back below it.`)+gapTxt
+    :`At least two of the three rules lean ${d>0?'up':'down'}. A ${d>0?'Buy':'Sell'} shows only when two rules are in a ${d>0?'Buy':'Sell'} trade at the same time.`;
   if(!a)set('','Loading…','Fetching live prices.');
   else if(a.err)set('','No data',a.err+' Retrying every minute.');
   else if(ss.closed)set('','Market closed','Spot FX and gold reopen Sunday 17:00 New York time. Weekend gaps can jump past stops.');
@@ -316,7 +355,7 @@ function render(){
       `<p id="pnl"></p><button type="button" class="btn" id="useLv">Use these levels</button>`);
   }
   else if(s.trend)set(s.trend>0?'lean-up':'lean-dn',s.trend>0?'Leaning buy':'Leaning sell',lean(s.trend)+' '+nx);
-  else set('','No trend',(mode==='ma'?'The 50, 100 and 200-candle averages are not stacked in order, so the rule makes no prediction. ':mode==='rsi'?'Price and the 50-candle average sit on different sides of the 200, so the rule makes no prediction. ':'The two rules disagree right now, so there is no combined prediction. ')+nx);
+  else set('','No trend',(mode==='ma'?'The 50, 100 and 200-candle averages are not stacked in order, so the rule makes no prediction. ':mode==='rsi'?'Price and the 50-candle average sit on different sides of the 200, so the rule makes no prediction. ':mode==='fvg'?'No break of structure yet in this price history, so the rule makes no prediction. ':'Fewer than two rules agree right now, so there is no combined prediction. ')+nx);
 
   const why=$('whyBody'),tb=$('trackBody');
   if(!a||a.err){why.textContent=a?a.err:'Loading…';tb.textContent=why.textContent;return}
@@ -327,18 +366,24 @@ function render(){
     [M[50]>M[100]?1:-1,'50-candle average',`${M[50].toFixed(dg)}: ${M[50]>M[100]?'above':'below'} the 100`],
     [a.slope10>0?1:-1,'10-candle average',`${M[10].toFixed(dg)}: price ${a.last>M[10]?'above':'below'} it, ${a.slope10>0?'rising':'falling'} over the last 3 candles`],
     [a.cur,'Present candle',`${cw(a.cur)} so far; last 3 candles: ${a.recent.map(cw).join(', ')}`],
-    [a.rsi>60?1:a.rsi<40?-1:0,'RSI(14)',`${a.rsi.toFixed(1)} (the RSI rule buys when it turns up from under 40 in an uptrend, sells when it turns down from over 60 in a downtrend)`]
+    [a.rsi>60?1:a.rsi<40?-1:0,'RSI(14)',`${a.rsi.toFixed(1)} (the RSI rule buys when it turns up from under 40 in an uptrend, sells when it turns down from over 60 in a downtrend)`],
+    [a.struct.ms,'Market structure',a.struct.ms>0?'bullish: last break was above a swing high':a.struct.ms<0?'bearish: last break was below a swing low':'no break yet'],
+    [a.struct.sh&&a.struct.shPrev?Math.sign(a.struct.sh.p-a.struct.shPrev.p):0,'Swing highs',a.struct.sh?`last ${a.struct.sh.p.toFixed(dg)}`+(a.struct.shPrev?` (${a.struct.sh.p>a.struct.shPrev.p?'higher':'lower'} than ${a.struct.shPrev.p.toFixed(dg)})`:''):'none yet'],
+    [a.struct.sl&&a.struct.slPrev?Math.sign(a.struct.sl.p-a.struct.slPrev.p):0,'Swing lows',a.struct.sl?`last ${a.struct.sl.p.toFixed(dg)}`+(a.struct.slPrev?` (${a.struct.sl.p>a.struct.slPrev.p?'higher':'lower'} than ${a.struct.slPrev.p.toFixed(dg)})`:''):'none yet'],
+    [G?G.d:0,'Fair value gap',G?`${G.d>0?'bullish':'bearish'} gap ${G.bot.toFixed(dg)}–${G.top.toFixed(dg)}, waiting for price to return`:'no open gap in the trend direction']
   ];
   const desc={ma:'<strong>Moving averages.</strong> Trend from the 50, 100 and 200-candle averages stacked in order; entry when a candle dips to the 10-candle average and the present candle closes back beyond it in the trend\'s colour.',
     rsi:'<strong>RSI pullback.</strong> Trend when price and the 50-candle average are on the same side of the 200; entry when RSI turns back from a dip against the trend.',
-    both:'<strong>Both must agree.</strong> A Buy or Sell shows only when the moving-average rule and the RSI rule are in the same trade direction at once. Fewer signals, each backed by both.'};
+    fvg:'<strong>FVG + structure.</strong> Structure turns bullish when a candle closes above the last swing high (bearish below the last swing low). After that, the rule waits for a fair value gap in the same direction, then enters when price returns into the gap and the present candle closes back out of it in the trend\'s colour.',
+    both:'<strong>2 of 3 agree.</strong> A Buy or Sell shows only when at least two of the three rules are in the same trade direction at once. Fewer signals, each backed by two rules.'};
   why.innerHTML=`<p style="margin:0 0 8px">${desc[mode]} Stop 1.5× the average candle range (now ${esc((1.5*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles.</p><ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
   const df=d=>d.toLocaleDateString([], {day:'numeric',month:'short'}),row=(key,S)=>`<tr${key===mode?' style="font-weight:600"':''}><td>${esc(RULE_NAMES[key])}${key===mode?' (in use)':''}</td><td class="n">${S.tr}</td><td class="n">${S.tr?Math.round(100*S.w/S.tr)+'%':'–'}</td><td class="n ${S.tot>0?'ok':'bad'}">${S.tr?fmtR(S.tot):'–'}</td><td class="n">${S.tr?fmtR(S.tot/S.tr):'–'}</td><td>${esc(stateWord(S))}</td></tr>`;
   const last=(S)=>S.hist.slice(-8).map(h=>`<span class="${h.r>0?'ok':'bad'}">${h.d>0?'B':'S'} ${fmtR(h.r)}</span>`).join(', ')||'none yet';
-  tb.innerHTML=`<p style="margin:0">Both rules on ${esc(p.name)} ${esc($('tf').value)} candles since ${esc(df(a.from))}, side by side, after an estimated spread:</p>
-  <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Signals</th><th>Won</th><th>Total</th><th>Per signal</th><th>Right now</th></tr></thead><tbody>${row('ma',a.RL.ma)}${row('rsi',a.RL.rsi)}</tbody></table></div>
-  <p style="margin:10px 0 4px">Last results, moving averages: ${last(a.RL.ma)}.</p><p style="margin:0 0 8px">Last results, RSI pullback: ${last(a.RL.rsi)}.</p>
-  <p style="margin:0">${Math.min(a.RL.ma.tr,a.RL.rsi.tr)<15?'Under 15 signals is far too few to judge. ':''}Which rule leads can swap from month to month. 1R is the amount risked per trade.</p>`;
+  const K=['ma','rsi','fvg'];
+  tb.innerHTML=`<p style="margin:0">All three rules on ${esc(p.name)} ${esc($('tf').value)} candles since ${esc(df(a.from))}, side by side, after an estimated spread. Every rule uses the same stop and target, so the comparison is fair:</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Signals</th><th>Won</th><th>Total</th><th>Per signal</th><th>Right now</th></tr></thead><tbody>${K.map(r=>row(r,a.RL[r])).join('')}</tbody></table></div>
+  ${K.map(r=>`<p style="margin:6px 0 0">Last results, ${esc(RULE_NAMES[r])}: ${last(a.RL[r])}.</p>`).join('')}
+  <p style="margin:8px 0 0">${Math.min(...K.map(r=>a.RL[r].tr))<15?'Under 15 signals is far too few to judge. ':''}Which rule leads can swap from month to month. 1R is the amount risked per trade.</p>`;
 }
 
 function renderCal(){
@@ -381,7 +426,7 @@ function onTick(k,px){
   const now=Date.now(),prev=tick[k];
   tick[k]={px,t:now,dir:prev&&px!==prev.px?Math.sign(px-prev.px):prev?prev.dir:0,changed:!prev||px!==prev.px};
   const tr=trail[k]=(trail[k]||[]).filter(x=>now-x[0]<5*60000);tr.push([now,px]);
-  const b=bars[k];if(!b||!b.length)return;
+  const b=bars[k];if(!b||!b.length||fxClosed(new Date(now)))return;
   const ms=TFM[$('tf').value]*60000,last=b[b.length-1],start=+last.t;
   if(now>=start+ms){b.push({t:new Date(start+ms*Math.floor((now-start)/ms)),o:px,h:px,l:px,c:px});if(b.length>800)b.shift()}
   else{last.c=px;if(px>last.h)last.h=px;if(px<last.l)last.l=px}
@@ -390,13 +435,12 @@ function onTick(k,px){
 function liveLine(){
   const p=PAIRS[pair],a=ana[pair],t=tick[pair],now=new Date(),el=$('liveLine');
   const px=t?t.px:a&&!a.err?a.last:null;
-  const b=bars[pair],ms=TFM[$('tf').value]*60000;
-  let left='';if(b&&b.length){const r=+b[b.length-1].t+ms-now;if(r>0){const s=Math.floor(r/1000);left=`candle closes in ${Math.floor(s/3600)?Math.floor(s/3600)+':':''}${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}}
+  const cl=candleLeft(+$('cdSel').value,now);$('cdOut').textContent=cl==null?'market closed':fmtLeft(cl);
   const tr=trail[pair]||[],ch=tr.length>1?tr[tr.length-1][1]-tr[0][1]:0,chU=p.pip<1?(ch/p.pip).toFixed(1)+' pips':'$'+ch.toFixed(2);
   const arrow=t&&t.dir>0?'<span style="color:#9ff0c4">▲</span>':t&&t.dir<0?'<span style="color:#ffb3a6">▼</span>':'';
   el.innerHTML=`<span><i></i>${wsLive?'Streaming live':'Live, refreshing every minute'}</span><span>${esc(now.toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}))}</span>`+
     (px?`<span class="px${t&&t.changed?' flash':''}">${arrow} ${esc(px.toFixed(p.dg))}</span>`:'')+
-    (tr.length>1?`<span>${ch>=0?'+':''}${esc(chU)} in 5 min</span>`:'')+(left?`<span>${esc(left)}</span>`:'');
+    (tr.length>1?`<span>${ch>=0?'+':''}${esc(chU)} in 5 min</span>`:'');
   if(t)t.changed=false;
   const sp=a&&!a.err?pick(a,ruleOf(pair)):null,pn=$('pnl');if(pn&&sp&&sp.open&&!sp.prov)pn.textContent=`Trade now ${fmtR(sp.unreal)} (${sp.unreal>=0?'in profit':'losing'}).`;
 }
@@ -499,7 +543,8 @@ $('win').addEventListener('change',()=>{store.set('win',+$('win').value);renderC
 $('watchSel').addEventListener('change',()=>store.set('watch',$('watchSel').value));
 $('ruleSel').addEventListener('change',()=>{store.set('rule.'+pair,$('ruleSel').value);delete lastSig[pair];vHtml='';render();alertTick()});
 for(const id of ['bal','risk','entry','stop','tgt'])$(id).addEventListener('input',size);
-$('tf').value=store.get('tf','1h');$('win').value=String(store.get('win',30));$('watchSel').value=store.get('watch','current');
+$('tf').value=store.get('tf','1h');$('cdSel').value=String(store.get('cd',TFM[$('tf').value]));
+$('cdSel').addEventListener('change',()=>{store.set('cd',+$('cdSel').value);liveLine()});$('win').value=String(store.get('win',30));$('watchSel').value=store.get('watch','current');
 $('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',1);
 choose(pair);renderCalls();alertState();refreshAll();connectWS();
 setInterval(render,30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);

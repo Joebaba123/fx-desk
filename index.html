@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -267,11 +267,11 @@ function evaluate(){
   else if(!c.key)set('wait','Connect live data','Add a free OANDA demo token in Live data settings below the chart to get predictions.');
   else if(!a)set('wait','Predicting…','Fetching prices.');
   else if(a.err)set('wait','No data',a.err);
-  else if(a.call){
-    const t=a.bt,wr=t.trades?Math.round(100*t.wins/t.trades):0;
-    set(a.call>0?'go':'sell',callWord(a),`Trend and momentum point ${a.call>0?'up':'down'} on ${c.tf} candles. Recent record of this rule: ${wr}% of ${t.trades} trades won, ${t.totR>0?'+':''}${t.totR.toFixed(1)}R overall.`+(med?` Medium-impact news soon: ${med.country} ${med.title}.`:'')+nx);
+  else if(a.open){
+    const B=a.best,o=a.open,rec=`${RULES[B.rk].name} on unseen data: ${wrOf(B.oos)} of ${B.oos.tr} trades won, ${fmtR(B.oos.tot)}.`;
+    set(a.passed?(o.d>0?'go':'sell'):'wait',a.passed?dirWord(o.d):dirWord(o.d)+' (low reliability)',(a.passed?`Signal ${o.ago===0?'just fired':o.ago+' candles ago'}. Entry ${o.e.toFixed(a.dg)}, stop ${o.st.toFixed(a.dg)}, target ${o.tg.toFixed(a.dg)}. `:'The best rule found lost money when tested on unseen data, so do not lean on this. ')+rec+(med?` Medium-impact news soon: ${med.country} ${med.title}.`:'')+nx);
   }
-  else set('wait','No clear call','Trend and momentum disagree, so the desk makes no prediction. Waiting is a position too.'+nx);
+  else set('wait','No signal: waiting',`The chosen rule (${RULES[a.best.rk].name}) has no open trade right now. It will ping when its next setup appears.`+nx);
 }
 
 function renderCal(){
@@ -304,12 +304,12 @@ async function candles(k){
   const c=cfg();
   if(c.src==='oanda'){
     const host=c.acct==='live'?'https://api-fxtrade.oanda.com':'https://api-fxpractice.oanda.com';
-    const r=await fetch(`${host}/v3/instruments/${SRC.oanda[k]}/candles?granularity=${TF[c.tf][0]}&count=2000&price=M`,{headers:{Authorization:'Bearer '+c.key}});
+    const r=await fetch(`${host}/v3/instruments/${SRC.oanda[k]}/candles?granularity=${TF[c.tf][0]}&count=5000&price=M`,{headers:{Authorization:'Bearer '+c.key}});
     if(!r.ok)throw new Error(r.status===401?'OANDA rejected the token (check it, and the practice/live setting).':'OANDA error '+r.status+'.');
     const j=await r.json();
     return j.candles.map(x=>({t:new Date(x.time),h:+x.mid.h,l:+x.mid.l,c:+x.mid.c}));
   }
-  const r=await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(SRC.td[k])}&interval=${TF[c.tf][1]}&outputsize=2000&timezone=UTC&apikey=${encodeURIComponent(c.key)}`);
+  const r=await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(SRC.td[k])}&interval=${TF[c.tf][1]}&outputsize=5000&timezone=UTC&apikey=${encodeURIComponent(c.key)}`);
   const j=await r.json();
   if(j.status==='error'||!Array.isArray(j.values))throw new Error('Twelve Data: '+(j.message||'no data')+'.');
   return j.values.slice().reverse().map(x=>({t:new Date(x.datetime.replace(' ','T')+'Z'),h:+x.high,l:+x.low,c:+x.close}));
@@ -318,52 +318,77 @@ const ema=(a,n)=>{const k=2/(n+1),o=[];a.forEach((v,i)=>o.push(i?v*k+o[i-1]*(1-k
 function rsiS(c,n=14){const o=new Array(c.length).fill(50);let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d}g/=n;l/=n;o[n]=l===0?100:100-100/(1+g/l);for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;o[i]=l===0?100:100-100/(1+g/l)}return o}
 function atrS(b,n=14){const tr=b.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-b[i-1].c),Math.abs(x.l-b[i-1].c)):x.h-x.l),o=new Array(b.length).fill(tr[0]);let a=tr.slice(1,n+1).reduce((s,v)=>s+v,0)/n;o[n]=a;for(let i=n+1;i<tr.length;i++){a=(a*(n-1)+tr[i])/n;o[i]=a}return o}
 const callOf=s=>s>=2?1:s<=-2?-1:0;
-const callWord=a=>a.call>0?(a.score>=3?'Strong buy':'Buy'):a.call<0?(a.score<=-3?'Strong sell':'Sell'):'No clear call';
+const RULES={
+  trend:{name:'Trend flip',desc:'trades when trend and momentum together flip up or down'},
+  pullback:{name:'Trend pullback',desc:'in an established trend, enters when RSI turns back from a dip (up through 40 in an uptrend, down through 60 in a downtrend)'},
+  breakout:{name:'Trend breakout',desc:'enters when price closes beyond the last 20 candles\' high or low, in the direction of the 200 EMA trend'},
+  fade:{name:'Extreme fade',desc:'bets on a snap-back when RSI is extreme (below 25 buy, above 75 sell)'}
+};
+const EXITS=[{s:1.5,t:3,name:'target 2× risk'},{s:1.5,t:1.5,name:'target 1× risk'}];
 function analyze(b,k){
-  const c=b.map(x=>x.c),n=c.length,dg=k==='XAUUSD'?2:5;
-  if(n<260)throw new Error('Not enough price history came back from the data source.');
+  const c=b.map(x=>x.c),n=c.length,dg=k==='XAUUSD'?2:5,s0=210;
+  if(n<800)throw new Error('Not enough price history came back from the data source.');
   const e20=ema(c,20),e50=ema(c,50),e200=ema(c,200),e12=ema(c,12),e26=ema(c,26),macd=e12.map((v,i)=>v-e26[i]),sig=ema(macd,9),R=rsiS(c),A=atrS(b);
   const sc=i=>[c[i]>e200[i]?1:-1,e20[i]>e50[i]?1:-1,macd[i]-sig[i]>0?1:-1,R[i]>55?1:R[i]<45?-1:0];
-  // Scorecard: open a trade each time the call flips to Buy or Sell; stop 1.5 ATR, target 3 ATR, close after 48 candles.
-  const H=48,cost=SPREAD[k];let trades=0,wins=0,totR=0,dirN=0,dirOk=0,prev=0;
-  for(let i=210;i<n-1;i++){
-    const call=callOf(sc(i).reduce((x,y)=>x+y,0));
-    if(call&&i+12<n){dirN++;if((c[i+12]-c[i])*call>0)dirOk++}
-    if(call&&call!==prev){
-      const e=c[i],risk=1.5*A[i],st=e-call*risk,tg=e+call*3*A[i];let r=null;
-      for(let j=i+1;j<Math.min(n,i+1+H);j++){
-        if(call>0?b[j].l<=st:b[j].h>=st){r=-1;break}
-        if(call>0?b[j].h>=tg:b[j].l<=tg){r=2;break}
+  const callAt=i=>callOf(sc(i).reduce((x,y)=>x+y,0));
+  const up=i=>c[i]>e200[i]&&e50[i]>e200[i],dn=i=>c[i]<e200[i]&&e50[i]<e200[i];
+  const SIG={
+    trend:i=>{const a=callAt(i);return a&&a!==callAt(i-1)?a:0},
+    pullback:i=>up(i)&&R[i-1]<40&&R[i]>=40?1:dn(i)&&R[i-1]>60&&R[i]<=60?-1:0,
+    breakout:i=>{let hh=-Infinity,ll=Infinity;for(let j=i-20;j<i;j++){if(b[j].h>hh)hh=b[j].h;if(b[j].l<ll)ll=b[j].l}return c[i]>hh&&c[i]>e200[i]?1:c[i]<ll&&c[i]<e200[i]?-1:0},
+    fade:i=>R[i]<25?1:R[i]>75?-1:0
+  };
+  const H=48,cost=SPREAD[k];
+  // Walk forward one trade at a time: no overlapping trades, stop checked before target inside a candle.
+  function sim(f,ex,from,to){
+    let i=from,tr=0,w=0,tot=0,open=null;
+    while(i<to){
+      const d=f(i);if(!d){i++;continue}
+      const e=c[i],risk=ex.s*A[i],st=e-d*risk,tg=e+d*ex.t*A[i];let r=null,j=i+1;
+      for(;j<n&&j<=i+H;j++){
+        if(d>0?b[j].l<=st:b[j].h>=st){r=-1;break}
+        if(d>0?b[j].h>=tg:b[j].l<=tg){r=ex.t/ex.s;break}
       }
-      if(r===null&&i+H<n)r=(c[i+H]-e)*call/risk;
-      if(r!==null){r-=cost/risk;trades++;totR+=r;if(r>0)wins++}
+      if(r===null){if(i+H<n){j=i+H;r=(c[j]-e)*d/risk}else{open={d,e,st,tg,i};break}}
+      r-=cost/risk;tr++;tot+=r;if(r>0)w++;i=j+1;
     }
-    prev=call;
+    return {tr,w,tot,open};
   }
+  const split=s0+Math.floor((n-s0)*0.6),combos=[];
+  for(const rk in RULES)for(const ex of EXITS)combos.push({rk,ex,ins:sim(SIG[rk],ex,s0,split),oos:sim(SIG[rk],ex,split,n)});
+  const ranked=combos.filter(x=>x.ins.tr>=15).sort((x,y)=>y.ins.tot-x.ins.tot);
+  const best=ranked[0]||combos.slice().sort((x,y)=>y.ins.tot-x.ins.tot)[0];
+  const passed=best.oos.tr>=10&&best.oos.tot>0;
   const L=n-1,p=sc(L),s=p.reduce((x,y)=>x+y,0),r=R[L];
   const parts=[
     [p[0],'Long-term trend',`price ${p[0]>0?'above':'below'} the 200 EMA (${e200[L].toFixed(dg)})`],
     [p[1],'Short-term trend',`20 EMA ${p[1]>0?'above':'below'} the 50 EMA`],
     [p[2],'Momentum',`MACD ${p[2]>0?'above':'below'} its signal line`],
-    [p[3],'RSI(14)',r.toFixed(1)+(r>70?' (overbought: late to buy)':r<30?' (oversold: late to sell)':'')]
+    [p[3],'RSI(14)',r.toFixed(1)+(r>70?' (overbought)':r<30?' (oversold)':'')]
   ];
-  return {call:callOf(s),score:s,parts,last:c[L],atr:A[L],dg,time:b[L].t,from:b[210].t,bt:{trades,wins,totR,dirN,dirOk}};
+  const open=best.oos.open?{...best.oos.open,ago:L-best.oos.open.i}:null;
+  return {score:s,parts,last:c[L],dg,time:b[L].t,from:b[s0].t,split:b[split].t,combos,best,passed,open};
 }
+const dirWord=d=>d>0?'Buy':'Sell';
+const fmtR=v=>(v>0?'+':'')+v.toFixed(1)+'R';
+const wrOf=x=>x.tr?Math.round(100*x.w/x.tr)+'%':'–';
 function renderAuto(){
   const c=cfg(),a=ana[pair],el=$('autoBody'),tb=$('trackBody');
   $('dataSum').textContent=c.key?`· ${c.src==='oanda'?'OANDA':'Twelve Data'}, ${c.tf} candles`:'· not connected';
-  if(!c.key){el.innerHTML='Not connected. Open <strong>Live data settings</strong> below the chart and add a free OANDA demo token to get predictions.';tb.textContent='Connect live data to see how this prediction has performed.';return}
-  if(!a){el.textContent='Fetching prices…';tb.textContent='Calculating…';return}
+  if(!c.key){el.innerHTML='Not connected. Open <strong>Live data settings</strong> below the chart and add a free OANDA demo token to get predictions.';tb.textContent='Connect live data to see how the prediction has performed.';return}
+  if(!a){el.textContent='Fetching prices and testing rules…';tb.textContent='Calculating…';return}
   if(a.err){el.textContent=a.err;tb.textContent=a.err;return}
-  const sg=a.call,lv=sg?{e:a.last,s:a.last-sg*1.5*a.atr,t:a.last+sg*3*a.atr}:null;
-  el.innerHTML=`<p style="margin:0 0 8px">Score ${a.score>0?'+':''}${a.score} of ±4 on ${esc(c.tf)} candles · last price ${esc(a.last.toFixed(a.dg))} · ${esc(a.time.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</p>
-  <ul class="checks">${a.parts.map(([v,t,d])=>`<li><b class="${v>0?'ok':v<0?'bad':''}">${v>0?'▲':v<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>
-  ${lv?`<p style="margin:10px 0 6px">Suggested levels: stop 1.5× the average candle range away, target twice the risk.</p><button type="button" class="btn" id="useLv">Put ${esc(lv.e.toFixed(a.dg))} / ${esc(lv.s.toFixed(a.dg))} / ${esc(lv.t.toFixed(a.dg))} in the calculator</button>`:'<p style="margin:10px 0 0">Trend and momentum disagree, so there is no prediction right now.</p>'}`;
-  if(lv)$('useLv').onclick=()=>{$('entry').value=lv.e.toFixed(a.dg);$('stop').value=lv.s.toFixed(a.dg);$('tgt').value=lv.t.toFixed(a.dg);evaluate();$('entry').scrollIntoView({behavior:'smooth',block:'center'})};
-  const t=a.bt,wr=t.trades?Math.round(100*t.wins/t.trades):0,da=t.dirN?Math.round(100*t.dirOk/t.dirN):0;
-  tb.innerHTML=`<p style="margin:0">The same prediction rule, run on ${esc(PAIRS[pair].name)} ${esc(c.tf)} candles since ${esc(a.from.toLocaleDateString())}. Each time it flipped to Buy or Sell, a trade was opened at the suggested stop and target, minus an estimated spread.</p>
-  <div class="kpis"><div><b>${t.trades}</b>predicted trades</div><div><b>${wr}%</b>of them won</div><div><b class="${t.totR>0?'ok':'bad'}">${t.totR>0?'+':''}${esc(t.totR.toFixed(1))}R</b>total result</div><div><b>${da}%</b>direction right 12 candles later</div></div>
-  <p style="margin:0">${t.trades<10?'Too few trades to judge.':t.totR<=0?'<strong>On this history, following the prediction lost money.</strong> Treat it as a trend summary, not a reason to trade.':'On this history it made money. A few months of data is a small sample, and rules that worked recently often stop working; risk only what you can lose.'} 1R is the amount risked on one trade.</p>`;
+  const B=a.best,rule=RULES[B.rk],o=a.open;
+  el.innerHTML=(o?`<p style="margin:0 0 8px"><strong>${dirWord(o.d)} signal</strong> from ${esc(rule.name)}, ${o.ago===0?'on this candle':o.ago+' candle'+(o.ago===1?'':'s')+' ago'}. Entry ${esc(o.e.toFixed(a.dg))}, stop ${esc(o.st.toFixed(a.dg))}, target ${esc(o.tg.toFixed(a.dg))}. Price now ${esc(a.last.toFixed(a.dg))}.</p><button type="button" class="btn" id="useLv">Put these levels in the calculator</button>`
+    :`<p style="margin:0">No active signal. The chosen rule, ${esc(rule.name)}, ${esc(rule.desc)}; it is waiting for its next setup.</p>`)+
+    `<p style="margin:12px 0 4px"><strong>Chart right now</strong> (${esc(c.tf)} candles, ${esc(a.time.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))})</p>
+    <ul class="checks">${a.parts.map(([v,t,d])=>`<li><b class="${v>0?'ok':v<0?'bad':''}">${v>0?'▲':v<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
+  if(o)$('useLv').onclick=()=>{$('entry').value=a.last.toFixed(a.dg);$('stop').value=o.st.toFixed(a.dg);$('tgt').value=o.tg.toFixed(a.dg);evaluate();$('entry').scrollIntoView({behavior:'smooth',block:'center'})};
+  const df=d=>d.toLocaleDateString([], {day:'numeric',month:'short'});
+  tb.innerHTML=`<p style="margin:0">The desk tried ${a.combos.length} rule and exit combinations on ${esc(PAIRS[pair].name)} ${esc(c.tf)} candles from ${esc(df(a.from))} to ${esc(df(a.split))}, picked the most profitable, <strong>${esc(rule.name)}, ${esc(B.ex.name)}</strong>, then tested it on ${esc(df(a.split))} to now: prices it did not choose on. Results include an estimated spread.</p>
+  <div class="kpis"><div><b>${B.oos.tr}</b>test trades</div><div><b>${wrOf(B.oos)}</b>won</div><div><b class="${B.oos.tot>0?'ok':'bad'}">${fmtR(B.oos.tot)}</b>test result</div><div><b class="${a.passed?'ok':'bad'}">${a.passed?'Passed':'Failed'}</b>reliability check</div></div>
+  <p style="margin:0 0 10px">${a.passed?'It made money on data it had not seen. That is the best evidence a rule can show here, and it can still stop working.':B.oos.tr<10?'Too few test trades to trust it.':'<strong>It lost money on data it had not seen</strong>, so its signals are labelled low reliability. No rule tried here has a dependable edge on this pair right now.'} 1R is the amount risked on one trade. A higher win rate is easy to get with a smaller target, so the desk picks on profit, not win rate.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Exit</th><th>Picking period</th><th>Test trades</th><th>Test win rate</th><th>Test result</th></tr></thead><tbody>${a.combos.map(x=>`<tr${x===B?' style="font-weight:600"':''}><td>${esc(RULES[x.rk].name)}${x===B?' (chosen)':''}</td><td>${esc(x.ex.name)}</td><td class="n">${fmtR(x.ins.tot)}</td><td class="n">${x.oos.tr}</td><td class="n">${wrOf(x.oos)}</td><td class="n ${x.oos.tot>0?'ok':'bad'}">${fmtR(x.oos.tot)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 async function refreshAll(){
   const c=cfg();clearTimeout(anaTimer);
@@ -387,9 +412,9 @@ $('saveData').addEventListener('click',()=>{
 function quickCheck(k){
   const p=PAIRS[k],now=new Date(),ss=sessions(now),win=+$('win').value*60000;
   if(ss.closed)return {go:false};
-  const a=ana[k];if(!a||a.err||!a.call)return {go:false};
+  const a=ana[k];if(!a||a.err||!a.open)return {go:false};
   const hi=events().some(e=>p.cur.includes(e.country)&&e.impact==='High'&&e.t-now>-15*60000&&e.t-now<win);
-  return {go:!hi,dir:a.call>0?'Buy':'Sell'};
+  return {go:!hi,dir:dirWord(a.open.d)+(a.passed?'':' (low reliability)'),id:a.open.e};
 }
 let alertsOn=store.get('alerts',false),audio=null;const lastState={};
 function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}}
@@ -408,8 +433,8 @@ function alertTick(){
   if(!alertsOn)return;
   const keys=$('watchSel').value==='all'?Object.keys(PAIRS):[pair];
   for(const k of keys){
-    const st=quickCheck(k),key=st.go?st.dir:'no';
-    if(st.go&&lastState[k]!==undefined&&lastState[k]!==key)notify(`${PAIRS[k].name}: prediction is now ${st.dir}`,'Trend and momentum flipped. Check the scorecard and the chart, and size the trade so a loss is affordable.');
+    const st=quickCheck(k),key=st.go?st.dir+st.id:'no';
+    if(st.go&&lastState[k]!==undefined&&lastState[k]!==key)notify(`${PAIRS[k].name}: new ${st.dir} signal`,'Check the scorecard before acting, and size the trade so a loss is affordable.');
     lastState[k]=key;
   }
   const now=new Date(),sent=store.get('sentNews',{});
@@ -477,7 +502,7 @@ for(const id of ['bal','risk','entry','stop','tgt'])$(id).addEventListener('inpu
 $('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',1);
 choose(pair);
 renderCalls();alertState();loadDataForm();refreshAll();
-for(const k of Object.keys(PAIRS)){const st=quickCheck(k);lastState[k]=st.go?st.dir:'no'}
+for(const k of Object.keys(PAIRS)){const st=quickCheck(k);lastState[k]=st.go?st.dir+st.id:'no'}
 setInterval(()=>{evaluate();alertTick()},30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
 }
 </script>

@@ -96,15 +96,21 @@ a{color:inherit}ol{padding-left:18px;margin:0}
       <div id="whyBody" class="note">Loading…</div>
     </section>
 
+    <section class="card wide">
+      <h2 class="h3">2-year test: does any rule really work?</h2>
+      <div id="longBody" class="note">Loading about 2 years of hourly prices…</div>
+    </section>
+
     <section class="card">
-      <h2 class="h3">Track record</h2>
+      <h2 class="h3">Track record, recent prices</h2>
       <div id="trackBody" class="note">Loading…</div>
     </section>
 
     <section class="card">
       <h2 class="h3">Position size</h2>
       <label for="bal">Account balance (USD)</label><input id="bal" type="number" inputmode="decimal" value="1000">
-      <label for="risk">Risk per trade (%)</label><input id="risk" type="number" inputmode="decimal" step="0.1" value="1">
+      <label for="risk">Risk per trade (%)</label><input id="risk" type="number" inputmode="decimal" step="0.05" value="0.5">
+      <p class="note" style="margin:4px 0 0">0.25–0.5% is the research-backed range. Buying EUR/USD and GBP/USD together is two bets against the US dollar: count them as one.</p>
       <label for="entry">Entry price</label><input id="entry" type="number" inputmode="decimal" step="any">
       <label for="stop">Stop-loss price</label><input id="stop" type="number" inputmode="decimal" step="any">
       <label for="tgt">Target price</label><input id="tgt" type="number" inputmode="decimal" step="any">
@@ -154,6 +160,8 @@ a{color:inherit}ol{padding-left:18px;margin:0}
       <select id="tf"><option value="15m">15 minutes (last ~7 days)</option><option value="1h" selected>1 hour (last ~30 days)</option><option value="4h">4 hours (last ~4 months)</option></select>
       <label for="win">Hold predictions this many minutes before high-impact news</label>
       <select id="win"><option>15</option><option selected>30</option><option>60</option></select>
+      <label for="sessSel">Trading hours</label>
+      <select id="sessSel"><option value="1">London and New York hours only (08:00–17:00 local)</option><option value="0">Any time the market is open</option></select>
       <p class="note">Live prices come from Kraken's public feed, no account needed. Gold uses PAXG, a token backed by physical gold that tracks spot within about 1%, so levels can differ slightly from the OANDA chart.</p>
     </section>
 
@@ -238,43 +246,47 @@ async function candles(k){
   return j.result[key].map(x=>({t:new Date(x[0]*1000),o:+x[1],h:+x[2],l:+x[3],c:+x[4]})).filter(x=>!fxClosed(x.t));
 }
 
-/* ---------- trend pullback engine ---------- */
+/* ---------- prediction engine (shared by live prices and the multi-year test) ---------- */
 const ema=(a,n)=>{const k=2/(n+1),o=[];a.forEach((v,i)=>o.push(i?v*k+o[i-1]*(1-k):v));return o};
 function rsiS(c,n=14){const o=new Array(c.length).fill(50);let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d}g/=n;l/=n;o[n]=l===0?100:100-100/(1+g/l);for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;o[i]=l===0?100:100-100/(1+g/l)}return o}
 function atrS(b,n=14){const tr=b.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-b[i-1].c),Math.abs(x.l-b[i-1].c)):x.h-x.l),o=new Array(b.length).fill(tr[0]);let a=tr.slice(1,n+1).reduce((s,v)=>s+v,0)/n;o[n]=a;for(let i=n+1;i<tr.length;i++){a=(a*(n-1)+tr[i])/n;o[i]=a}return o}
-function analyze(raw,k){
+// Spread plus slippage charged on every trade, in price units.
+const COST={EURUSD:0.00017,GBPUSD:0.00025,XAUUSD:0.45};
+const COST_TXT={EURUSD:'1.7 pips',GBPUSD:'2.5 pips',XAUUSD:'$0.45'};
+// Fast daylight-saving rules for London and New York, so session checks over years of candles stay quick.
+const dstCache={};
+function dst(y){
+  if(dstCache[y])return dstCache[y];
+  const lastSun=(m)=>{const d=new Date(Date.UTC(y,m+1,0));return d.getUTCDate()-d.getUTCDay()};
+  const nthSun=(m,n)=>{const d=new Date(Date.UTC(y,m,1));return 1+(7-d.getUTCDay())%7+7*(n-1)};
+  return dstCache[y]={uk:[Date.UTC(y,2,lastSun(2),1),Date.UTC(y,9,lastSun(9),1)],us:[Date.UTC(y,2,nthSun(2,2),7),Date.UTC(y,10,nthSun(10,1),6)]};
+}
+function zoneHours(ms){const y=new Date(ms).getUTCFullYear(),D=dst(y),uh=new Date(ms).getUTCHours();
+  const lon=(uh+(ms>=D.uk[0]&&ms<D.uk[1]?1:0))%24,nyo=ms>=D.us[0]&&ms<D.us[1]?-4:-5,nyh=(uh+24+nyo)%24;
+  const nyDay=new Date(ms+nyo*3600000).getUTCDay();return {lon,nyh,nyDay,nyo}}
+// FX week: Sunday 17:00 to Friday 17:00 New York.
+function fxClosedFast(ms){const z=zoneHours(ms);return z.nyDay===6||(z.nyDay===5&&z.nyh>=17)||(z.nyDay===0&&z.nyh<17)}
+// London 08:00-17:00 or New York 08:00-17:00 local time.
+function inSession(ms){const z=zoneHours(ms);return (z.lon>=8&&z.lon<17)||(z.nyh>=8&&z.nyh<17)}
+
+function engine(raw,k){
   // Trim freak wicks (thin-market spikes) to 4× the typical candle range beyond the candle body.
   const rg=raw.map(x=>x.h-x.l).sort((x,y)=>x-y),med=rg[rg.length>>1]||0;
   const b=raw.map(x=>{const o=x.o??x.c,top=Math.max(o,x.c),bot=Math.min(o,x.c);return {...x,o,h:Math.min(x.h,top+4*med),l:Math.max(x.l,bot-4*med)}});
-  const p=PAIRS[k],c=b.map(x=>x.c),n=c.length,s0=210,H=48;
+  const c=b.map(x=>x.c),n=c.length;
   if(n<300)throw new Error('Not enough price history from the feed.');
   const e10=ema(c,10),e50=ema(c,50),e100=ema(c,100),e200=ema(c,200),R=rsiS(c),A=atrS(b);
-  // Trend: the 50, 100 and 200-candle averages stacked in order, with price on the right side of the 200.
   const up=i=>e50[i]>e100[i]&&e100[i]>e200[i]&&c[i]>e200[i],dn=i=>e50[i]<e100[i]&&e100[i]<e200[i]&&c[i]<e200[i];
-  // Entry uses the most recent candles: the previous candle dipped to the 10-candle average,
-  // and the present candle closes back beyond it, in the trend's colour.
-  const sig=i=>up(i)&&b[i-1].l<=e10[i-1]&&c[i]>e10[i]&&c[i]>b[i].o?1:dn(i)&&b[i-1].h>=e10[i-1]&&c[i]<e10[i]&&c[i]<b[i].o?-1:0;
-  const oldSig=i=>c[i]>e200[i]&&e50[i]>e200[i]&&R[i-1]<40&&R[i]>=40?1:c[i]<e200[i]&&e50[i]<e200[i]&&R[i-1]>60&&R[i]<=60?-1:0;
-  function sim(f){
-    let i=s0,tr=0,w=0,tot=0,open=null;const hist=[];
-    while(i<n){
-      const d=f(i);if(!d){i++;continue}
-      const e=c[i],risk=1.5*A[i],st=e-d*risk,tg=e+d*3*A[i];let r=null,j=i+1;
-      for(;j<n&&j<=i+H;j++){
-        if(d>0?b[j].l<=st:b[j].h>=st){r=-1;break}
-        if(d>0?b[j].h>=tg:b[j].l<=tg){r=2;break}
-      }
-      if(r===null){if(i+H<n){j=i+H;r=(c[j]-e)*d/risk}else{open={d,e,st,tg,i,t:b[i].t,risk};break}}
-      r-=p.spread/risk;tr++;tot+=r;if(r>0)w++;hist.push({t:b[i].t,d,r});i=j+1;
-    }
-    return {tr,w,tot,open,hist};
+  const ma=new Int8Array(n),rs=new Int8Array(n),fv=new Int8Array(n),sess=new Uint8Array(n);
+  for(let i=1;i<n;i++){
+    // Moving averages: trend from the 50/100/200 stack; entry when the previous candle dipped to the 10 and the present one closes back beyond it in the trend's colour.
+    ma[i]=up(i)&&b[i-1].l<=e10[i-1]&&c[i]>e10[i]&&c[i]>b[i].o?1:dn(i)&&b[i-1].h>=e10[i-1]&&c[i]<e10[i]&&c[i]<b[i].o?-1:0;
+    // RSI pullback: trend from price and the 50 vs the 200; entry when RSI turns back from a dip against it.
+    rs[i]=c[i]>e200[i]&&e50[i]>e200[i]&&R[i-1]<40&&R[i]>=40?1:c[i]<e200[i]&&e50[i]<e200[i]&&R[i-1]>60&&R[i]<=60?-1:0;
+    sess[i]=inSession(+b[i].t)?1:0;
   }
   // FVG + market structure, walked candle by candle so nothing uses future candles.
-  // Swing high/low: a candle whose high (low) beats the 2 candles either side, known 2 candles later.
-  // Break of structure: a close beyond the last swing high (up) or swing low (down) sets the structure.
-  // Fair value gap: in the structure's direction, a 3-candle gap (low of candle i above high of i-2, or the mirror).
-  // Entry: price returns into the most recent gap and the present candle closes back out of it in the trend's colour.
-  const fv=new Array(n).fill(0);let sh=null,sl=null,shPrev=null,slPrev=null,ms=0,gap=null;
+  let sh=null,sl=null,shPrev=null,slPrev=null,ms=0,gap=null;
   for(let j=2;j<n;j++){
     const q=j-2;
     if(q>=2&&b[q].h>=Math.max(b[q-1].h,b[q-2].h,b[j-1].h,b[j].h)){shPrev=sh;sh={p:b[q].h,i:q}}
@@ -285,11 +297,74 @@ function analyze(raw,k){
     if(ms>0&&b[j].l>b[j-2].h)gap={d:1,top:b[j].l,bot:b[j-2].h,j};
     else if(ms<0&&b[j].h<b[j-2].l)gap={d:-1,top:b[j-2].l,bot:b[j].h,j};
   }
-  const L=n-1,st=(S,trend)=>({...S,trend,prov:!!S.open&&S.open.i===L,ago:S.open?L-S.open.i:0,unreal:S.open?(c[L]-S.open.e)*S.open.d/S.open.risk:0});
-  const RL={ma:st(sim(sig),up(L)?1:dn(L)?-1:0),rsi:st(sim(oldSig),c[L]>e200[L]&&e50[L]>e200[L]?1:c[L]<e200[L]&&e50[L]<e200[L]?-1:0),fvg:st(sim(i=>fv[i]),ms)};
-  return {n,RL,last:c[L],time:b[L].t,from:b[s0].t,rsi:R[L],struct:{ms,sh,sl,shPrev,slPrev,gap},
-    ma:{10:e10[L],50:e50[L],100:e100[L],200:e200[L]},slope10:e10[L]-e10[L-3],recent:b.slice(-3).map(x=>Math.sign(x.c-x.o)),cur:Math.sign(c[L]-b[L].o),atr:A[L]};
+  const L=n-1;
+  return {k,b,c,n,A,L,sig:{ma,rsi:rs,fvg:fv},sess,
+    trend:{ma:up(L)?1:dn(L)?-1:0,rsi:c[L]>e200[L]&&e50[L]>e200[L]?1:c[L]<e200[L]&&e50[L]<e200[L]?-1:0,fvg:ms},
+    struct:{ms,sh,sl,shPrev,slPrev,gap},rsi:R[L],ma:{10:e10[L],50:e50[L],100:e100[L],200:e200[L]},slope10:e10[L]-e10[L-3],
+    recent:b.slice(-3).map(x=>Math.sign(x.c-x.o)),cur:Math.sign(c[L]-b[L].o),atr:A[L],last:c[L],time:b[L].t};
 }
+// One trade at a time: stop 1.5× ATR, target 2× the risk, exit after 48 candles; stop checked before target inside a candle.
+function simE(E,arr,{from=210,useSess=true}={}){
+  const {b,c,n,A}=E,H=48,cost=COST[E.k];let i=from,tr=0,w=0,tot=0,open=null;const rs=[],hist=[];
+  while(i<n){
+    const d=arr[i];if(!d||(useSess&&!E.sess[i])){i++;continue}
+    const e=c[i],risk=1.5*A[i],st=e-d*risk,tg=e+d*3*A[i];let r=null,j=i+1;
+    for(;j<n&&j<=i+H;j++){
+      if(d>0?b[j].l<=st:b[j].h>=st){r=-1;break}
+      if(d>0?b[j].h>=tg:b[j].l<=tg){r=2;break}
+    }
+    if(r===null){if(i+H<n){j=i+H;r=(c[j]-e)*d/risk}else{open={d,e,st,tg,i,t:b[i].t,risk};break}}
+    r-=cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:b[i].t,d,r});i=j+1;
+  }
+  return {tr,w,tot,rs,open,hist};
+}
+// Win rate with a 95% Wilson interval, and average R per trade with a 95% interval.
+function summary(list){
+  const n=list.length;if(!n)return {n:0};
+  const w=list.filter(r=>r>0).length,p=w/n,z=1.96,den=1+z*z/n,mid=(p+z*z/(2*n))/den,half=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/den;
+  const mean=list.reduce((s,v)=>s+v,0)/n,sd=Math.sqrt(list.reduce((s,v)=>s+(v-mean)**2,0)/Math.max(1,n-1)),se=sd/Math.sqrt(n);
+  return {n,w,p,lo:Math.max(0,mid-half),hi:Math.min(1,mid+half),mean,mlo:mean-z*se,mhi:mean+z*se,tot:mean*n};
+}
+const useSessOn=()=>store.get('sessOnly',true);
+function analyze(raw,k){
+  const E=engine(raw,k),L=E.L,st=(S,trend)=>({...S,trend,prov:!!S.open&&S.open.i===L,ago:S.open?L-S.open.i:0,unreal:S.open?(E.c[L]-S.open.e)*S.open.d/S.open.risk:0});
+  const RL={};for(const r of ['ma','rsi','fvg'])RL[r]=st(simE(E,E.sig[r],{useSess:useSessOn()}),E.trend[r]);
+  return {n:E.n,RL,last:E.last,time:E.time,from:E.b[210].t,rsi:E.rsi,struct:E.struct,ma:E.ma,slope10:E.slope10,recent:E.recent,cur:E.cur,atr:E.atr};
+}
+
+/* ---------- multi-year history (Yahoo Finance hourly candles, refreshed daily by the site's GitHub workflow) ---------- */
+const HIST={},HSTAT={};
+async function loadHistory(k){
+  if(HIST[k])return HIST[k];
+  const r=await fetch(`history/${k}.json?d=${new Date().toISOString().slice(0,10)}`);
+  if(!r.ok)throw new Error('History file missing');
+  const j=await r.json(),bars=[];
+  for(let i=0;i<j.t.length;i++){const ms=j.t[i]*1000;if(!fxClosedFast(ms))bars.push({t:new Date(ms),o:j.o[i],h:j.h[i],l:j.l[i],c:j.c[i]})}
+  return HIST[k]={bars,source:j.source,fetched:j.fetched};
+}
+// Build 4-hour candles from hourly ones, aligned to the 17:00 New York FX day like OANDA charts.
+function to4h(bars){
+  const out=[];let cur=null,key=null;
+  for(const x of bars){const ms=+x.t,bk=Math.floor(((ms+zoneHours(ms).nyo*3600000)/3600000-17)/4);
+    if(bk!==key){if(cur)out.push(cur);key=bk;cur={t:x.t,o:x.o,h:x.h,l:x.l,c:x.c}}else{cur.h=Math.max(cur.h,x.h);cur.l=Math.min(cur.l,x.l);cur.c=x.c}}
+  if(cur)out.push(cur);return out;
+}
+async function historyStats(k){
+  const tf=$('tf').value,key=k+tf+useSessOn();
+  if(HSTAT[key])return HSTAT[key];
+  if(tf==='15m')return HSTAT[key]={na:'Multi-year history is hourly, so it can test 1-hour and 4-hour candles only. Switch Settings to 1 hour or 4 hours.'};
+  const H=await loadHistory(k),bars=tf==='4h'?to4h(H.bars):H.bars,E=engine(bars,k),out={source:H.source,fetched:H.fetched,from:bars[210].t,to:bars[bars.length-1].t,rules:{}};
+  const cut=Date.now()-90*86400000;
+  for(const r of ['ma','rsi','fvg']){
+    const on=simE(E,E.sig[r],{useSess:true}),off=simE(E,E.sig[r],{useSess:false}),S=useSessOn()?on:off;
+    const years={};S.hist.forEach(h=>{const y=h.t.getUTCFullYear();(years[y]=years[y]||[]).push(h.r)});
+    out.rules[r]={all:summary(S.rs),on:summary(on.rs),off:summary(off.rs),last90:summary(S.hist.filter(h=>+h.t>=cut).map(h=>h.r)),
+      years:Object.entries(years).map(([y,l])=>[y,summary(l)])};
+  }
+  return HSTAT[key]=out;
+}
+const pct=x=>Math.round(100*x)+'%';
+function verdictOf(s){if(!s||s.n<30)return ['Too few trades','']; if(s.mlo>0)return ['Positive edge','ok']; if(s.mhi<0)return ['Loses money','bad']; return ['No proven edge',''];}
 const RULE_NAMES={ma:'Moving averages',rsi:'RSI pullback',fvg:'FVG + structure',both:'2 of 3 agree'};
 const ruleOf=k=>{const r=store.get('rule.'+k,'ma');return RULE_NAMES[r]?r:'ma'};
 // The state that drives the prediction for the chosen rule. "both" (2 of 3) shows a trade only when at least two rules hold one the same way.
@@ -377,13 +452,39 @@ function render(){
     fvg:'<strong>FVG + structure.</strong> Structure turns bullish when a candle closes above the last swing high (bearish below the last swing low). After that, the rule waits for a fair value gap in the same direction, then enters when price returns into the gap and the present candle closes back out of it in the trend\'s colour.',
     both:'<strong>2 of 3 agree.</strong> A Buy or Sell shows only when at least two of the three rules are in the same trade direction at once. Fewer signals, each backed by two rules.'};
   why.innerHTML=`<p style="margin:0 0 8px">${desc[mode]} Stop 1.5× the average candle range (now ${esc((1.5*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles.</p><ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
-  const df=d=>d.toLocaleDateString([], {day:'numeric',month:'short'}),row=(key,S)=>`<tr${key===mode?' style="font-weight:600"':''}><td>${esc(RULE_NAMES[key])}${key===mode?' (in use)':''}</td><td class="n">${S.tr}</td><td class="n">${S.tr?Math.round(100*S.w/S.tr)+'%':'–'}</td><td class="n ${S.tot>0?'ok':'bad'}">${S.tr?fmtR(S.tot):'–'}</td><td class="n">${S.tr?fmtR(S.tot/S.tr):'–'}</td><td>${esc(stateWord(S))}</td></tr>`;
+  const df=d=>d.toLocaleDateString([], {day:'numeric',month:'short'}),row=(key,S)=>{const m=summary(S.rs);return `<tr${key===mode?' style="font-weight:600"':''}><td>${esc(RULE_NAMES[key])}${key===mode?' (in use)':''}</td><td class="n">${S.tr}</td><td class="n">${S.tr?`${pct(m.p)} <small>(${pct(m.lo)}–${pct(m.hi)})</small>`:'–'}</td><td class="n ${S.tot>0?'ok':'bad'}">${S.tr?fmtR(S.tot):'–'}</td><td class="n">${S.tr?fmtR(S.tot/S.tr):'–'}</td><td>${esc(stateWord(S))}</td></tr>`};
   const last=(S)=>S.hist.slice(-8).map(h=>`<span class="${h.r>0?'ok':'bad'}">${h.d>0?'B':'S'} ${fmtR(h.r)}</span>`).join(', ')||'none yet';
   const K=['ma','rsi','fvg'];
-  tb.innerHTML=`<p style="margin:0">All three rules on ${esc(p.name)} ${esc($('tf').value)} candles since ${esc(df(a.from))}, side by side, after an estimated spread. Every rule uses the same stop and target, so the comparison is fair:</p>
+  tb.innerHTML=`<p style="margin:0">All three rules on ${esc(p.name)} ${esc($('tf').value)} candles since ${esc(df(a.from))}, after ${esc(COST_TXT[pair])} spread and slippage per trade${useSessOn()?', London and New York hours only':''}. The range in brackets is where the true win rate probably lies (95%):</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Signals</th><th>Won</th><th>Total</th><th>Per signal</th><th>Right now</th></tr></thead><tbody>${K.map(r=>row(r,a.RL[r])).join('')}</tbody></table></div>
   ${K.map(r=>`<p style="margin:6px 0 0">Last results, ${esc(RULE_NAMES[r])}: ${last(a.RL[r])}.</p>`).join('')}
-  <p style="margin:8px 0 0">${Math.min(...K.map(r=>a.RL[r].tr))<15?'Under 15 signals is far too few to judge. ':''}Which rule leads can swap from month to month. 1R is the amount risked per trade.</p>`;
+  <p style="margin:8px 0 0">${Math.min(...K.map(r=>a.RL[r].tr))<15?'Under 15 signals is far too few to judge. ':''}Which rule leads can swap from month to month. 1R is the amount risked per trade. For the real answer, see the 2-year test.</p>`;
+  renderLong();
+}
+
+// The 2-year test: every rule on ~2 years of hourly history, same stop, target, costs and hours as the live prediction.
+let longKey='';
+async function renderLong(){
+  const el=$('longBody'),k=pair,key=k+$('tf').value+useSessOn()+ruleOf(k);
+  if(key===longKey)return;longKey=key;
+  el.textContent='Testing every rule on about 2 years of prices…';
+  let H;try{H=await historyStats(k)}catch(e){if(longKey===key){el.textContent='Could not load the 2-year price history. '+e.message;longKey=''}return}
+  if(longKey!==key)return;
+  if(H.na){el.textContent=H.na;return}
+  const p=PAIRS[k],dg=x=>x.toLocaleDateString([], {month:'short',year:'numeric'}),K=['ma','rsi','fvg'],mode=ruleOf(k);
+  const wr=s=>s.n?`${pct(s.p)} <small>(${pct(s.lo)}–${pct(s.hi)})</small>`:'–';
+  const ar=s=>s.n?`<span class="${s.mlo>0?'ok':s.mhi<0?'bad':''}">${fmtR(s.mean)}</span> <small>(${fmtR(s.mlo)} to ${fmtR(s.mhi)})</small>`:'–';
+  const rows=K.map(r=>{const R=H.rules[r],s=R.all,[v,c]=verdictOf(s);return `<tr${r===mode?' style="font-weight:600"':''}><td>${esc(RULE_NAMES[r])}${r===mode?' (in use)':''}</td><td class="n">${s.n}</td><td class="n">${wr(s)}</td><td class="n">${ar(s)}</td><td class="n ${s.tot>0?'ok':'bad'}">${s.n?fmtR(s.tot):'–'}</td><td class="${c}"><strong>${v}</strong></td></tr>`}).join('');
+  const yrs=[...new Set(K.flatMap(r=>H.rules[r].years.map(y=>y[0])))].sort();
+  const yRows=K.map(r=>`<tr><td>${esc(RULE_NAMES[r])}</td>${yrs.map(y=>{const s=(H.rules[r].years.find(x=>x[0]===y)||[])[1];return `<td class="n ${s&&s.tot>0?'ok':'bad'}">${s?fmtR(s.tot)+` <small>${s.n} tr</small>`:'–'}</td>`}).join('')}<td class="n ${H.rules[r].last90.tot>0?'ok':'bad'}">${H.rules[r].last90.n?fmtR(H.rules[r].last90.tot):'–'}</td></tr>`).join('');
+  const sRows=K.map(r=>{const R=H.rules[r];return `<tr><td>${esc(RULE_NAMES[r])}</td><td class="n">${R.on.n} · ${wr(R.on)} · ${ar(R.on)}</td><td class="n">${R.off.n} · ${wr(R.off)} · ${ar(R.off)}</td></tr>`}).join('');
+  const best=K.filter(r=>verdictOf(H.rules[r].all)[0]==='Positive edge');
+  el.innerHTML=`<p style="margin:0">Each rule run on ${esc(p.name)} ${esc($('tf').value)} candles from ${esc(dg(H.from))} to ${esc(dg(H.to))}, one trade at a time, after ${esc(COST_TXT[k])} spread and slippage per trade${useSessOn()?', London and New York hours only':''}. Nothing was tuned on this data. Brackets show the 95% range: where the true figure probably lies.</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Trades</th><th>Win rate</th><th>Average per trade</th><th>Total</th><th>Verdict</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p style="margin:8px 0"><strong>${best.length?`${best.map(r=>esc(RULE_NAMES[r])).join(' and ')} made money with the whole 95% range above zero.`:'No rule shows a proven edge on this pair:'}</strong> ${best.length?'That is the best evidence this desk can give, but the desk runs dozens of these tests (3 rules, 3 markets, 3 candle sizes, 2 trading-hours settings), and about 1 in 20 passes by luck alone. Check that it made money in most years below, and an edge can still fade.':'the range for every rule includes zero or below, so any profit shown could be luck.'} A rule needs over about 35% wins to profit with this 2-to-1 target.</p>
+  <details><summary>By year, and the last 90 days</summary><div class="scroll"><table class="stack"><thead><tr><th>Rule</th>${yrs.map(y=>`<th>${y}</th>`).join('')}<th>Last 90 days</th></tr></thead><tbody>${yRows}</tbody></table></div><p style="margin:4px 0 0">A rule that works should make money in most years, not just one.</p></details>
+  <details><summary>London and New York hours vs any time</summary><div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Session hours: trades · win rate · average</th><th>Any time: trades · win rate · average</th></tr></thead><tbody>${sRows}</tbody></table></div><p style="margin:4px 0 0">Change this in Settings, under Trading hours.</p></details>
+  <p style="margin:8px 0 0"><small>Prices: ${esc(H.source)}, refreshed ${esc(new Date(H.fetched).toLocaleDateString())}. Live predictions also stand aside around high-impact news; the 2-year test can't, because no free source has years of past news times.</small></p>`;
 }
 
 function renderCal(){
@@ -545,7 +646,9 @@ $('ruleSel').addEventListener('change',()=>{store.set('rule.'+pair,$('ruleSel').
 for(const id of ['bal','risk','entry','stop','tgt'])$(id).addEventListener('input',size);
 $('tf').value=store.get('tf','1h');$('cdSel').value=String(store.get('cd',TFM[$('tf').value]));
 $('cdSel').addEventListener('change',()=>{store.set('cd',+$('cdSel').value);liveLine()});$('win').value=String(store.get('win',30));$('watchSel').value=store.get('watch','current');
-$('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',1);
+$('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',0.5);
+$('sessSel').value=useSessOn()?'1':'0';
+$('sessSel').addEventListener('change',()=>{store.set('sessOnly',$('sessSel').value==='1');for(const k in bars){try{ana[k]=analyze(bars[k],k)}catch(e){}}render()});
 choose(pair);renderCalls();alertState();refreshAll();connectWS();
 setInterval(render,30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
 }

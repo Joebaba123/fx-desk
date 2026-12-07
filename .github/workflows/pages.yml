@@ -39,6 +39,11 @@ jobs:
           done
           rm -f cal.json
 
+      - name: Refresh 2-year price history (Yahoo Finance hourly candles)
+        continue-on-error: true
+        shell: pwsh
+        run: ./fetch-history.ps1
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3

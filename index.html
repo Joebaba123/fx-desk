@@ -344,7 +344,7 @@ const fmtLeft=s=>{const h=Math.floor(s/3600),m=Math.floor(s/60)%60,ss=s%60;retur
 //  Gold: Bybit's XAUUSDT contract, which tracks spot gold (OKX's XAU-USDT contract if Bybit is blocked where you are,
 //  and Kraken's PAXG gold token only as a last resort: PAXG trades roughly $20–90 below spot).
 let goldSrc='bybit';
-const SRC_NAME={bybit:'Bybit XAUUSDT (tracks spot gold)',okx:'OKX XAU-USDT (tracks spot gold)',kraken:'Kraken PAXG (gold token, can sit $20–90 below spot)'};
+const SRC_NAME={bybit:'Bybit XAUUSDT, corrected to spot gold every minute',okx:'OKX XAU-USDT, corrected to spot gold every minute',kraken:'Kraken PAXG (gold token, can sit $20–90 below spot)'};
 const BYBIT_IV={5:'5',15:'15',60:'60',240:'240',1440:'D'},OKX_IV={5:'5m',15:'15m',60:'1H',240:'4H',1440:'1Dutc'};
 // Thin markets print freak spikes (Kraken's EUR/USD daily showed wicks to 1.30 and 0.98). Wicks reaching more than 4× the
 // typical candle range beyond the body are trimmed, so swings, structure and the map use real levels.
@@ -356,9 +356,9 @@ async function fetchRaw(k,min){
   if(k==='XAUUSD'&&goldSrc!=='kraken'){
     try{
       if(goldSrc==='bybit'){const j=await (await fetch(`https://api.bybit.com/v5/market/kline?category=linear&symbol=XAUUSDT&interval=${BYBIT_IV[min]}&limit=1000`)).json();
-        if(j.retCode!==0||!j.result||!j.result.list.length)throw new Error('bybit');return j.result.list.map(x=>({t:new Date(+x[0]),o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]})).reverse().filter(keep)}
+        if(j.retCode!==0||!j.result||!j.result.list.length)throw new Error('bybit');const z=basis.XAUUSD||0;return j.result.list.map(x=>({t:new Date(+x[0]),o:+x[1]+z,h:+x[2]+z,l:+x[3]+z,c:+x[4]+z,v:+x[5]})).reverse().filter(keep)}
       const j=await (await fetch(`https://www.okx.com/api/v5/market/candles?instId=XAU-USDT-SWAP&bar=${OKX_IV[min]}&limit=300`)).json();
-      if(j.code!=='0'||!j.data.length)throw new Error('okx');return j.data.map(x=>({t:new Date(+x[0]),o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]})).reverse().filter(keep);
+      if(j.code!=='0'||!j.data.length)throw new Error('okx');const z=basis.XAUUSD||0;return j.data.map(x=>({t:new Date(+x[0]),o:+x[1]+z,h:+x[2]+z,l:+x[3]+z,c:+x[4]+z,v:+x[5]})).reverse().filter(keep);
     }catch(e){goldSrc=goldSrc==='bybit'?'okx':'kraken';connectGold();return fetchRaw(k,min)}
   }
   const r=await fetch(`https://api.kraken.com/0/public/OHLC?pair=${PAIRS[k].kr}&interval=${min}`);
@@ -372,9 +372,18 @@ const candles=k=>fetchBars(k,TFM[$('tf').value]);
 // Kraken's EUR/USD and GBP/USD markets drift a few pips away from the interbank price (measured 6–8 pips below OANDA).
 // Coinbase's reference rate tracks the interbank market, so every minute the gap is measured and added to every Kraken
 // candle and tick. The median of the last 10 readings is used so one odd quote can't move the levels.
-const basis={EURUSD:0,GBPUSD:0},basisLog={EURUSD:[],GBPUSD:[]};let basisAt=0;
+// Gold: the Bybit/OKX contracts are priced in USDT and sit about $4–6 above spot gold (OANDA). Spot gold from gold-api.com
+// is compared with the contract every minute and the median gap is added the same way.
+const basis={EURUSD:0,GBPUSD:0,XAUUSD:0},basisLog={EURUSD:[],GBPUSD:[],XAUUSD:[]};let basisAt=0,goldBasisOk=false;
+async function updateGoldBasis(){
+  if(goldSrc==='kraken')return;
+  try{const [sp,ct]=await Promise.all([fetch('https://api.gold-api.com/price/XAU').then(r=>r.json()),goldSrc==='bybit'?fetch('https://api.bybit.com/v5/market/tickers?category=linear&symbol=XAUUSDT').then(r=>r.json()).then(j=>+j.result.list[0].lastPrice):fetch('https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP').then(r=>r.json()).then(j=>+j.data[0].last)]);
+    const d=+sp.price-ct;if(!(sp.price>0)||!(ct>0)||Math.abs(d)>30)return;
+    const L=basisLog.XAUUSD;L.push(d);if(L.length>10)L.shift();basis.XAUUSD=[...L].sort((a,b)=>a-b)[L.length>>1];goldBasisOk=true}catch(e){}
+}
 async function updateBasis(){
   if(Date.now()-basisAt<60000)return;basisAt=Date.now();
+  await updateGoldBasis();
   try{
     const [cb,kr]=await Promise.all([fetch('https://api.coinbase.com/v2/exchange-rates?currency=USD').then(r=>r.json()),fetch('https://api.kraken.com/0/public/Ticker?pair=EURUSD,GBPUSD').then(r=>r.json())]);
     const ref={EURUSD:1/+cb.data.rates.EUR,GBPUSD:1/+cb.data.rates.GBP};
@@ -670,7 +679,7 @@ function ifvgZones(M){
 }
 // Once shown, a confirmed entry (and the IFVG it came from) keeps the prices it had at that moment, even when the price-feed
 // correction later shifts the candles by a fraction of a pip. Keyed by the candle time, saved in this browser.
-function lockGet(k,id,val){const key='lock.'+k,m=store.get(key,{});if(!m[id]){m[id]=val;const ks=Object.keys(m);if(ks.length>60)delete m[ks[0]];store.set(key,m)}return m[id]}
+function lockGet(k,id,val){if(k==='XAUUSD'&&!goldBasisOk&&goldSrc!=='kraken')return val;const key='lock.'+k+(k==='XAUUSD'?'.spot':''),m=store.get(key,{});if(!m[id]){m[id]=val;const ks=Object.keys(m);if(ks.length>60)delete m[ks[0]];store.set(key,m)}return m[id]}
 function topDown(M,k){
   const D=structTD(M.d),H=structTD(M.h1),Q=structTD(M.m15),F=structTD(M.m5),b5=M.m5,n=b5.length,A5=atrS(b5),cost=COST[k],L=n-1;
   const ctx=T=>({di:lastClosedIdx(M.d,86400000,T),hi:lastClosedIdx(M.h1,3600000,T),mi:lastClosedIdx(M.m15,900000,T)});
@@ -879,7 +888,7 @@ function render0(){
     const ticket=!tk?'':tk.tps?`<div class="ticket"><div><span>${esc(tk.d>0?'Buy':'Sell')} entry</span><b>${fmtP(pair,tk.e)}</b><small>${esc(tk.lab)}</small></div><div><span>Stop${tk.done>0?' (moved to entry)':''}</span><b>${fmtP(pair,tk.st)}</b><small>${tk.done>0?'was '+fmtP(pair,tk.st0):'−'+esc(distTxt(pair,tk.e-tk.st))}</small></div>${tpCell(0)}${tpCell(1)}${tpCell(2)}<div><span>Plan</span><small>Close ⅓ at each TP. After TP1, move the stop to your entry.</small></div></div>${o&&o.candle?`<p class="met">${esc(o.kind||'IFVG')} entry. Signal candle: ${esc(o.candle)}. VWAP/EMA9 (your reading): ${o.vwOk?'agrees':'does not agree'}. Shown for your judgement: requiring either one did not improve EUR/USD in the tests.</p>`:''}`
       :`<div class="ticket"><div><span>${esc(tk.d>0?'Buy':'Sell')} entry</span><b>${fmtP(pair,tk.e)}</b><small>${esc(tk.lab)}</small></div><div><span>Stop</span><b>${fmtP(pair,tk.st)}</b><small>−${esc(distTxt(pair,tk.e-tk.st))}</small></div><div><span>Target</span><b>${fmtP(pair,tk.tg)}</b><small>+${esc(distTxt(pair,tk.tg-tk.e))}</small></div></div>`;
     const inPath=tk?kzInPath(pair,tk.e,tk.tg):[],M_=T.missed,missNote=M_&&!o&&!P&&Date.now()-M_.t<3*3600000?`<p class="met">Skipped the ${M_.d>0?'buy':'sell'} signal at ${hm(M_.t)}: ${M_.why} (${fmtP(pair,M_.lv)}).</p>`:'',SQ=liqSweeps(pair),SW=SQ&&SQ.sw.length?SQ.sw[SQ.sw.length-1]:null,sweepNote=SW&&SW.ago<=6?`<p class="met">⚡ Liquidity sweep ${SW.ago?SW.ago+' candle'+(SW.ago>1?'s':'')+' ago':'on the last closed candle'}: the 5-minute candle at ${hm(SW.t)} took the ${esc(SW.names.join(' + '))} (${fmtP(pair,SW.p)}) by ${distTxt(pair,SW.beyond)} and closed back ${SW.d<0?'below':'above'} it. ${SW.thru?'A later candle has already closed through its wick, so it failed.':'It holds while no 5-minute candle closes '+(SW.d<0?'above ':'below ')+fmtP(pair,SW.ext)+'.'} In the tests a sweep alone was not a reliable reversal, so it doesn't change the entry: it marks a level that has been used.</p>`:'';
-    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`Entered at the close of the 5-minute candle that touched the 15-minute IFVG and closed back out. The trade stays on until its stop, target or one day has passed.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}${false?`<p class="met">Targets are the next untouched liquidity levels: TP1 ${esc(T.tpNames[0])}, TP2 ${esc(T.tpNames[1])}, TP3 ${esc(T.tpNames[2])}.</p>`:''}</p>${missNote}${sweepNote}${ticket}${inPath.length?`<p class="met">Untouched session levels between entry and target: ${esc(inPath.join(', '))}. Price may stall there.</p>`:''}`
+    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`Entered at the close of the 5-minute candle that touched the 15-minute ${esc(o.kind||'IFVG')} and closed back out. The trade stays on until its stop, target or one day has passed.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}${false?`<p class="met">Targets are the next untouched liquidity levels: TP1 ${esc(T.tpNames[0])}, TP2 ${esc(T.tpNames[1])}, TP3 ${esc(T.tpNames[2])}.</p>`:''}</p>${missNote}${sweepNote}${ticket}${inPath.length?`<p class="met">Untouched session levels between entry and target: ${esc(inPath.join(', '))}. Price may stall there.</p>`:''}`
       +(()=>{if(o||!b)return '';const px=livePx(pair),side=b>0?'above':'below',hmm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
         const A=(T.act||[]).slice(0,5),C=T.cand||[];let h='';
         if(A.length)h+=`<div class="wl"><b>${A.length} ${b>0?'buy':'sell'} zone${A.length>1?'s':''} watched</b> <small>(any of them can give the entry; each is pinged when price reaches it)</small><ul>${A.map(z=>{const e=b>0?z.showTop:z.showBot;return `<li><b>${zn(z)} ${fmtP(pair,z.showBot)}–${fmtP(pair,z.showTop)}</b>${px!=null?` · ${esc(distTxt(pair,e-px))} ${e>px?'above':'below'} price`:''}${z===T.zone&&T.inZone?' · <b>price is in it now</b>':''}<br><small>Entry if a 5-minute candle touches ${fmtP(pair,e)} and closes back ${side} it.</small></li>`}).join('')}</ul></div>`;
@@ -919,7 +928,7 @@ function render0(){
   }
   else if(s.open){
     const o=s.open,pxN=livePx(pair),late=o.tps&&pxN!=null&&!o.done&&(pxN-o.e)*o.d>0.5*Math.abs(o.tps[0]-o.e),fresh=s.ago<=2;
-    set(o.d>0?'go':'sell',(o.d>0?'Buy':'Sell')+(o.done?' · TP1 hit':late?' · too late to enter':fresh?' · confirmed now':' · running'),`${s.early?(s.ago?'Triggered '+s.ago+' candle'+(s.ago===1?'':'s')+' ago':'Triggered on this candle'):'Signal confirmed '+s.ago+(mode==='td'?' five-minute':'')+' candle'+(s.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}${o.tps?(o.done?' (moved to entry after TP1)':'')+', TP1 '+o.tps[0].toFixed(dg)+(o.done>0?' (hit)':'')+', TP2 '+o.tps[1].toFixed(dg)+(o.done>1?' (hit)':'')+', TP3 '+o.tps[2].toFixed(dg):', target '+o.tg.toFixed(dg)}. ${nx}`,
+    set(o.d>0?'go':'sell',(o.d>0?'Buy':'Sell')+(o.done?' · TP'+Math.min(o.done,3)+' hit':late?' · too late to enter':fresh?' · confirmed now':' · running'),`${s.early?(s.ago?'Triggered '+s.ago+' candle'+(s.ago===1?'':'s')+' ago':'Triggered on this candle'):'Signal confirmed '+s.ago+(mode==='td'?' five-minute':'')+' candle'+(s.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}${o.tps?(o.done?' (moved to entry after TP1)':'')+', TP1 '+o.tps[0].toFixed(dg)+(o.done>0?' (hit)':'')+', TP2 '+o.tps[1].toFixed(dg)+(o.done>1?' (hit)':'')+', TP3 '+o.tps[2].toFixed(dg):', target '+o.tg.toFixed(dg)}. ${nx}`,
       `<p class="met">${o.done?'TP1 is done: the stop is now at the entry. Do not open a new position on this one.':late?'Price is already more than halfway to TP1, so the best part of this trade is gone. If you are not in it, skip it and wait for the next confirmed entry.':fresh?'Just confirmed on a closed 5-minute candle. These levels are fixed and will not change.':'Confirmed earlier; the levels are fixed. Only enter if price is still near the entry.'}</p><p id="pnl"></p><button type="button" class="btn" id="useLv">Use these levels</button>`);
   }
   else if(s.trend)set(s.trend>0?'lean-up':'lean-dn',s.trend>0?'Leaning buy':'Leaning sell',lean(s.trend)+' '+nx);
@@ -1038,10 +1047,10 @@ function connectGold(){
     const g=gws,q={};
     g.onopen=()=>{g.send(JSON.stringify({op:'subscribe',args:['tickers.XAUUSDT']}));gPing=setInterval(()=>{try{g.send('{"op":"ping"}')}catch(e){}},20000)};
     g.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}if(!m.data||m.topic!=='tickers.XAUUSDT')return;Object.assign(q,m.data);
-      const px=+q.bid1Price&&+q.ask1Price?(+q.bid1Price + +q.ask1Price)/2:+q.lastPrice;if(px>0)onTick('XAUUSD',px)};
+      const px=+q.bid1Price&&+q.ask1Price?(+q.bid1Price + +q.ask1Price)/2:+q.lastPrice;if(px>0)onTick('XAUUSD',px+(basis.XAUUSD||0))};
     g.onclose=()=>{clearInterval(gPing);if(gws===g&&goldSrc==='bybit')setTimeout(connectGold,5000)};
   }else if(goldSrc==='okx'){
-    gPoll=setInterval(async()=>{try{const j=await (await fetch('https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP')).json(),d=j.data[0],px=(+d.bidPx + +d.askPx)/2;if(px>0)onTick('XAUUSD',px)}catch(e){}},2000);
+    gPoll=setInterval(async()=>{try{const j=await (await fetch('https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP')).json(),d=j.data[0],px=(+d.bidPx + +d.askPx)/2;if(px>0)onTick('XAUUSD',px+(basis.XAUUSD||0))}catch(e){}},2000);
   }
 }
 // Every price change updates the forming candle of the main chart and of all four top-down timeframes.

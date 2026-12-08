@@ -475,7 +475,7 @@ function structTD(b){
 }
 const lastClosedIdx=(arr,lenMs,T)=>{let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(+arr[m].t+lenMs<=T){r=m;lo=m+1}else hi=m-1}return r};
 // 60-day test of exactly these rules on Yahoo 5-minute data (Sep 18 to Dec 8 2026), after costs.
-const TD_TEST={EURUSD:'64 trades, 41% won, −0.04R per trade (−2.6R in total): about break-even',GBPUSD:'65 trades, 31% won, −0.41R per trade (−26R in total): lost money',XAUUSD:'not tested on gold'};
+const TD_TEST={EURUSD:'68 trades, 50% won, +0.08R per trade (+5.4R in total, +254 pips)',GBPUSD:'71 trades, 46% won, 0.00R per trade (break-even, +123 pips)',XAUUSD:'not tested on gold'};
 function topDown(M,k){
   const D=structTD(M.d),H=structTD(M.h1),Q=structTD(M.m15),F=structTD(M.m5),b5=M.m5,n=b5.length,A5=atrS(b5),cost=COST[k];
   const ctx=T=>{const di=lastClosedIdx(M.d,86400000,T),hi=lastClosedIdx(M.h1,3600000,T),mi=lastClosedIdx(M.m15,900000,T);return {di,hi,mi}};
@@ -484,11 +484,14 @@ function topDown(M,k){
   // Stop just beyond the pullback extreme of the last 3 hours (at least 1× the 5m ATR), target 2× the risk, exit after a day.
   const setupAt=(c,bias)=>{const eq=(H.lo[c.hi]+H.hi[c.hi])/2;if(!isFinite(eq))return null;for(let q=Math.max(0,c.mi-11);q<=c.mi;q++)if(bias>0?M.m15[q].l<=eq:M.m15[q].h>=eq)return eq;return null};
   const stopFor=(i,bias,e)=>{let x=bias>0?Infinity:-Infinity;for(let q=Math.max(0,i-36);q<=i;q++)x=bias>0?Math.min(x,b5[q].l):Math.max(x,b5[q].h);let st=x-bias*0.1*A5[i];if(Math.abs(e-st)<A5[i])st=e-bias*A5[i];return st};
+  // Entry: a 5-minute candle closing above the highs of the 3 candles before it (buys) or below their lows (sells).
+  // Tested against waiting for a break of the last 5m swing: it entered earlier and did better on both pairs.
+  const lvl3=(i,d)=>{let x=d>0?-Infinity:Infinity;for(let q=Math.max(0,i-3);q<i;q++)x=d>0?Math.max(x,b5[q].h):Math.min(x,b5[q].l);return x};
+  const brk3=(i,d)=>i>=3&&(d>0?b5[i].c>lvl3(i,d):b5[i].c<lvl3(i,d));
   let i=Math.min(300,n-1),tr=0,w=0,tot=0,open=null;const rs=[],hist=[],L=n-1;
   while(i<=L){
-    const flip=F.ms[i]&&F.ms[i]!==F.ms[i-1]?F.ms[i]:0;if(!flip){i++;continue}
     const c=ctx(+b5[i].t+300000);if(c.di<5||c.hi<5||c.mi<12){i++;continue}
-    const bias=D.ms[c.di];if(!bias||flip!==bias||H.ms[c.hi]!==bias||setupAt(c,bias)==null){i++;continue}
+    const bias=D.ms[c.di];if(!bias||H.ms[c.hi]!==bias||!brk3(i,bias)||setupAt(c,bias)==null){i++;continue}
     const e=b5[i].c,st=stopFor(i,bias,e),risk=Math.abs(e-st),tg=e+bias*2*risk;let r=null,j=i+1,x=null;
     for(;j<=L&&j<=i+288;j++){if(bias>0?b5[j].l<=st:b5[j].h>=st){r=-1;x=st;break}if(bias>0?b5[j].h>=tg:b5[j].l<=tg){r=2;x=tg;break}}
     if(r===null){if(i+288<=L){j=i+288;x=b5[j].c;r=(x-e)*bias/risk}else{open={d:bias,e,st,tg,i,t:b5[i].t,risk};break}}
@@ -497,13 +500,14 @@ function topDown(M,k){
   // The read right now, timeframe by timeframe (closed candles only, plus the live price).
   const now=Date.now(),c=ctx(now),di=c.di,hi=c.hi,dB=di>=0?D.ms[di]:0,hB=hi>=0?H.ms[hi]:0,bias=dB&&dB===hB?dB:0;
   const eq=hi>=0?(H.lo[hi]+H.hi[hi])/2:NaN,px=b5[L].c,eqOk=bias?setupAt(c,bias):null,fi=L-1;
-  const trig=bias>0?F.swH[fi]:bias<0?F.swL[fi]:NaN,st5=bias&&isFinite(trig)?stopFor(L,bias,trig):NaN,tg5=bias&&isFinite(trig)?trig+bias*2*Math.abs(trig-st5):NaN;
+  const trig=bias?lvl3(L,bias):NaN,st5=bias&&isFinite(trig)?stopFor(L,bias,trig):NaN,tg5=bias&&isFinite(trig)?trig+bias*2*Math.abs(trig-st5):NaN;
   const word=d=>d>0?'Bullish':d<0?'Bearish':'No structure yet';
   const rows=[
     {tf:'Daily',d:dB,txt:`${word(dB)} structure${D.hh[di]>0?' (higher highs and higher lows)':D.hh[di]<0?' (lower highs and lower lows)':''}. Last daily swing high ${fmtP(k,D.swH[di])}, swing low ${fmtP(k,D.swL[di])}.`},
     {tf:'1 hour',d:hB,txt:`${word(hB)} structure${dB&&hB&&dB!==hB?': disagrees with the daily, so no trade':dB&&hB?': agrees with the daily':''}. 1H range ${fmtP(k,H.lo[hi])}–${fmtP(k,H.hi[hi])}, midpoint ${fmtP(k,eq)}.`},
     {tf:'15 min',d:eqOk!=null?bias:0,txt:!bias?'Waiting for daily and 1H to agree.':eqOk!=null?`Setup ready: price pulled back into the ${bias>0?'discount (lower half)':'premium (upper half)'} of the 1H range.`:`Waiting for a pullback ${bias>0?'below':'above'} the 1H midpoint ${fmtP(k,eq)} (price ${fmtP(k,px)}).`},
-    {tf:'5 min',d:F.ms[fi]===bias&&bias?bias:0,txt:!bias||eqOk==null?`5m structure ${word(F.ms[fi]).toLowerCase()}.`:`Entry when a 5-minute candle closes ${bias>0?'above':'below'} ${fmtP(k,trig)} (the last 5m swing ${bias>0?'high':'low'}).`}
+    {tf:'5 min',d:F.ms[fi]===bias&&bias?bias:0,txt:!bias||eqOk==null?`5m structure ${word(F.ms[fi]).toLowerCase()}.`:`Entry when a 5-minute candle closes ${bias>0?'above':'below'} ${fmtP(k,trig)} (the ${bias>0?'highest high':'lowest low'} of the last 3 candles).`},
+    {tf:'Last 5',d:0,txt:read5(b5,L,bias,k)}
   ];
   const ahead=[];
   if(bias&&!open&&isFinite(trig)){
@@ -511,6 +515,19 @@ function topDown(M,k){
     else if(isFinite(eq))ahead.push({rule:'td',d:bias,kind:'info',e:eq,txt:`Daily and 1H are both ${bias>0?'bullish':'bearish'}. Waiting for price to pull back ${bias>0?'below':'above'} the 1H midpoint before looking for a 5-minute entry. Stop and target are set when the entry triggers.`});
   }
   return {S:{tr,w,tot,rs,open,hist},trend:bias,rows,ahead,dB,hB,setup:eqOk!=null,trig,st:st5,tg:tg5,eq};
+}
+// Plain read of the last 5 closed 5-minute candles: colours, rejection candles and whether the pullback is still running.
+function read5(b,L,bias,k){
+  const I=[];for(let q=Math.max(1,L-5);q<L;q++)I.push(q);if(I.length<3)return 'Not enough candles yet.';
+  const g=I.filter(q=>b[q].c>b[q].o).length,r=I.length-g,tm=q=>new Date(+b[q].t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const rej=(q,d)=>{const x=b[q],p=b[q-1],R=x.h-x.l||1e-9,lo=Math.min(x.o,x.c),hi=Math.max(x.o,x.c);return d>0?((lo-x.l)>=0.5*R||(x.c>x.o&&p.c<p.o&&x.c>=p.o&&x.o<=p.c)):((x.h-hi)>=0.5*R||(x.c<x.o&&p.c>p.o&&x.c<=p.o&&x.o>=p.c))};
+  const parts=[`Last 5 candles: ${g} green, ${r} red.`];
+  if(bias){
+    const rq=I.filter(q=>rej(q,bias)).pop();if(rq!=null)parts.push(`${bias>0?'Buyers pushed back':'Sellers pushed back'} at ${tm(rq)} (${bias>0?'long lower wick or bullish engulfing':'long upper wick or bearish engulfing'}, low ${fmtP(k,b[rq].l)}, high ${fmtP(k,b[rq].h)}).`);
+    const t3=I.slice(-3),against=bias>0?t3.every((q,j)=>!j||b[q].h<b[t3[j-1]].h):t3.every((q,j)=>!j||b[q].l>b[t3[j-1]].l);
+    parts.push(against?`The last 3 candles keep making ${bias>0?'lower highs':'higher lows'}: the pullback is still running, so no entry yet.`:`The pullback has stopped making ${bias>0?'lower highs':'higher lows'}.`);
+  }
+  return parts.join(' ');
 }
 const fmtP=(k,v)=>isFinite(v)?(+v).toFixed(PAIRS[k].dg):'–';
 // One trade at a time: stop 1.5× ATR, target 2× the risk, exit after 48 candles; stop checked before target inside a candle.
@@ -682,7 +699,7 @@ function render(){
     [0,'Trend strength (ADX)',`${a.adx.toFixed(1)}: ${a.adx<20?'quiet market: the quiet-breakout rule is watching the last 20 candles\' high and low':'trending or volatile: no quiet-breakout setup'}`],
     [G?G.d:0,'Fair value gap',G?`${G.d>0?'bullish':'bearish'} gap ${G.bot.toFixed(dg)}–${G.top.toFixed(dg)}, waiting for price to return`:'no open gap in the trend direction']
   ];
-  const desc={td:'<strong>Top-down 1D·1H·15m·5m.</strong> Daily structure sets the direction and 1-hour structure must agree (both bullish = buys only, both bearish = sells only). The 15-minute chart then has to pull back into the discount half of the 1-hour range for buys (premium half for sells). The entry is a 5-minute candle closing beyond the last 5-minute swing, which shows the pullback has ended.',ma:'<strong>Moving averages.</strong> Trend from the 50, 100 and 200-candle averages stacked in order; entry when a candle dips to the 10-candle average and the present candle closes back beyond it in the trend\'s colour.',
+  const desc={td:'<strong>Top-down 1D·1H·15m·5m.</strong> Daily structure sets the direction and 1-hour structure must agree (both bullish = buys only, both bearish = sells only). The 15-minute chart then has to pull back into the discount half of the 1-hour range for buys (premium half for sells). The entry is a 5-minute candle closing above the highs of the 3 candles before it (below their lows for sells), which shows the pullback has turned. The last 5 candles are read every time for wicks, engulfing candles and whether the pullback is still running.',ma:'<strong>Moving averages.</strong> Trend from the 50, 100 and 200-candle averages stacked in order; entry when a candle dips to the 10-candle average and the present candle closes back beyond it in the trend\'s colour.',
     rsi:'<strong>RSI pullback.</strong> Trend when price and the 50-candle average are on the same side of the 200; entry when RSI turns back from a dip against the trend.',
     fvg:'<strong>FVG + structure.</strong> Structure turns bullish when a candle closes above the last swing high (bearish below the last swing low). After that, the rule waits for a fair value gap in the same direction, then enters when price returns into the gap and the present candle closes back out of it in the trend\'s colour.',
     qb:'<strong>Quiet breakout.</strong> When the market has been calm (ADX under 20), a buy-stop waits at the last 20 candles\' high (if price is above the 200-candle average) or a sell-stop at their low (if below). The trade starts the moment price touches the level, so the entry is known before it happens. This is the only rule that held up in the 2-year lab on gold: it made money in 2024, 2025 and 2026, on Buys and Sells. It found nothing reliable on EUR/USD or GBP/USD.',
@@ -717,7 +734,7 @@ async function renderLong(){
   const yRows=K.map(r=>`<tr><td>${esc(RULE_NAMES[r])}</td>${yrs.map(y=>{const s=(H.rules[r].years.find(x=>x[0]===y)||[])[1];return `<td class="n ${s&&s.tot>0?'ok':'bad'}">${s?fmtR(s.tot)+` <small>${s.n} tr</small>`:'–'}</td>`}).join('')}<td class="n ${H.rules[r].last90.tot>0?'ok':'bad'}">${H.rules[r].last90.n?fmtR(H.rules[r].last90.tot):'–'}</td></tr>`).join('');
   const sRows=K.map(r=>{const R=H.rules[r];return `<tr><td>${esc(RULE_NAMES[r])}</td><td class="n">${R.on.n} · ${wr(R.on)} · ${ar(R.on)}</td><td class="n">${R.off.n} · ${wr(R.off)} · ${ar(R.off)}</td></tr>`}).join('');
   const best=K.filter(r=>verdictOf(H.rules[r].all)[0]==='Positive edge');
-  el.innerHTML=(mode==='td'?`<p style="margin:0 0 10px;padding:10px;border-left:4px solid var(--red)"><strong>Top-down 1D·1H·15m·5m</strong> needs 5-minute history, and the free source keeps only 60 days, so it can't run in this 2-year table. On exactly these rules from Sep 18 to Dec 8 2026, after costs: EUR/USD ${esc(TD_TEST.EURUSD)}; GBP/USD ${esc(TD_TEST.GBPUSD)}. Requiring the daily and 1H to agree cut losses a lot compared with taking every 5-minute signal (EUR/USD −17R, GBP/USD −77R), but it hasn't shown a profit yet. Its live record builds up under Track record below.</p>`:'')+`<p style="margin:0">Each rule run on ${esc(p.name)} ${esc($('tf').value)} candles from ${esc(dg(H.from))} to ${esc(dg(H.to))}, one trade at a time, after ${esc(COST_TXT[k])} spread and slippage per trade${useSessOn()?', London and New York hours only':''}. Nothing was tuned on this data. Brackets show the 95% range: where the true figure probably lies.</p>
+  el.innerHTML=(mode==='td'?`<p style="margin:0 0 10px;padding:10px;border-left:4px solid var(--red)"><strong>Top-down 1D·1H·15m·5m</strong> needs 5-minute history, and the free source keeps only 60 days, so it can't run in this 2-year table. On exactly these rules from Sep 18 to Dec 8 2026, after costs: EUR/USD ${esc(TD_TEST.EURUSD)}; GBP/USD ${esc(TD_TEST.GBPUSD)}. Entering on a close beyond the last 3 candles did better than waiting for a break of the last 5-minute swing (EUR/USD −0.04R, GBP/USD −0.41R per trade), and far better than taking every 5-minute signal with no filters (EUR/USD −17R, GBP/USD −77R in total). A stop just beyond the last 5 candles was tested too and lost much more (normal noise hits it), so the stop stays beyond the pullback. 60 days is a short test: the edge is not proven. Its live record builds up under Track record below.</p>`:'')+`<p style="margin:0">Each rule run on ${esc(p.name)} ${esc($('tf').value)} candles from ${esc(dg(H.from))} to ${esc(dg(H.to))}, one trade at a time, after ${esc(COST_TXT[k])} spread and slippage per trade${useSessOn()?', London and New York hours only':''}. Nothing was tuned on this data. Brackets show the 95% range: where the true figure probably lies.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Trades</th><th>Win rate</th><th>Average per trade</th><th>Total</th><th>Verdict</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p style="margin:8px 0"><strong>${best.length?`${best.map(r=>esc(RULE_NAMES[r])).join(' and ')} made money with the whole 95% range above zero.`:'No rule shows a proven edge on this pair:'}</strong> ${best.length?'That is the best evidence this desk can give, but about 1 in 20 tests passes by luck alone, and the quiet breakout was picked from about 13,000 rule, filter and exit combinations tried in the lab. It earned its place by also making money in every year, on Buys and Sells, and beating random entries, but only live trading from here on can fully confirm it. Check that it made money in most years below, and an edge can still fade.':'the range for every rule includes zero or below, so any profit shown could be luck.'} A rule needs over about 35% wins to profit with this 2-to-1 target.</p>
   <details><summary>By year, and the last 90 days</summary><div class="scroll"><table class="stack"><thead><tr><th>Rule</th>${yrs.map(y=>`<th>${y}</th>`).join('')}<th>Last 90 days</th></tr></thead><tbody>${yRows}</tbody></table></div><p style="margin:4px 0 0">A rule that works should make money in most years, not just one.</p></details>

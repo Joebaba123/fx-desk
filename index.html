@@ -1002,7 +1002,7 @@ async function refreshAll(){
       const tf=$('tf').value,b=tf==='15m'?mtf[k].m15.slice():tf==='1h'?mtf[k].h1.slice():await candles(k);bars[k]=b;ana[k]=analyze(b,k);if(k===pair)render()}
     catch(e){if(!bars[k])ana[k]={err:e.message==='Failed to fetch'?'Could not reach the price feed.':e.message}}
   }
-  render();alertTick();
+  render();alertTick();if(BOT&&!botReady&&Object.keys(PAIRS).every(k=>ana[k]&&ana[k].TD))botReady=true;
   timer=setTimeout(refreshAll,wsLive?5*60000:60000);
 }
 
@@ -1079,9 +1079,16 @@ function tdClock(){if(ruleOf(pair)==='td')$('cdSel').value='5';else $('cdSel').v
 function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);tdClock();renderTabs();loadWidgets();render();renderCal();size();if(typeof mtf!=='undefined'&&mtf[k]&&Date.now()-mtf[k].at>60000)refreshAll()}
 
 /* ---------- alerts ---------- */
-let alertsOn=store.get('alerts',false),audio=null;const lastSig={},nearSent={};
+// Background mode (?bot=1#ntfy=TOPIC): run by the GitHub workflow in a headless browser so pings reach the phone even when the
+// site is closed. It watches all three pairs and sends each ping to the ntfy app. The first pass after loading is silent, so a
+// restart doesn't repeat pings that were already sent.
+const BOT=/[?&]bot=1/.test(location.search),NTFY=(location.hash.match(/ntfy=([A-Za-z0-9_-]{8,64})/)||[])[1]||'';let botReady=!BOT;if(BOT)setTimeout(()=>botReady=true,180000);
+let alertsOn=BOT||store.get('alerts',false),audio=null;const lastSig={},nearSent={};
 function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}}
 function notify(title,body,k,loud){
+  if(!botReady)return;
+  if(NTFY)try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:NTFY,title,message:body,priority:loud?5:3,tags:[loud?'rotating_light':'eyes'],click:'https://joebaba123.github.io/fx-desk/'})}).catch(()=>{})}catch(e){}
+  if(BOT)return;
   const b=$('banner');b.hidden=false;b.innerHTML=`<strong>${esc(title)}</strong><br>${esc(body)} <span class="note">(${esc(new Date().toLocaleTimeString())})</span>`;
   beep();if(loud){setTimeout(beep,450);setTimeout(beep,900)}
   try{if(window.Notification&&Notification.permission==='granted'){const n=new Notification(title,{body,tag:(k||'fx')+(loud?'-entry':'-info'),renotify:true,requireInteraction:!!loud});n.onclick=()=>{window.focus();if(k&&k!==pair)choose(k);showView('predict');n.close()}}}catch(e){}
@@ -1123,6 +1130,7 @@ function alertTick(){
 document.addEventListener('pointerdown',()=>{if(alertsOn&&!audio){try{audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}}},{passive:true});
 $('pingBtn').addEventListener('click',()=>{if(!alertsOn){$('watchSel').value='all';store.set('watch','all')}$('alertBtn').click()});
 if(!store.get('watchAllV2',false)){store.set('watchAllV2',true);store.set('watch','all')}
+if(BOT){$('watchSel').value='all'}
 $('alertBtn').addEventListener('click',async()=>{
   alertsOn=!alertsOn;store.set('alerts',alertsOn);alertState();
   if(alertsOn){

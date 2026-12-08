@@ -136,12 +136,17 @@ a{color:inherit}ol{padding-left:18px;margin:0}
         <div class="tabs maptf" id="mapTf" role="group" aria-label="Chart timeframe" hidden><button type="button" data-tf="d">Daily</button><button type="button" data-tf="h1">1 hour</button><button type="button" data-tf="m15">15 min</button><button type="button" data-tf="m5">5 min</button></div>
         <div class="zoomrow" id="mapZoom"><button type="button" class="mini" data-z="out" aria-label="Zoom out">−</button><button type="button" class="mini" data-z="in" aria-label="Zoom in">+</button><button type="button" class="mini" data-z="back">◀ Back</button><button type="button" class="mini" data-z="reset">Latest ▶</button><span class="note">Drag or swipe to scroll back, pinch or mouse wheel to zoom, double-tap for the latest candles.</span></div>
         <canvas id="map" height="380" aria-label="Chart of recent candles with swing points, structure breaks, the open fair value gap and the next entry levels"></canvas>
-        <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><i style="background:#888;height:2px"></i>1H midpoint / range</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(46,160,90,.35)"></i>Zone to look for entries</span><span class="onlytd"><i style="background:#f2a33a;height:2px"></i>VWAP</span><span class="onlytd"><i style="background:#4fc3f7;height:2px"></i>EMA9</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>Target</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
+        <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><i style="background:#888;height:2px"></i>1H midpoint / range</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(46,160,90,.35)"></i>Zone to look for entries</span><span class="onlytd"><i style="background:#a98bff;opacity:.6"></i>Asia</span><span class="onlytd"><i style="background:#4fc3f7;opacity:.6"></i>London</span><span class="onlytd"><i style="background:#ff7eb6;opacity:.6"></i>New York session (box, high and low)</span><span class="onlytd"><i style="background:#f2a33a;height:2px"></i>VWAP</span><span class="onlytd"><i style="background:#4fc3f7;height:2px"></i>EMA9</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>Target</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
       </section>
       <div class="chart" id="chart"></div>
       </div>
       <div class="side-col">
         <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="td">Top-down: 1D + 1H structure, 15m setup, 5m entry</option><option value="vw">VWAP × EMA9 (your strategy, 5-minute)</option><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="fvg">FVG + market structure</option><option value="qb">Quiet breakout (best on gold)</option><option value="both">2 or more rules agree</option></select></div></div>
+        <section class="card" id="kzCard">
+          <h2 class="h3">Session highs and lows</h2>
+          <p class="note" style="margin-top:0">ICT killzones, New York time: Asia 20:00–00:00, London 02:00–05:00, New York 09:30–11:00. Latest session of each.</p>
+          <div id="kzBody" class="note">Loading…</div>
+        </section>
         <section class="card" id="aheadCard">
           <h2 class="h3">Setups ahead</h2>
           <p class="note" style="margin-top:0">Where your rule will enter next, before it happens. Levels update with every price tick.</p>
@@ -516,6 +521,36 @@ const lastClosedIdx=(arr,lenMs,T)=>{let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){
 // Spot FX has no central volume: TradingView uses OANDA's tick count, this uses Kraken/Bybit volume, so values can differ a
 // little from TradingView. If a feed reports no volume, every candle counts equally. EMA9: 9-candle average of the close.
 const nyHr=new Map();
+/* ---------- ICT killzones: Asia, London and New York session highs and lows ---------- */
+// Same sessions as the "ICT Killzones + Pivots [TFO]" defaults, New York time: Asia 20:00–00:00, London 02:00–05:00,
+// New York (NY AM) 09:30–11:00. Each session's high and low extends to the right until price trades through it (mitigated).
+// Built from 5-minute candles. These are reference levels only: they don't change any rule's signals or test results.
+const KZ=[{id:'asia',name:'Asia',from:20*60,to:24*60,col:'#a98bff'},{id:'lon',name:'London',from:2*60,to:5*60,col:'#4fc3f7'},{id:'ny',name:'New York',from:9*60+30,to:11*60,col:'#ff7eb6'}];
+const nyHourAt=hk=>{let h=nyHr.get(hk);if(h==null){h=+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hour12:false}).formatToParts(new Date(hk*3600000)).find(x=>x.type==='hour').value%24;nyHr.set(hk,h)}return h};
+function killzones(b){
+  const out=[],cur={},now=Date.now();
+  for(let i=0;i<b.length;i++){
+    const t=+b[i].t,m=nyHourAt(Math.floor(t/3600000))*60+new Date(t).getUTCMinutes(),day=fxDayStart(t);
+    for(const z of KZ){if(m<z.from||m>=z.to)continue;const key=z.id+day;let s=cur[key];
+      if(!s){s=cur[key]={z,start:t,wEnd:t+(z.to-m)*60000,hi:-Infinity,lo:Infinity,iEnd:i,hiT:null,loT:null};out.push(s)}
+      s.hi=Math.max(s.hi,b[i].h);s.lo=Math.min(s.lo,b[i].l);s.iEnd=i;s.end=t+300000}
+  }
+  for(const s of out){s.live=now<s.wEnd;if(s.live)continue;
+    for(let j=s.iEnd+1;j<b.length;j++){if(!s.hiT&&b[j].h>s.hi)s.hiT=+b[j].t;if(!s.loT&&b[j].l<s.lo)s.loT=+b[j].t;if(s.hiT&&s.loT)break}}
+  return out;
+}
+function renderKZ(){
+  const el=$('kzBody');if(!el)return;const M=mtf[pair];
+  if(!M||!M.m5){el.textContent='Loading 5-minute candles…';return}
+  const all=killzones(M.m5),px=livePx(pair),tm=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'2-digit'})+' NY';
+  const last=KZ.map(z=>all.filter(s=>s.z.id===z.id).pop()).filter(Boolean).sort((a,b)=>b.start-a.start);
+  const st=(v,T,live,up)=>live?'forming now':T?`taken ${tm(T)}`:`untouched${px!=null?' · '+distTxt(pair,v-px)+(v>px?' above':' below'):''}`;
+  el.innerHTML=last.length?`<div class="scroll"><table class="stack"><thead><tr><th>Session</th><th>High</th><th>Low</th></tr></thead><tbody>${last.map(s=>`<tr><td><b style="color:${s.z.col}">■</b> ${esc(s.z.name)} <small class="note">${esc(tm(s.start))}</small></td><td class="t"><b>${fmtP(pair,s.hi)}</b><br><small class="note">${esc(st(s.hi,s.hiT,s.live))}</small></td><td class="t"><b>${fmtP(pair,s.lo)}</b><br><small class="note">${esc(st(s.lo,s.loT,s.live))}</small></td></tr>`).join('')}</tbody></table></div>`
+    +`<p style="margin:8px 0 0"><small>Untouched highs and lows are where stops usually sit, so price often reaches for them or reacts there. They're shown for reference and aren't part of any tested rule.</small></p>`:'<p>No session in the loaded candles yet.</p>';
+}
+// Untouched session levels between an entry and its target (price may stall there).
+function kzInPath(k,e,tg){const M=mtf[k];if(!M||!M.m5||!isFinite(e)||!isFinite(tg))return [];const lo=Math.min(e,tg),hi=Math.max(e,tg),r=[];
+  for(const s of killzones(M.m5)){if(s.live)continue;if(!s.hiT&&s.hi>lo&&s.hi<hi)r.push(s.z.name+' high '+fmtP(k,s.hi));if(!s.loT&&s.lo>lo&&s.lo<hi)r.push(s.z.name+' low '+fmtP(k,s.lo))}return r}
 function fxDayStart(ms){const hk=Math.floor(ms/3600000);let h=nyHr.get(hk);if(h==null){h=+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hour12:false}).formatToParts(new Date(hk*3600000)).find(x=>x.type==='hour').value%24;nyHr.set(hk,h)}return hk*3600000-((h-17+24)%24)*3600000}
 function vwapS(b){const o=new Float64Array(b.length);let key=null,sv=0,spv=0,sn=0,sp=0;for(let i=0;i<b.length;i++){const x=b[i],k=fxDayStart(+x.t),p=(x.o+x.h+x.l+x.c)/4,v=x.v>0?x.v:0;if(k!==key){key=k;sv=spv=sn=sp=0}sv+=v;spv+=p*v;sn++;sp+=p;o[i]=sv>0?spv/sv:sp/sn}return o}
 const ema9=b=>ema(b.map(x=>x.c),9);
@@ -745,7 +780,8 @@ function render(){
     const met=st.filter(x=>x.c==='pass').length,ns=st.length;
     const tk=o?{e:o.e,st:o.st,tg:o.tg,d:o.d,lab:'Entry'}:b&&T.setup&&T.vw&&isFinite(T.trig)?{e:T.trig,st:T.st,tg:T.tg,d:b,lab:`5m close ${b>0?'above':'below'}`}:null;
     const ticket=tk?`<div class="ticket"><div><span>${esc(tk.d>0?'Buy':'Sell')} entry</span><b>${fmtP(pair,tk.e)}</b><small>${esc(tk.lab)}</small></div><div><span>Stop</span><b>${fmtP(pair,tk.st)}</b><small>−${esc(distTxt(pair,tk.e-tk.st))}</small></div><div><span>Target</span><b>${fmtP(pair,tk.tg)}</b><small>+${esc(distTxt(pair,tk.tg-tk.e))}</small></div></div>`:'';
-    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`All steps were met when this trade started. Right now ${met} of ${ns} are; the trade stays on until its stop, target or one day has passed.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}</p>${ticket}`
+    const inPath=tk?kzInPath(pair,tk.e,tk.tg):[];
+    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`All steps were met when this trade started. Right now ${met} of ${ns} are; the trade stays on until its stop, target or one day has passed.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}</p>${ticket}${inPath.length?`<p class="met">Untouched session levels between entry and target: ${esc(inPath.join(', '))}. Price may stall there.</p>`:''}`
       +`<p class="trust">${T.split?'Pullback mode (daily and 1H disagree), tested on 60 days of 5-minute prices after costs: '+esc(TD_TEST2[pair]):'Tested on 60 days of 5-minute prices after costs: '+esc(TD_TEST[pair])}. Not proven: risk 0.5% of your balance or less per trade.</p>`
       +`<details><summary>Details per timeframe</summary>${tdTab}</details>`+(both?`<details><summary>Other rules right now (not used)</summary>${both}</details>`:'');
   }
@@ -817,7 +853,7 @@ function render(){
   ${K.map(r=>`<p style="margin:6px 0 0">Last results, ${esc(RULE_NAMES[r])}: ${last(a.RL[r])}.</p>`).join('')}
   <p style="margin:8px 0 0">${Math.min(...K.map(r=>a.RL[r].tr))<15?'Under 15 signals is far too few to judge. ':''}Which rule leads can swap from month to month. 1R is the amount risked per trade. For the real answer, see the 2-year test.</p>`;
   renderLong();
-  if(view==='predict'){renderAhead();drawMap()}
+  if(view==='predict'){renderAhead();drawMap();renderKZ()}
   if(view==='board')renderBoard();
 }
 
@@ -1088,8 +1124,17 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   // candles
   for(let i=0;i<N;i++){const b=B[i],upC=b.c>=b.o;g.strokeStyle=g.fillStyle=upC?K.go:K.red;g.lineWidth=1;g.beginPath();g.moveTo(x(i),y(b.h));g.lineTo(x(i),y(b.l));g.stroke();
     const t=y(Math.max(b.o,b.c)),bh=Math.max(1,Math.abs(y(b.o)-y(b.c)));g.fillRect(x(i)-Math.max(1,cw*0.35),t,Math.max(2,cw*0.7),bh)}
-  // VWAP (session, OHLC4) and EMA9 of this timeframe
-  {const VW=vwapS(full),E9=ema9(full);for(const [arr,c] of [[VW,'#f2a33a'],[E9,'#4fc3f7']]){g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();let st=false;for(let i=0;i<N;i++){const v=arr[off+i];if(!vis(v)){st=false;continue}if(st)g.lineTo(x(i),y(v));else{g.moveTo(x(i),y(v));st=true}}g.stroke()}}
+  // ICT killzones (5m, 15m and 1H views): session boxes, and each session's high and low until price trades through it
+  if(tf!=='d'){const kz=killzones(M.m5),t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],tx=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a=0,z=N-1;while(a<z){const m=(a+z+1)>>1;if(+B[m].t<=t)a=m;else z=m-1}return x(a)};
+    g.font='10px "Instrument Sans",sans-serif';
+    for(const s of kz){if(s.end<t0)continue;const x0=tx(s.start),x1=tx(s.end);
+      if(vis(s.hi)||vis(s.lo)){g.globalAlpha=.12;g.fillStyle=s.z.col;g.fillRect(x0,y(Math.min(s.hi,hi)),Math.max(2,x1-x0),y(Math.max(s.lo,lo))-y(Math.min(s.hi,hi)));g.globalAlpha=1}
+      if(s.live)continue;
+      for(const [v,T,lab] of [[s.hi,s.hiT,'H'],[s.lo,s.loT,'L']]){if(!vis(v))continue;const xe=T?tx(T):W-R;if(xe<=x1)continue;
+        g.strokeStyle=s.z.col;g.lineWidth=1;g.setLineDash(T?[2,3]:[]);g.beginPath();g.moveTo(x1,y(v));g.lineTo(xe,y(v));g.stroke();g.setLineDash([]);
+        if(!T)put(s.z.name+' '+lab+' '+v.toFixed(dg),Math.max(4,W-R-120),y(v)+(lab==='H'?-3:11),s.z.col)}}
+    g.font='12px "Instrument Sans",sans-serif'}
+  // VWAP (session, OHLC4) and EMA9 of this timeframe  {const VW=vwapS(full),E9=ema9(full);for(const [arr,c] of [[VW,'#f2a33a'],[E9,'#4fc3f7']]){g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();let st=false;for(let i=0;i<N;i++){const v=arr[off+i];if(!vis(v)){st=false;continue}if(st)g.lineTo(x(i),y(v));else{g.moveTo(x(i),y(v));st=true}}g.stroke()}}
   // swing highs and lows of this timeframe (5-candle swings, as the rule uses)
   for(let i=2;i<N;i++){const j=off+i;if(j+2>last)break;const b=full[j];
     if(b.h>=Math.max(full[j-1].h,full[j-2].h,full[j+1].h,full[j+2].h)){g.fillStyle=K.red;const yy=y(b.h)-8;g.beginPath();g.moveTo(x(i)-4,yy-4);g.lineTo(x(i)+4,yy-4);g.lineTo(x(i),yy+2);g.fill()}

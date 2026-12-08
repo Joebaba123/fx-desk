@@ -136,12 +136,12 @@ a{color:inherit}ol{padding-left:18px;margin:0}
         <div class="tabs maptf" id="mapTf" role="group" aria-label="Chart timeframe" hidden><button type="button" data-tf="d">Daily</button><button type="button" data-tf="h1">1 hour</button><button type="button" data-tf="m15">15 min</button><button type="button" data-tf="m5">5 min</button></div>
         <div class="zoomrow" id="mapZoom"><button type="button" class="mini" data-z="out" aria-label="Zoom out">−</button><button type="button" class="mini" data-z="in" aria-label="Zoom in">+</button><button type="button" class="mini" data-z="back">◀ Back</button><button type="button" class="mini" data-z="reset">Latest ▶</button><span class="note">Drag or swipe to scroll back, pinch or mouse wheel to zoom, double-tap for the latest candles.</span></div>
         <canvas id="map" height="380" aria-label="Chart of recent candles with swing points, structure breaks, the open fair value gap and the next entry levels"></canvas>
-        <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><i style="background:#888;height:2px"></i>1H midpoint / range</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(46,160,90,.35)"></i>Zone to look for entries</span><span class="onlytd"><i style="background:#a98bff;opacity:.6"></i>Asia</span><span class="onlytd"><i style="background:#4fc3f7;opacity:.6"></i>London</span><span class="onlytd"><i style="background:#ff7eb6;opacity:.6"></i>New York session (box, high and low)</span><span class="onlytd"><i style="background:#f2a33a;height:2px"></i>VWAP</span><span class="onlytd"><i style="background:#4fc3f7;height:2px"></i>EMA9</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>Target</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
+        <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><i style="background:#888;height:2px"></i>1H midpoint / range</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(46,160,90,.35)"></i>Zone to look for entries</span><span class="onlytd"><i style="background:#a98bff;opacity:.6"></i>Asia</span><span class="onlytd"><i style="background:#4fc3f7;opacity:.6"></i>London</span><span class="onlytd"><i style="background:#ff7eb6;opacity:.6"></i>New York session (box, high and low)</span><span class="onlytd"><b style="color:#ffd166">⚡</b>Liquidity sweep (wick through a level, closed back)</span><span class="onlytd"><i style="background:#ffd166;height:2px"></i>Previous day high/low</span><span class="onlytd"><i style="background:#f2a33a;height:2px"></i>VWAP</span><span class="onlytd"><i style="background:#4fc3f7;height:2px"></i>EMA9</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>Target</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
       </section>
       <div class="chart" id="chart"></div>
       </div>
       <div class="side-col">
-        <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="td">Top-down: 1D + 1H structure, 15m setup, 5m entry</option><option value="vw">VWAP × EMA9 (your strategy, 5-minute)</option><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="fvg">FVG + market structure</option><option value="qb">Quiet breakout (best on gold)</option><option value="both">2 or more rules agree</option></select></div></div>
+        <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">One rule on every pair: daily and 1-hour structure, 15-minute pullback, VWAP/EMA9, then a closed 5-minute candle and a limit entry. Session levels and liquidity sweeps are marked for context.</p></div></div>
         <section class="card" id="kzCard">
           <h2 class="h3">Session highs and lows</h2>
           <p class="note" style="margin-top:0">ICT killzones, New York time: Asia 20:00–00:00, London 02:00–05:00, New York 09:30–11:00. Latest session of each.</p>
@@ -547,10 +547,51 @@ function renderKZ(){
   const st=(v,T,live,up)=>live?'forming now':T?`taken ${tm(T)}`:`untouched${px!=null?' · '+distTxt(pair,v-px)+(v>px?' above':' below'):''}`;
   el.innerHTML=last.length?`<div class="scroll"><table class="stack"><thead><tr><th>Session</th><th>High</th><th>Low</th></tr></thead><tbody>${last.map(s=>`<tr><td><b style="color:${s.z.col}">■</b> ${esc(s.z.name)} <small class="note">${esc(tm(s.start))}</small></td><td class="t"><b>${fmtP(pair,s.hi)}</b><br><small class="note">${esc(st(s.hi,s.hiT,s.live))}</small></td><td class="t"><b>${fmtP(pair,s.lo)}</b><br><small class="note">${esc(st(s.lo,s.loT,s.live))}</small></td></tr>`).join('')}</tbody></table></div>`
     +`<p style="margin:8px 0 0"><small>Untouched highs and lows are where stops usually sit, so price often reaches for them or reacts there. They're shown for reference and aren't part of any tested rule.</small></p>`:'<p>No session in the loaded candles yet.</p>';
+  const Q=liqSweeps(pair);if(!Q)return;
+  const tt=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:'America/New_York',hour:'numeric',minute:'2-digit'}),pp=v=>distTxt(pair,v);
+  const lq=(arr,side)=>arr.slice(0,3).map(x=>`<b>${fmtP(pair,x.p)}</b> ${esc(x.name)}${px!=null?' · '+pp(x.p-px)+' '+side:''}`).join('<br>')||'none in range';
+  const recent=Q.sw.filter(w=>Date.now()-w.t<24*3600000).reverse().slice(0,8);
+  const after=w=>w.thru?`<span class="bad">Failed:</span> a candle closed ${w.d<0?'above':'below'} the sweep wick at ${esc(tt(w.thru))}`:w.rev1h==null?`Too recent: ${w.ago} candle${w.ago===1?'':'s'} ago; holds while no candle closes ${w.d<0?'above':'below'} ${fmtP(pair,w.ext)}`:`Held: price moved as much as ${pp(w.rev1h)} ${w.d<0?'lower':'higher'} within the next hour; wick ${fmtP(pair,w.ext)} not closed through`;
+  el.insertAdjacentHTML('beforeend',`<h3 style="margin:16px 0 6px">Liquidity right now</h3>
+    <div class="scroll"><table class="stack"><thead><tr><th>Buy-side liquidity above (stops over highs)</th><th>Sell-side liquidity below (stops under lows)</th></tr></thead><tbody><tr><td>${lq(Q.above,'above')}</td><td>${lq(Q.below,'below')}</td></tr></tbody></table></div>
+    <h3 style="margin:16px 0 6px">Liquidity sweeps, last 24 hours</h3>
+    <p style="margin:0 0 6px"><small>A sweep is a closed 5-minute candle whose wick goes through an untouched high or low (previous day, session, 15-minute or 1-hour swing) and closes back on the other side. Marked ⚡ on the structure map.</small></p>
+    ${recent.length?`<div class="scroll"><table class="stack"><thead><tr><th>Time (NY)</th><th>What was swept</th><th>Afterwards</th></tr></thead><tbody>${recent.map(w=>`<tr><td>${esc(tt(w.t))}<br><small class="${w.d<0?'bad':'ok'}">${w.d<0?'Highs swept':'Lows swept'}</small></td><td>${esc(w.names.join(' + '))} <b>${fmtP(pair,w.p)}</b><br><small class="note">wick ${pp(w.beyond)} through, closed ${pp(w.back)} back ${w.d<0?'below':'above'}</small></td><td><small>${after(w)}</small></td></tr>`).join('')}</tbody></table></div>`:'<p>No sweeps in the last 24 hours.</p>'}
+    <p class="trust" style="margin-top:8px">Tested on 60 days of 5-minute prices: ${esc(SWEEP_TEST[pair]||'')}. Trading the reversal after a sweep was tested in 450 ways (entry at the close, a limit in the wick, waiting for a confirming close; stops just past the wick; 1.5R, 2R or the next liquidity as target; with and without the daily trend and killzone hours). None made money in both halves of the data, on either pair. So a sweep is <b>not a signal</b> here: use it as a warning that the level has been used, not as an entry.</p>`);
 }
 // Untouched session levels between an entry and its target (price may stall there).
 function kzInPath(k,e,tg){const M=mtf[k];if(!M||!M.m5||!isFinite(e)||!isFinite(tg))return [];const lo=Math.min(e,tg),hi=Math.max(e,tg),r=[];
   for(const s of killzones(M.m5)){if(s.live)continue;if(!s.hiT&&s.hi>lo&&s.hi<hi)r.push(s.z.name+' high '+fmtP(k,s.hi));if(!s.loT&&s.lo>lo&&s.lo<hi)r.push(s.z.name+' low '+fmtP(k,s.lo))}return r}
+// Liquidity sweeps on CLOSED 5-minute candles. Pools (where stops rest): previous forex-day high/low, completed Asia/London/New York
+// session highs/lows, 15-minute swings (live 24h) and 1-hour swings (live 48h). A sweep is the FIRST closed 5m candle that trades
+// beyond an untouched pool and closes back inside it; a close beyond it is a break instead. Tested on 60 days (lab13):
+// as a reversal entry no version made money in both halves of the data, on either pair.
+const SWEEP_TEST={EURUSD:'130 sweeps in 60 days. 4 hours after a sweep, price had on average moved 4 pips further the way the sweep pointed, not back',GBPUSD:'356 sweeps in 60 days. An hour after a sweep, price had on average come back 0.6 pips, less than the 2.5-pip spread',XAUUSD:'not tested on gold'};
+function liqSweeps(k){
+  const M=mtf[k];if(!M||!M.m5||!M.m5.length)return null;const b=M.m5,now=Date.now(),L=lastClosedIdx(b,300000,now);if(L<10)return null;
+  const P=[],idx=t=>{let a=0,z=L+1;while(a<z){const m=(a+z)>>1;if(+b[m].t<t)a=m+1;else z=m}return a};
+  const days=new Map();for(let i=0;i<=L;i++){const d=fxDayStart(+b[i].t);let x=days.get(d);if(!x){x={hi:-Infinity,lo:Infinity,end:i};days.set(d,x)}x.hi=Math.max(x.hi,b[i].h);x.lo=Math.min(x.lo,b[i].l);x.end=i}
+  const dl=[...days.values()];dl.pop();
+  for(const d of dl)P.push({p:d.hi,s:1,from:d.end+1,ttl:300,name:'Previous day high',sh:'PDH'},{p:d.lo,s:-1,from:d.end+1,ttl:300,name:'Previous day low',sh:'PDL'});
+  for(const s of killzones(b.slice(0,L+1))){if(s.live)continue;P.push({p:s.hi,s:1,from:s.iEnd+1,ttl:288,name:s.z.name+' high',sh:s.z.name.replace('New York','NY')+' H'},{p:s.lo,s:-1,from:s.iEnd+1,ttl:288,name:s.z.name+' low',sh:s.z.name.replace('New York','NY')+' L'})}
+  for(const [tf,len,ttl,lab] of [['m15',900000,288,'15m'],['h1',3600000,576,'1H']]){const a=M[tf];if(!a)continue;const lc=lastClosedIdx(a,len,now);
+    for(let q=2;q<=lc-2;q++){const from=idx(+a[q+2].t+len);if(from>L)continue;
+      if(a[q].h>=Math.max(a[q-1].h,a[q-2].h,a[q+1].h,a[q+2].h))P.push({p:a[q].h,s:1,from,ttl,name:lab+' swing high',sh:lab+' H'});
+      if(a[q].l<=Math.min(a[q-1].l,a[q-2].l,a[q+1].l,a[q+2].l))P.push({p:a[q].l,s:-1,from,ttl,name:lab+' swing low',sh:lab+' L'})}}
+  const byBar=new Map(),open=[];
+  for(const x of P){let hit=-1;for(let j=x.from;j<=L&&j<x.from+x.ttl;j++)if(x.s>0?b[j].h>x.p:b[j].l<x.p){hit=j;break}
+    if(hit<0){if(L<x.from+x.ttl)open.push(x);continue}
+    if(x.s>0?b[hit].c>=x.p:b[hit].c<=x.p)continue; // closed beyond: a break, not a sweep
+    const key=hit+':'+x.s;let w=byBar.get(key);if(!w){w={i:hit,t:+b[hit].t,d:-x.s,pools:[]};byBar.set(key,w)}w.pools.push(x)}
+  const sw=[...byBar.values()].filter(w=>!byBar.has(w.i+':'+w.d)) /* drop candles that swept both sides */.sort((p,q)=>p.i-q.i);
+  for(const w of sw){const s=-w.d,c=b[w.i];w.pools.sort((p,q)=>s*(q.p-p.p));const p0=w.pools[0];w.p=p0.p;w.ext=s>0?c.h:c.l;
+    w.beyond=Math.abs(w.ext-w.p);w.back=Math.abs(c.c-w.p);w.names=[...new Set(w.pools.map(x=>x.name))];w.sh=p0.sh;
+    w.thru=null;for(let j=w.i+1;j<=L;j++)if(s>0?b[j].c>w.ext:b[j].c<w.ext){w.thru=+b[j].t;break}
+    let best=0;for(let j=w.i+1;j<=Math.min(L,w.i+12);j++)best=Math.max(best,w.d>0?b[j].h-c.c:c.c-b[j].l);w.rev1h=w.i+12<=L||w.thru?best:null;w.ago=L-w.i}
+  const px=b[L].c,merge=a=>{const r=[];for(const x of a){const y=r.find(z=>Math.abs(z.p-x.p)<1e-9);if(y){if(!y.name.includes(x.name))y.name+=' + '+x.name;if(x.sh==='PDH'||x.sh==='PDL')y.sh=x.sh}else r.push({...x})}return r};
+  const above=merge(open.filter(x=>x.s>0&&x.p>px).sort((p,q)=>p.p-q.p)),below=merge(open.filter(x=>x.s<0&&x.p<px).sort((p,q)=>q.p-p.p));
+  return {sw,above,below,L};
+}
 function fxDayStart(ms){const hk=Math.floor(ms/3600000);let h=nyHr.get(hk);if(h==null){h=+new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',hour12:false}).formatToParts(new Date(hk*3600000)).find(x=>x.type==='hour').value%24;nyHr.set(hk,h)}return hk*3600000-((h-17+24)%24)*3600000}
 function vwapS(b){const o=new Float64Array(b.length);let key=null,sv=0,spv=0,sn=0,sp=0;for(let i=0;i<b.length;i++){const x=b[i],k=fxDayStart(+x.t),p=(x.o+x.h+x.l+x.c)/4,v=x.v>0?x.v:0;if(k!==key){key=k;sv=spv=sn=sp=0}sv+=v;spv+=p*v;sn++;sp+=p;o[i]=sv>0?spv/sv:sp/sn}return o}
 const ema9=b=>ema(b.map(x=>x.c),9);
@@ -570,7 +611,7 @@ function vwRule(M,k){
   }
   return {S:{tr,w,tot,rs,open,hist},trend:V[L]>E[L]?-1:V[L]<E[L]?1:0,V:V[L],E:E[L]};
 }
-const extraRules=a=>[...['td','vw'].filter(r=>a.RL[r]),...RULES];// Target 1.5× the risk: tested against 0.5R, 1R and 2R targets, break-even stops and taking half off early (60 days, after costs).
+const extraRules=a=>a.RL.td?['td']:[]; // one rule only: top-down was the only rule with a positive tested result on 5-minute data// Target 1.5× the risk: tested against 0.5R, 1R and 2R targets, break-even stops and taking half off early (60 days, after costs).
 // Closer targets won more often (0.5R: about 70%) but lost money; 1.5R was the only target positive on both pairs.
 const TD_TG=1.5;
 // With the VWAP/EMA9 confirmation (sells need VWAP above EMA9, buys VWAP below): EUR/USD improved from +0.08R to +0.12R per trade,
@@ -579,7 +620,7 @@ const TD_TG=1.5;
 // Following the 1H instead lost (EUR/USD −0.23R, GBP/USD −0.03R per trade).
 const TD_TEST2={EURUSD:'45 trades, 58% won, +0.30R per trade (+13.4R in total)',GBPUSD:'57 trades, 44% won, −0.07R per trade (−3.7R in total): a slight loss on this pair',XAUUSD:'not tested on gold'};
 // Final version (both modes, VWAP confirmation, limit entry at the broken level), 60 days of 5-minute prices after costs.
-const TD_TEST={EURUSD:'82 trades, 54% won, +0.33R per trade (+26.9R, +449 pips in total)',GBPUSD:'94 trades, 45% won, −0.04R per trade (−3.8R in total). No version of this rule made money on GBP/USD in the tests: use it on EUR/USD',XAUUSD:'not tested on gold'};
+const TD_TEST={XAUUSD:'84 trades, 44% won, +0.13R per trade (+10.6R, about +$364 per ounce in total) on gold futures. Weaker in the second half of the test (+0.03R per trade)',EURUSD:'82 trades, 54% won, +0.33R per trade (+26.9R, +449 pips in total)',GBPUSD:'94 trades, 45% won, −0.04R per trade (−3.8R in total). No version of this rule made money on GBP/USD in the tests: use it on EUR/USD'};
 function topDown(M,k){
   const D=structTD(M.d),H=structTD(M.h1),Q=structTD(M.m15),F=structTD(M.m5),b5=M.m5,n=b5.length,A5=atrS(b5),cost=COST[k];
   const ctx=T=>{const di=lastClosedIdx(M.d,86400000,T),hi=lastClosedIdx(M.h1,3600000,T),mi=lastClosedIdx(M.m15,900000,T);return {di,hi,mi}};
@@ -734,7 +775,7 @@ const RULE_NAMES={td:'Top-down 1D·1H·15m·5m',vw:'VWAP × EMA9 (your strategy)
 // Gold defaults to the quiet breakout, the only rule that held up in the 2-year lab; a pair's saved choice always wins.
 // Forex pairs default to the top-down read (switched over once, even if another rule was saved); gold keeps the quiet breakout.
 if(!store.get('tdDefault',false)){store.set('tdDefault',true);for(const k of ['EURUSD','GBPUSD'])store.set('rule.'+k,'td')}
-const ruleOf=k=>{const r=store.get('rule.'+k,k==='XAUUSD'?'qb':'td');return RULE_NAMES[r]?r:'ma'};
+const ruleOf=k=>'td';
 // The state that drives the prediction for the chosen rule. "both" shows a trade only when at least two rules hold one the same way.
 function pick(a,mode){
   if((mode==='td'||mode==='vw')&&!a.RL[mode])return {open:null,trend:0,mode,loading:1};
@@ -778,7 +819,7 @@ function render(){
   const hi=newsHold(pair,now),nextHi=relevant().filter(e=>e.impact==='High'&&e.t>now).sort((x,y)=>x.t-y.t)[0];
   const nx=nextHi?`Next big news: ${nextHi.country} ${nextHi.title} in ${fmtIn(nextHi.t-now)}.`:'';
   const v=$('verdict'),mode=ruleOf(pair),s=a&&!a.err?pick(a,mode):null;
-  const both=s?`<p class="side">${extraRules(a).map(r=>`${esc(RULE_NAMES[r])}: <strong>${esc(r==='qb'&&!a.RL.qb.open&&!a.RL.qb.trend?'Not quiet':stateWord(a.RL[r]))}</strong>`).join(' · ')}</p>`:'';
+  const both=false&&s?`<p class="side">${extraRules(a).map(r=>`${esc(RULE_NAMES[r])}: <strong>${esc(r==='qb'&&!a.RL.qb.open&&!a.RL.qb.trend?'Not quiet':stateWord(a.RL[r]))}</strong>`).join(' · ')}</p>`:'';
   const G=a&&!a.err?a.struct.gap:null,gapTxt=G?` Open gap ${G.bot.toFixed(dg)}–${G.top.toFixed(dg)}.`:' No open gap yet.';
   // Top-down: the four-timeframe checklist shows under the verdict.
   const TDv=mode==='td'&&a&&!a.err?a.TD:null,tdTab=TDv?`<table class="tdt">${TDv.rows.map(r=>`<tr><th>${esc(r.tf)}</th><td><b>${r.d>0?'▲':r.d<0?'▼':'–'}</b> ${esc(r.txt)}</td></tr>`).join('')}</table>`:'';
@@ -796,8 +837,8 @@ function render(){
     const P=T.pending,hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
     const tk=o?{e:o.e,st:o.st,tg:o.tg,d:o.d,lab:'filled '+hm(o.t)}:P?{e:P.lv,st:P.st,tg:P.tg,d:P.d,lab:'limit until '+hm(P.exp)}:b&&T.setup&&T.vw&&isFinite(T.trig)?{e:T.trig,st:T.st,tg:T.tg,d:b,lab:`limit after a 5m close ${b>0?'above':'below'}`}:null;
     const ticket=tk?`<div class="ticket"><div><span>${esc(tk.d>0?'Buy':'Sell')} entry</span><b>${fmtP(pair,tk.e)}</b><small>${esc(tk.lab)}</small></div><div><span>Stop</span><b>${fmtP(pair,tk.st)}</b><small>−${esc(distTxt(pair,tk.e-tk.st))}</small></div><div><span>Target</span><b>${fmtP(pair,tk.tg)}</b><small>+${esc(distTxt(pair,tk.tg-tk.e))}</small></div></div>`:'';
-    const inPath=tk?kzInPath(pair,tk.e,tk.tg):[],M_=T.missed,missNote=M_&&!o&&!P&&Date.now()-M_.t<3*3600000?`<p class="met">Skipped the ${M_.d>0?'buy':'sell'} signal at ${hm(M_.t)}: ${M_.why} (${fmtP(pair,M_.lv)}). The site doesn't chase a move.</p>`:'';
-    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`All steps were met when this trade started. Right now ${met} of ${ns} are; the trade stays on until its stop, target or one day has passed.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}</p>${missNote}${ticket}${inPath.length?`<p class="met">Untouched session levels between entry and target: ${esc(inPath.join(', '))}. Price may stall there.</p>`:''}`
+    const inPath=tk?kzInPath(pair,tk.e,tk.tg):[],M_=T.missed,missNote=M_&&!o&&!P&&Date.now()-M_.t<3*3600000?`<p class="met">Skipped the ${M_.d>0?'buy':'sell'} signal at ${hm(M_.t)}: ${M_.why} (${fmtP(pair,M_.lv)}). The site doesn't chase a move.</p>`:'',SQ=liqSweeps(pair),SW=SQ&&SQ.sw.length?SQ.sw[SQ.sw.length-1]:null,sweepNote=SW&&SW.ago<=6?`<p class="met">⚡ Liquidity sweep ${SW.ago?SW.ago+' candle'+(SW.ago>1?'s':'')+' ago':'on the last closed candle'}: the 5-minute candle at ${hm(SW.t)} took the ${esc(SW.names.join(' + '))} (${fmtP(pair,SW.p)}) by ${distTxt(pair,SW.beyond)} and closed back ${SW.d<0?'below':'above'} it. ${SW.thru?'A later candle has already closed through its wick, so it failed.':'It holds while no 5-minute candle closes '+(SW.d<0?'above ':'below ')+fmtP(pair,SW.ext)+'.'} In the tests a sweep alone was not a reliable reversal, so it doesn't change the entry: it marks a level that has been used.</p>`:'';
+    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`All steps were met when this trade started. Right now ${met} of ${ns} are; the trade stays on until its stop, target or one day has passed.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}</p>${missNote}${sweepNote}${ticket}${inPath.length?`<p class="met">Untouched session levels between entry and target: ${esc(inPath.join(', '))}. Price may stall there.</p>`:''}`
       +`<p class="trust">${T.split?'Pullback mode (daily and 1H disagree, lower confidence). ':''}Tested on 60 days of 5-minute prices after costs: ${esc(TD_TEST[pair])}. Not proven: risk 0.5% of your balance or less per trade.</p>`
       +`<details><summary>Details per timeframe</summary>${tdTab}</details>`+(both?`<details><summary>Other rules right now (not used)</summary>${both}</details>`:'');
   }
@@ -1052,7 +1093,7 @@ function renderAhead(){
   const el=$('aheadBody'),a=ana[pair],p=PAIRS[pair],dg=p.dg;
   if(!a||a.err){el.textContent=a?a.err:'Loading…';return}
   const px=livePx(pair),mode=ruleOf(pair),all=setupsFor(pair),list=mode==='both'?all:all.filter(x=>x.rule===mode),others=mode==='both'?[]:all.filter(x=>x.rule!==mode);
-  const fold=others.length?`<details><summary>Other rules' setups (${others.length}), not your selected rule</summary>${others.map(x=>`<p style="margin:6px 0"><strong>${esc(RULE_NAMES[x.rule])}</strong>: ${x.d>0?'Buy':'Sell'}${x.e!=null&&x.kind!=='rsi'?' near '+(+x.e).toFixed(dg):''}</p>`).join('')}</details>`:'';
+  const fold=false&&others.length?`<details><summary>Other rules' setups (${others.length}), not your selected rule</summary>${others.map(x=>`<p style="margin:6px 0"><strong>${esc(RULE_NAMES[x.rule])}</strong>: ${x.d>0?'Buy':'Sell'}${x.e!=null&&x.kind!=='rsi'?' near '+(+x.e).toFixed(dg):''}</p>`).join('')}</details>`:'';
   if(!list.length){el.innerHTML=`<p style="margin:0">${a.RL[mode]&&a.RL[mode].open?'Your rule is already in a trade (see above).':mode==='td'?'No entry level yet: the top-down read needs the daily and 1-hour to agree before it marks a level.':'No setups building for your rule right now.'}</p>`+fold;return}
   el.innerHTML=list.map(s=>{
     const dir=s.d>0?'Buy':'Sell',inUse=s.rule===mode||mode==='both';
@@ -1150,6 +1191,11 @@ function drawTD(cv,g,W,H,K,a,S,dg){
       for(const [v,T,lab] of [[s.hi,s.hiT,'H'],[s.lo,s.loT,'L']]){if(!vis(v))continue;const xe=T?tx(T):W-R;if(xe<=x1)continue;
         g.strokeStyle=s.z.col;g.lineWidth=1;g.setLineDash(T?[2,3]:[]);g.beginPath();g.moveTo(x1,y(v));g.lineTo(xe,y(v));g.stroke();g.setLineDash([]);
         if(!T)put(s.z.name+' '+lab+' '+v.toFixed(dg),Math.max(4,W-R-120),y(v)+(lab==='H'?-3:11),s.z.col)}}
+    // liquidity: untouched previous-day high/low, and every sweep (wick through an untouched level, close back inside) marked with ⚡
+    const Q=liqSweeps(pair);if(Q){g.font='bold 10px "Instrument Sans",sans-serif';
+      for(const x of [...Q.above,...Q.below])if(x.sh==='PDH'||x.sh==='PDL'){if(!vis(x.p))continue;g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([5,3]);g.beginPath();g.moveTo(0,y(x.p));g.lineTo(W-R,y(x.p));g.stroke();g.setLineDash([]);put(x.name+' '+x.p.toFixed(dg),4,y(x.p)+(x.s>0?-4:11),'#ffd166')}
+      const vs=Q.sw.filter(w=>w.t>=t0&&vis(w.p));for(const [wi,w] of vs.entries()){const lab=wi>=vs.length-5,xs=tx(w.t),xl=Math.max(0,xs-6*cw);if(lab){g.strokeStyle='#ffd166';g.lineWidth=1.5;g.beginPath();g.moveTo(xl,y(w.p));g.lineTo(xs+cw/2,y(w.p));g.stroke()}
+        g.fillStyle='#ffd166';g.beginPath();g.arc(xs,y(w.ext),3,0,7);g.fill();if(lab)put('⚡'+w.sh,Math.min(Math.max(2,xs-14),W-R-60),w.d<0?y(w.ext)-8:y(w.ext)+16,'#ffd166')}}
     g.font='12px "Instrument Sans",sans-serif'}
   // VWAP (session, OHLC4) and EMA9 of this timeframe  {const VW=vwapS(full),E9=ema9(full);for(const [arr,c] of [[VW,'#f2a33a'],[E9,'#4fc3f7']]){g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();let st=false;for(let i=0;i<N;i++){const v=arr[off+i];if(!vis(v)){st=false;continue}if(st)g.lineTo(x(i),y(v));else{g.moveTo(x(i),y(v));st=true}}g.stroke()}}
   // swing highs and lows of this timeframe (5-candle swings, as the rule uses)

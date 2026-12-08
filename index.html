@@ -136,7 +136,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
         <div class="tabs maptf" id="mapTf" role="group" aria-label="Chart timeframe" hidden><button type="button" data-tf="d">Daily</button><button type="button" data-tf="h1">1 hour</button><button type="button" data-tf="m15">15 min</button><button type="button" data-tf="m5">5 min</button></div>
         <div class="zoomrow" id="mapZoom"><button type="button" class="mini" data-z="out" aria-label="Zoom out">−</button><button type="button" class="mini" data-z="in" aria-label="Zoom in">+</button><button type="button" class="mini" data-z="back">◀ Back</button><button type="button" class="mini" data-z="reset">Latest ▶</button><span class="note">Drag or swipe to scroll back, pinch or mouse wheel to zoom, double-tap for the latest candles.</span></div>
         <canvas id="map" height="380" aria-label="Chart of recent candles with swing points, structure breaks, the open fair value gap and the next entry levels"></canvas>
-        <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(46,160,90,.35)"></i>Buy IFVG (15m)</span><span class="onlytd"><i style="background:rgba(213,70,58,.35)"></i>Sell IFVG (15m)</span><span class="onlytd"><i style="background:#a98bff;opacity:.6"></i>Asia</span><span class="onlytd"><i style="background:#4fc3f7;opacity:.6"></i>London</span><span class="onlytd"><i style="background:#ff7eb6;opacity:.6"></i>New York session (box, high and low)</span><span class="onlytd"><b style="color:#ffd166">⚡</b>Liquidity sweep (wick through a level, closed back)</span><span class="onlytd"><i style="background:#ffd166;height:2px"></i>Previous day high/low</span><span class="onlytd"><i style="background:#f2a33a;height:2px"></i>VWAP</span><span class="onlytd"><i style="background:#4fc3f7;height:2px"></i>EMA9</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>Target</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
+        <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(46,160,90,.35)"></i>Buy IFVG (15m)</span><span class="onlytd"><i style="background:rgba(213,70,58,.35)"></i>Sell IFVG (15m)</span><span class="onlytd"><i style="background:#a98bff;opacity:.6"></i>Asia</span><span class="onlytd"><i style="background:#4fc3f7;opacity:.6"></i>London</span><span class="onlytd"><i style="background:#ff7eb6;opacity:.6"></i>New York session (box, high and low)</span><span class="onlytd"><b style="color:#ffd166">⚡</b>Liquidity sweep (wick through a level, closed back)</span><span class="onlytd"><i style="background:#ffd166;height:2px"></i>Previous day high/low</span><span class="onlytd"><i style="background:#f2a33a;height:2px"></i>VWAP</span><span class="onlytd"><i style="background:#4fc3f7;height:2px"></i>EMA9</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>TP1 / TP2 / TP3</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
       </section>
       <div class="chart" id="chart"></div>
       </div>
@@ -613,7 +613,7 @@ const TD_TEST2={EURUSD:'45 trades, 58% won, +0.30R per trade (+13.4R in total)',
 // Final version (both modes, VWAP confirmation, limit entry at the broken level), 60 days of 5-minute prices after costs.
 // IFVG rule (lab15: daily direction, 15m IFVG, closed 5m candle touching it and closing back out, stop past the far edge
 // +0.5 ATR15, target the nearest untouched liquidity). Picked from 108 settings as the one that made money in both halves on EUR/USD and gold.
-const TD_TEST={EURUSD:'81 trades, 53% won, +0.27R per trade (+21.7R in total), positive in both halves of the test',XAUUSD:'97 trades, 41% won, +0.14R per trade (+14.0R in total) on gold futures, positive in both halves',GBPUSD:'116 trades, 40% won, −0.21R per trade (−24.5R in total). No IFVG setting made money on GBP/USD in the tests: use it on EUR/USD and gold'};
+const TD_TEST={EURUSD:'70 trades, 50% ended in profit, +0.43R per trade (+30.4R in total) with TP1/TP2/TP3 and the stop moved to entry after TP1; positive in both halves of the test. One target only made +0.27R per trade',XAUUSD:'87 trades, 44% ended in profit, +0.23R per trade (+19.7R in total) on gold futures with TP1/TP2/TP3; positive in both halves. One target only made +0.14R per trade',GBPUSD:'105 trades, 35% ended in profit, −0.14R per trade (−14.6R in total). TP1/TP2/TP3 cut the loss but no setting made money on GBP/USD in the tests: use it on EUR/USD and gold'};
 // Liquidity pools on CLOSED 5-minute candles: previous forex-day high/low, completed Asia/London/New York session highs/lows,
 // 15-minute swings (live 24h) and 1-hour swings (live 48h). taken = the first 5m candle that traded beyond it (-1 if none yet).
 function liqPools(M){
@@ -634,6 +634,13 @@ function liqPools(M){
 const poolAt=(PL,j,d,e)=>{let best=null;if(!PL)return null;for(const x of PL.P){if(x.s!==d||x.from>j||(x.taken>=0&&x.taken<=j)||j>=x.from+x.ttl)continue;if((x.p-e)*d<=0)continue;if(!best||(x.p-e)*d<(best.p-e)*d)best=x}return best};
 // 15-minute IFVGs. FVG: low[q] > high[q-2] (bullish) or high[q] < low[q-2] (bearish). When a CLOSED 15m candle closes through it
 // within 4 hours, it inverts: a bullish FVG closed below becomes a sell zone, a bearish FVG closed above becomes a buy zone.
+// TP1, TP2, TP3: the next three untouched liquidity levels beyond the entry (lab16). TP1 is the nearest one (it must be at least
+// 1x the risk away, else no trade; capped at 4x). TP2 and TP3 are the next levels at least 0.5x the risk further on (if there is
+// none, 1x the risk further), all capped at 8x the risk. A third of the position closes at each; after TP1 the stop moves to entry.
+const poolsList=(PL,j,d,e)=>PL?PL.P.filter(x=>x.s===d&&x.from<=j&&!(x.taken>=0&&x.taken<=j)&&j<x.from+x.ttl&&(x.p-e)*d>0).sort((p,q)=>(p.p-q.p)*d):[];
+function tpsFor(PL,j,d,e,R){const Ls=poolsList(PL,j,d,e);if(!Ls.length||Math.abs(Ls[0].p-e)<R)return null;
+  const cap=p=>d>0?Math.min(p,e+8*R):Math.max(p,e-8*R),t1=e+d*Math.min(Math.abs(Ls[0].p-e),4*R),n1=Ls.find(x=>(x.p-t1)*d>=0.5*R),t2=n1?n1.p:t1+d*R,n2=Ls.find(x=>(x.p-t2)*d>=0.5*R),t3=n2?n2.p:t2+d*R;
+  return {tps:[t1,cap(t2),cap(t3)],names:[Math.abs(Ls[0].p-e)>4*R?'capped at 4× the risk':Ls[0].name,n1?n1.name:'TP1 + 1× the risk',n2?n2.name:'TP2 + 1× the risk']}}
 function ifvgZones(M){
   const a=M.m15,b=M.m5,lc=lastClosedIdx(a,900000,Date.now()),A=atrS(a),n=b.length,Z=[];
   const idx=t=>{let x=0,z=n;while(x<z){const m=(x+z)>>1;if(+b[m].t<t)x=m+1;else z=m}return x};
@@ -661,19 +668,22 @@ function topDown(M,k){
   let tr=0,w=0,tot=0,open=null,busy=-1,missed=null;const rs=[],hist=[];
   for(const v of ev){const {z,j}=v;if(j<=busy)continue;const c=ctx(+b5[j].t+300000);if(c.di<5)continue;
     if(D.ms[c.di]!==z.d){continue}
-    const e=b5[j].c,st=stopOf(z,e,j),risk=Math.abs(e-st),pool=poolAt(PL,j,z.d,e);
-    if(!pool||Math.abs(pool.p-e)<risk){missed={d:z.d,lv:near(z),t:+b5[j].t,why:'no untouched liquidity at least 1× the risk away to aim for'};continue}
-    const tg=e+z.d*Math.min(Math.abs(pool.p-e),4*risk);let r=null,q=j+1,x=null;
-    for(;q<=L&&q<=j+288;q++){if(z.d>0?b5[q].l<=st:b5[q].h>=st){r=-1;x=st;break}if(z.d>0?b5[q].h>=tg:b5[q].l<=tg){r=(tg-e)*z.d/risk;x=tg;break}}
-    if(r===null){if(j+288<=L){q=j+288;x=b5[q].c;r=(x-e)*z.d/risk}else{open={d:z.d,e,st,tg,i:j,t:+b5[j].t,risk,zone:z,target:pool};busy=L;continue}}
-    r-=cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:+b5[j].t,te:+b5[q].t,d:z.d,r,e,x,st,tg});busy=q;
+    const e=b5[j].c,st=stopOf(z,e,j),risk=Math.abs(e-st),P3=tpsFor(PL,j,z.d,e,risk),d=z.d;
+    if(!P3){missed={d,lv:near(z),t:+b5[j].t,why:'no untouched liquidity at least 1× the risk away to aim for'};continue}
+    const tps=P3.tps;let stp=st,done=0,res=0,q=j+1,x=null;
+    for(;q<=L&&q<=j+288;q++){
+      if(d>0?b5[q].l<=stp:b5[q].h>=stp){res+=(3-done)/3*(stp-e)*d/risk;x=stp;done=3;break}
+      while(done<3&&(d>0?b5[q].h>=tps[done]:b5[q].l<=tps[done])){res+=(tps[done]-e)*d/risk/3;done++;if(done===1)stp=e}
+      if(done>=3){x=tps[2];break}}
+    if(done<3){if(j+288<=L){q=j+288;x=b5[q].c;res+=(3-done)/3*(x-e)*d/risk}else{open={d,e,st:stp,st0:st,tg:tps[0],tps,tpNames:P3.names,done,i:j,t:+b5[j].t,risk,zone:z};busy=L;continue}}
+    const r=res-cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:+b5[j].t,te:+b5[Math.min(q,L)].t,d,r,e,x,st,tg:tps[0],tps});busy=q;
   }
   // The read right now.
   const now=Date.now(),c=ctx(now),di=c.di,hi=c.hi,dB=di>=0?D.ms[di]:0,hB=hi>=0?H.ms[hi]:0,qB=c.mi>=0?Q.ms[c.mi]:0,bias=dB||0,px=b5[L].c;
   const live=Z.filter(z=>z.state==='wait'&&z.from<=L);
   const act=live.filter(z=>z.d===bias).sort((p,q)=>Math.abs(near(p)-px)-Math.abs(near(q)-px)),zone=act[0]||null;
-  let trig=NaN,st5=NaN,tg5=NaN,tgPool=null;
-  if(zone){trig=near(zone);st5=stopOf(zone,trig,L);tgPool=poolAt(PL,PL?PL.L:L,bias,trig);if(tgPool&&Math.abs(tgPool.p-trig)>=Math.abs(trig-st5))tg5=trig+bias*Math.min(Math.abs(tgPool.p-trig),4*Math.abs(trig-st5));else tgPool=null}
+  let trig=NaN,st5=NaN,tg5=NaN,tgPool=null,tps5=null,tpNames=null;
+  if(zone){trig=near(zone);st5=stopOf(zone,trig,L);const P3n=tpsFor(PL,PL?PL.L:L,bias,trig,Math.abs(trig-st5));if(P3n){tps5=P3n.tps;tpNames=P3n.names;tg5=tps5[0];tgPool={name:tpNames[0],p:tg5}}}
   const inZone=zone?(bias<0?b5[L].h>=trig:b5[L].l<=trig):false;
   const vSide=V5[L]>E9[L]?'above':'below',word=d=>d>0?'Bullish':d<0?'Bearish':'No structure yet',zt=z=>`${fmtP(k,z.bot)}–${fmtP(k,z.top)}`,hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   const rows=[
@@ -685,9 +695,9 @@ function topDown(M,k){
     {tf:'Last 5',d:0,txt:read5(b5,L,bias,k)}
   ];
   const ahead=[];
-  if(!open&&zone&&isFinite(tg5))ahead.push({rule:'td',d:bias,kind:'trigger',e:trig,st:st5,tg:tg5,txt:`${bias>0?'Buy':'Sell'} at the 15-minute IFVG ${zt(zone)}. Enter only after a 5-minute candle touches ${fmtP(k,trig)} and closes back ${bias>0?'above':'below'} it. Stop past the far side of the IFVG; target the ${tgPool.name} ${fmtP(k,tgPool.p)}.`});
+  if(!open&&zone&&isFinite(tg5))ahead.push({rule:'td',d:bias,kind:'trigger',e:trig,st:st5,tg:tg5,txt:`${bias>0?'Buy':'Sell'} at the 15-minute IFVG ${zt(zone)}. Enter only after a 5-minute candle touches ${fmtP(k,trig)} and closes back ${bias>0?'above':'below'} it. Stop past the far side of the IFVG. Close a third at TP1 ${fmtP(k,tps5[0])}, a third at TP2 ${fmtP(k,tps5[1])} and the rest at TP3 ${fmtP(k,tps5[2])}; move the stop to entry once TP1 is hit.`});
   else if(!open&&zone)ahead.push({rule:'td',d:bias,kind:'info',e:trig,txt:`IFVG ${zt(zone)} is there, but no untouched liquidity at least 1× the risk away to aim for, so it's skipped.`});
-  return {S:{tr,w,tot,rs,open,hist},pending:null,missed,trend:bias,rows,ahead,dB,hB,qB,split:false,qFlip:NaN,setup:!!zone,vw:true,vSide,trig,st:st5,tg:tg5,eq:NaN,zone,zones:Z,inZone,tgPool,live};
+  return {S:{tr,w,tot,rs,open,hist},pending:null,missed,trend:bias,rows,ahead,dB,hB,qB,split:false,qFlip:NaN,setup:!!zone,vw:true,vSide,trig,st:st5,tg:tg5,eq:NaN,zone,zones:Z,inZone,tgPool,live,tps:tps5,tpNames};
 }// Plain read of the last 5 closed 5-minute candles: colours, rejection candles and whether the pullback is still running.
 function read5(b,L,bias,k){
   const I=[];for(let q=Math.max(1,L-5);q<L;q++)I.push(q);if(I.length<3)return 'Not enough candles yet.';
@@ -838,9 +848,12 @@ function render(){
       {n:'5m close',c:o?'pass':T.inZone?'wait':'',t:o?'Closed back out':T.inZone?'Wait for the close':'–',sub:T.zone&&!o?(b>0?'back above ':'back below ')+fmtP(pair,T.trig):''}];    const met=st.filter(x=>x.c==='pass').length,ns=st.length;
     const P=T.pending,hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
     const tk=o?{e:o.e,st:o.st,tg:o.tg,d:o.d,lab:'filled '+hm(o.t)}:P?{e:P.lv,st:P.st,tg:P.tg,d:P.d,lab:'limit until '+hm(P.exp)}:b&&T.zone&&isFinite(T.tg)?{e:T.trig,st:T.st,tg:T.tg,d:b,lab:'about here: the close of a 5m candle back '+(b>0?'above':'below')}:null;
-    const ticket=tk?`<div class="ticket"><div><span>${esc(tk.d>0?'Buy':'Sell')} entry</span><b>${fmtP(pair,tk.e)}</b><small>${esc(tk.lab)}</small></div><div><span>Stop</span><b>${fmtP(pair,tk.st)}</b><small>−${esc(distTxt(pair,tk.e-tk.st))}</small></div><div><span>Target</span><b>${fmtP(pair,tk.tg)}</b><small>+${esc(distTxt(pair,tk.tg-tk.e))}</small></div></div>`:'';
+    if(tk){const src=o?o:T;tk.tps=src.tps;tk.names=src.tpNames;tk.done=o?o.done:0;tk.st0=o?o.st0:tk.st}
+    const tpCell=(i)=>{const v=tk.tps[i],hitTP=tk.done>i;return `<div${hitTP?' style="opacity:.6"':''}><span>TP${i+1}${hitTP?' ✓ hit':''} · ⅓</span><b>${fmtP(pair,v)}</b><small>+${esc(distTxt(pair,v-tk.e))} · ${esc(tk.names[i])}</small></div>`};
+    const ticket=!tk?'':tk.tps?`<div class="ticket"><div><span>${esc(tk.d>0?'Buy':'Sell')} entry</span><b>${fmtP(pair,tk.e)}</b><small>${esc(tk.lab)}</small></div><div><span>Stop${tk.done>0?' (moved to entry)':''}</span><b>${fmtP(pair,tk.st)}</b><small>${tk.done>0?'was '+fmtP(pair,tk.st0):'−'+esc(distTxt(pair,tk.e-tk.st))}</small></div>${tpCell(0)}${tpCell(1)}${tpCell(2)}<div><span>Plan</span><small>Close ⅓ at each TP. After TP1, move the stop to your entry.</small></div></div>`
+      :`<div class="ticket"><div><span>${esc(tk.d>0?'Buy':'Sell')} entry</span><b>${fmtP(pair,tk.e)}</b><small>${esc(tk.lab)}</small></div><div><span>Stop</span><b>${fmtP(pair,tk.st)}</b><small>−${esc(distTxt(pair,tk.e-tk.st))}</small></div><div><span>Target</span><b>${fmtP(pair,tk.tg)}</b><small>+${esc(distTxt(pair,tk.tg-tk.e))}</small></div></div>`;
     const inPath=tk?kzInPath(pair,tk.e,tk.tg):[],M_=T.missed,missNote=M_&&!o&&!P&&Date.now()-M_.t<3*3600000?`<p class="met">Skipped the ${M_.d>0?'buy':'sell'} signal at ${hm(M_.t)}: ${M_.why} (${fmtP(pair,M_.lv)}).</p>`:'',SQ=liqSweeps(pair),SW=SQ&&SQ.sw.length?SQ.sw[SQ.sw.length-1]:null,sweepNote=SW&&SW.ago<=6?`<p class="met">⚡ Liquidity sweep ${SW.ago?SW.ago+' candle'+(SW.ago>1?'s':'')+' ago':'on the last closed candle'}: the 5-minute candle at ${hm(SW.t)} took the ${esc(SW.names.join(' + '))} (${fmtP(pair,SW.p)}) by ${distTxt(pair,SW.beyond)} and closed back ${SW.d<0?'below':'above'} it. ${SW.thru?'A later candle has already closed through its wick, so it failed.':'It holds while no 5-minute candle closes '+(SW.d<0?'above ':'below ')+fmtP(pair,SW.ext)+'.'} In the tests a sweep alone was not a reliable reversal, so it doesn't change the entry: it marks a level that has been used.</p>`:'';
-    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`Entered at the close of the 5-minute candle that touched the 15-minute IFVG and closed back out. The trade stays on until its stop, target or one day has passed.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}${T.tgPool&&!o?`<p class="met">Target: the nearest untouched liquidity, the ${esc(T.tgPool.name)} ${fmtP(pair,T.tgPool.p)}.</p>`:''}</p>${missNote}${sweepNote}${ticket}${inPath.length?`<p class="met">Untouched session levels between entry and target: ${esc(inPath.join(', '))}. Price may stall there.</p>`:''}`
+    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`Entered at the close of the 5-minute candle that touched the 15-minute IFVG and closed back out. The trade stays on until its stop, target or one day has passed.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}${T.tps&&!o?`<p class="met">Targets are the next untouched liquidity levels: TP1 ${esc(T.tpNames[0])}, TP2 ${esc(T.tpNames[1])}, TP3 ${esc(T.tpNames[2])}.</p>`:''}</p>${missNote}${sweepNote}${ticket}${inPath.length?`<p class="met">Untouched session levels between entry and target: ${esc(inPath.join(', '))}. Price may stall there.</p>`:''}`
       +`<p class="trust">Tested on 60 days of 5-minute prices after costs: ${esc(TD_TEST[pair])}. Not proven: risk 0.5% of your balance or less per trade.</p>`
       +`<details><summary>Details per timeframe</summary>${tdTab}</details>`+(both?`<details><summary>Other rules right now (not used)</summary>${both}</details>`:'');
   }
@@ -875,7 +888,7 @@ function render(){
   }
   else if(s.open){
     const o=s.open;
-    set(o.d>0?'go':'sell',o.d>0?'Buy':'Sell',`${s.early?(s.ago?'Triggered '+s.ago+' candle'+(s.ago===1?'':'s')+' ago':'Triggered on this candle'):'Signal confirmed '+s.ago+(mode==='td'?' five-minute':'')+' candle'+(s.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}, target ${o.tg.toFixed(dg)}. ${nx}`,
+    set(o.d>0?'go':'sell',o.d>0?'Buy':'Sell',`${s.early?(s.ago?'Triggered '+s.ago+' candle'+(s.ago===1?'':'s')+' ago':'Triggered on this candle'):'Signal confirmed '+s.ago+(mode==='td'?' five-minute':'')+' candle'+(s.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}${o.tps?(o.done?' (moved to entry after TP1)':'')+', TP1 '+o.tps[0].toFixed(dg)+(o.done>0?' (hit)':'')+', TP2 '+o.tps[1].toFixed(dg)+(o.done>1?' (hit)':'')+', TP3 '+o.tps[2].toFixed(dg):', target '+o.tg.toFixed(dg)}. ${nx}`,
       `<p id="pnl"></p><button type="button" class="btn" id="useLv">Use these levels</button>`);
   }
   else if(s.trend)set(s.trend>0?'lean-up':'lean-dn',s.trend>0?'Leaning buy':'Leaning sell',lean(s.trend)+' '+nx);
@@ -1159,12 +1172,12 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   const N0=full.length;if(mv.key!==pair+tf){mv.key=pair+tf;mv.count=120;mv.end=0}mv.n=N0;mvClamp();
   const e0=N0-Math.round(mv.end),s0=Math.max(0,e0-Math.round(mv.count)),B=full.slice(s0,e0),off=s0,N=B.length,ST=structTD(full),last=Math.max(0,lastClosedIdx(full,TF_MS[tf],Date.now()));
   const mode=ruleOf(pair),own=mode!=='td'&&mode!=='both'?setupsFor(pair).find(x=>x.rule===mode&&x.kind!=='rsi'&&x.kind!=='info'):null;
-  const lv=S.open?{e:S.open.e,st:S.open.st,tg:S.open.tg,live:1}:mode==='td'&&T.pending?{e:T.pending.lv,st:T.pending.st,tg:T.pending.tg}:mode==='td'?(T.trend&&T.setup&&T.vw&&isFinite(T.trig)?{e:T.trig,st:T.st,tg:T.tg}:null):own?{e:own.e,st:own.st,tg:own.tg}:null;
+  const lv=S.open?{e:S.open.e,st:S.open.st,tg:S.open.tg,tps:S.open.tps,live:1}:mode==='td'&&T.pending?{e:T.pending.lv,st:T.pending.st,tg:T.pending.tg}:mode==='td'?(T.trend&&T.setup&&T.vw&&isFinite(T.trig)&&isFinite(T.tg)?{e:T.trig,st:T.st,tg:T.tg,tps:T.tps}:null):own?{e:own.e,st:own.st,tg:own.tg}:null;
   const HS=structTD(M.h1),hi1=lastClosedIdx(M.h1,3600000,Date.now()),rLo=hi1>=0?HS.lo[hi1]:NaN,rHi=hi1>=0?HS.hi[hi1]:NaN;
   const swHi=ST.swH[last],swLo=ST.swL[last];
   let hi=-Infinity,lo=Infinity;for(const x of B){hi=Math.max(hi,x.h);lo=Math.min(lo,x.l)}
   const span=hi-lo,inView=v=>isFinite(v)&&v<hi+span*0.6&&v>lo-span*0.6;
-  const extra=[...(lv?[lv.e,lv.st,lv.tg]:[]),T.eq,swHi,swLo,...(tf!=='d'?[rLo,rHi]:[])];
+  const extra=[...(lv?[lv.e,lv.st,lv.tg,...(lv.tps||[])]:[]),T.eq,swHi,swLo,...(tf!=='d'?[rLo,rHi]:[])];
   for(const v of extra)if(inView(v)){hi=Math.max(hi,v);lo=Math.min(lo,v)}
   const pad=(hi-lo)*0.05;hi+=pad;lo-=pad;
   const R=64,cw=(W-R)/N,y=v=>H-18-(v-lo)/(hi-lo)*(H-28),x=i=>i*cw+cw/2;mv.cw=cw;const vis=v=>isFinite(v)&&v<=hi&&v>=lo;
@@ -1225,7 +1238,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   if(ms<=0)hline(swHi,K.go,`${TF_NAME[tf]} swing high ${fmtP(pair,swHi)}`,[8,3],1,W-R-150);
   // entry, stop, target: the same levels on every timeframe
   g.font='bold 11px "Instrument Sans",sans-serif';
-  if(lv){const from=tf==='m5'?N-40:N-25;for(const [v,c,t] of [[lv.e,'#c9a227','Entry'],[lv.st,K.red,'Stop'],[lv.tg,K.go,'Target']]){if(!vis(v))continue;g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.moveTo(x(from),y(v));g.lineTo(W-R,y(v));g.stroke();put(t+' '+v.toFixed(dg),x(from),y(v)-4,c)}}
+  if(lv){const from=tf==='m5'?N-40:N-25;for(const [v,c,t] of [[lv.e,'#c9a227','Entry'],[lv.st,K.red,'Stop'],...(lv.tps?lv.tps.map((v,i)=>[v,K.go,'TP'+(i+1)]):[[lv.tg,K.go,'Target']])]){if(!vis(v))continue;g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.moveTo(x(from),y(v));g.lineTo(W-R,y(v));g.stroke();put(t+' '+v.toFixed(dg),x(from),y(v)-4,c)}}
   const px=livePx(pair);if(px!=null&&vis(px)){g.fillStyle=K.ink;g.fillRect(W-R,y(px)-9,R,18);g.fillStyle=K.bg;g.fillText(px.toFixed(dg),W-R+4,y(px)+4)}
   // what this timeframe is for, and what it says right now
   const sw=ms>0?'bullish':ms<0?'bearish':'not set yet',flip=ms>0?`A close below the swing low ${fmtP(pair,swLo)} would turn it bearish.`:ms<0?`A close above the swing high ${fmtP(pair,swHi)} would turn it bullish.`:'';
@@ -1233,7 +1246,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
     h1:`1 hour structure is ${sw}${T.dB&&ms&&ms!==T.dB?' (a pullback against the daily)':T.dB&&ms===T.dB?' (agrees with the daily)':''}. ${flip} Shown for context: the tested rule takes its direction from the daily.`,
     m15:`15 min finds the IFVG: a fair value gap that a 15-minute candle closed through, so it flipped sides. ${T.zone?`The ${T.trend>0?'buy':'sell'} IFVG to watch is ${fmtP(pair,T.zone.bot)}–${fmtP(pair,T.zone.top)} (outlined).`:T.trend?`No untouched ${T.trend>0?'buy':'sell'} IFVG right now.`:'No daily direction yet.'} 15m structure is ${sw}.`,
     m5:`5 min is the entry: the first 5-minute candle that touches the IFVG and closes back ${T.trend>0?'above':T.trend<0?'below':'out of'} it. Enter at that close, never while the candle is still open. 5m structure is ${sw}.`}[tf];
-  const ent=lv?`${lv.live?'Open trade':'Entry'} ${fmtP(pair,lv.e)}, stop ${fmtP(pair,lv.st)}, target ${fmtP(pair,lv.tg)}: the same levels are drawn on every timeframe${[lv.e,lv.st,lv.tg].some(v=>!vis(v))?' (some sit outside this chart)':''}.`
+  const ent=lv?`${lv.live?'Open trade':'Entry'} ${fmtP(pair,lv.e)}, stop ${fmtP(pair,lv.st)}, ${lv.tps?'TP1 '+fmtP(pair,lv.tps[0])+', TP2 '+fmtP(pair,lv.tps[1])+', TP3 '+fmtP(pair,lv.tps[2]):'target '+fmtP(pair,lv.tg)}: the same levels are drawn on every timeframe${[lv.e,lv.st,lv.tg].some(v=>!vis(v))?' (some sit outside this chart)':''}.`
     :T.trend?`No entry yet: ${T.trend>0?'buys':'sells'} only, waiting for ${T.zone?'price to reach the IFVG and a 5-minute candle to close back out of it':'a 15-minute IFVG'}.`:'No entry: daily structure has no clear direction yet.';  const note=mode==='td'?`${role} ${ent}`:`${TF_NAME[tf]} structure is ${sw}. ${flip} ${lv?`${esc(RULE_NAMES[mode])} levels: entry ${fmtP(pair,lv.e)}, stop ${fmtP(pair,lv.st)}, target ${fmtP(pair,lv.tg)}.`:`${RULE_NAMES[mode]} has no entry level right now.`}`;
   $('mapNote').textContent=`${PAIRS[pair].name}, ${N} ${TF_NAME[tf].toLowerCase()} candles${mv.end>=1?`, scrolled back to ${new Date(+B[N-1].t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:', up to now'}. ${note}`;
 }

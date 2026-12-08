@@ -631,7 +631,7 @@ const TD_TEST2={EURUSD:'45 trades, 58% won, +0.30R per trade (+13.4R in total)',
 // Final version (both modes, VWAP confirmation, limit entry at the broken level), 60 days of 5-minute prices after costs.
 // IFVG rule (lab15: daily direction, 15m IFVG, closed 5m candle touching it and closing back out, stop past the far edge
 // +0.5 ATR15, target the nearest untouched liquidity). Picked from 108 settings as the one that made money in both halves on EUR/USD and gold.
-const TD_TEST={EURUSD:'156 trades, 46% ended in profit, +0.33R per trade (+52.1R in total) with the limit at the zone edge and a stop at least one average 15-minute candle away (median 5.7 pips); positive in both halves',XAUUSD:'113 trades, 44% ended in profit, +0.30R per trade (+34.0R in total) on gold futures with the limit entry and the wider stop (median $8.4); positive in both halves',GBPUSD:'156 trades, 37% ended in profit, −0.06R per trade (−9.9R in total). No setting made money on GBP/USD in the tests: use it on EUR/USD and gold'};
+const TD_TEST={EURUSD:'167 trades, 47% ended in profit, +0.40R per trade (+66.3R in total) with the limit at the zone edge and a stop at least 3/4 of an average 15-minute candle away (median 4.9 pips); positive in both halves',XAUUSD:'128 trades, 41% ended in profit, +0.28R per trade (+36.1R in total) on gold futures with the limit entry and the same stop rule (median $7.0); positive in both halves',GBPUSD:'171 trades, 35% ended in profit, −0.11R per trade (−18.7R in total). No setting made money on GBP/USD in the tests: use it on EUR/USD and gold'};
 // Liquidity pools on CLOSED 5-minute candles: previous forex-day high/low, completed Asia/London/New York session highs/lows,
 // 15-minute swings (live 24h) and 1-hour swings (live 48h). taken = the first 5m candle that traded beyond it (-1 if none yet).
 function liqPools(M){
@@ -690,9 +690,9 @@ function topDown(M,k){
   // 1x the 5m ATR). Target: the nearest untouched liquidity (at least 1R, at most 4R). Exit after a day if neither is hit.
   // Only the first touch of each IFVG counts; it dies once a 5-minute candle closes beyond its far edge.
   const near=z=>z.d<0?z.bot:z.top,far=z=>z.d<0?z.top:z.bot;
-  // Stop (lab21): past the far edge + 0.5x the 15m ATR, and never closer to the entry than one average 15-minute candle (1x ATR15),
-  // so ordinary wicks don't take it out. Tighter stops were stopped out by noise more often.
-  const stopOf=(z,e,i)=>{let st=far(z)-z.d*0.5*z.a15;const mn=Math.max(A5[i],z.a15||0);if(Math.abs(e-st)<mn)st=e-z.d*mn;return st};
+  // Stop (lab21): past the far edge + 0.5x the 15m ATR, and never closer to the entry than 3/4 of an average 15-minute candle (0.75x ATR15):
+  // enough room for ordinary wicks without a wide stop (lab22: best of the tested floors on EUR/USD; a full candle was wider for no gain).
+  const stopOf=(z,e,i)=>{let st=far(z)-z.d*0.5*z.a15;const mn=Math.max(A5[i],0.75*(z.a15||0));if(Math.abs(e-st)<mn)st=e-z.d*mn;return st};
   const ev=[];
   for(const z of Z){z.state='wait';for(let j=Math.max(z.from,40);j<L&&j<z.from+288;j++){const c=b5[j].c;
       if(z.d<0?c>far(z):c<far(z)){z.state='dead';z.tEnd=+b5[j].t;break}

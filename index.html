@@ -48,6 +48,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .step .st{display:block;font-weight:700;font-size:clamp(12px,3.4vw,14px);margin-top:3px;overflow-wrap:anywhere}.step small{display:block;font-size:11px;color:#fffc;margin-top:2px}
 .step.pass{border-color:#7be0a8;background:#1b6a4466}.step.fail{border-color:#ff9a90;background:#7a1e1a66}.step.wait{border-style:dashed}
 .met{font-size:13px;color:#fffc;margin:4px 0 0}
+.pingbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 10px}.pingbar .btn{margin:0}.pingbar.on .btn{background:var(--go);color:#000}
 .ticket{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#fff3;margin:12px 0 8px}
 .ticket div{background:#0004;padding:8px 10px;min-width:0}
 .ticket span{display:block;font-size:12px;color:#fffc}
@@ -141,7 +142,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
       <div class="chart" id="chart"></div>
       </div>
       <div class="side-col">
-        <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">One rule on every pair: daily and 1-hour structure, 15-minute pullback, VWAP/EMA9, then a closed 5-minute candle and a limit entry. Session levels and liquidity sweeps are marked for context.</p></div></div>
+        <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: EUR/USD, GBP/USD, Gold</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">One rule on every pair: daily and 1-hour structure, 15-minute pullback, VWAP/EMA9, then a closed 5-minute candle and a limit entry. Session levels and liquidity sweeps are marked for context.</p></div></div>
         <section class="card" id="kzCard">
           <h2 class="h3">Session highs and lows</h2>
           <p class="note" style="margin-top:0">ICT killzones, New York time: Asia 20:00–00:00, London 02:00–05:00, New York 09:30–11:00. Latest session of each.</p>
@@ -970,6 +971,10 @@ function renderCal(){
 }
 function reloadCal(){const s=document.createElement('script');s.src='calendar.js?t='+Date.now();s.onload=()=>{s.remove();renderCal();render()};s.onerror=()=>s.remove();document.body.append(s)}
 
+// While alerts are on: right after every 5-minute candle closes, fetch fresh candles for all three pairs and check for entries,
+// so a confirmed entry on a pair that isn't on screen pings within seconds instead of up to 5 minutes later.
+function scan5(){const now=Date.now(),next=Math.floor(now/300000)*300000+300000+5000;
+  setTimeout(async()=>{try{if(alertsOn&&!sessions(new Date()).closed){for(const k of Object.keys(PAIRS)){try{await fetchMTF(k);mtf[k].at=Date.now();if(bars[k])ana[k]=analyze(bars[k],k)}catch(e){}}render();alertTick()}}finally{scan5()}},next-now)}
 async function refreshAll(){
   clearTimeout(timer);
   await updateBasis();
@@ -1059,28 +1064,37 @@ function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);tdClo
 /* ---------- alerts ---------- */
 let alertsOn=store.get('alerts',false),audio=null;const lastSig={},nearSent={};
 function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}}
-function notify(title,body){
+function notify(title,body,k,loud){
   const b=$('banner');b.hidden=false;b.innerHTML=`<strong>${esc(title)}</strong><br>${esc(body)} <span class="note">(${esc(new Date().toLocaleTimeString())})</span>`;
-  beep();try{if(window.Notification&&Notification.permission==='granted')new Notification(title,{body})}catch(e){}
+  beep();if(loud){setTimeout(beep,450);setTimeout(beep,900)}
+  try{if(window.Notification&&Notification.permission==='granted'){const n=new Notification(title,{body,tag:(k||'fx')+(loud?'-entry':'-info'),renotify:true,requireInteraction:!!loud});n.onclick=()=>{window.focus();if(k&&k!==pair)choose(k);showView('predict');n.close()}}}catch(e){}
+  try{if(loud&&navigator.vibrate)navigator.vibrate([300,150,300,150,300])}catch(e){}
   const old=document.title;document.title='● '+title;setTimeout(()=>document.title=old,8000);
 }
 function alertState(){
   const perm=window.Notification?Notification.permission:'unsupported';
   $('alertBtn').textContent=alertsOn?'Turn off alerts':'Turn on alerts';
   $('alertState').textContent=!alertsOn?'Alerts are off.':perm==='granted'?'On: notifications and sound.':'On: sound and an on-page banner (this browser did not allow pop-up notifications).';
+  $('pingBtn').textContent=alertsOn?'🔔 Pinging you: EUR/USD, GBP/USD, Gold (tap to stop)':'🔔 Ping me on entries: EUR/USD, GBP/USD, Gold';$('pingBtn').parentNode.classList.toggle('on',alertsOn);
+  $('pingState').textContent=!alertsOn?'Off. Turn on to get a ping when any of the three has an entry.':(perm==='granted'?'On, with pop-up notifications.':'On, sound and banner only: allow notifications for this site to get pop-ups.')+' Keep this page open (another tab is fine).';
 }
 function alertTick(){
-  const now=new Date();
+  const now=new Date();if(!alertsOn)return;
+  const sentSig=store.get('sentSig',{});let ch=false;
   for(const k of Object.keys(PAIRS)){
-    const a=ana[k],sp=a&&!a.err?pick(a,ruleOf(k)):null,o=sp&&sp.open&&!sp.prov?sp.open:null,id=o?String(+o.t):'none',first=!(k in lastSig);
-    const watched=$('watchSel').value==='all'||k===pair;
-    if(alertsOn&&watched&&!first&&id!=='none'&&id!==lastSig[k]&&!sessions(now).closed&&!newsHold(k,now))
-      notify(`${PAIRS[k].name}: new ${o.d>0?'Buy':'Sell'} signal (${RULE_NAMES[ruleOf(k)]})`,`Entry ${o.e.toFixed(PAIRS[k].dg)}, stop ${o.st.toFixed(PAIRS[k].dg)}, ${isFinite(o.tg)?'target '+o.tg.toFixed(PAIRS[k].dg):'exit on a 5-minute close through EMA9'}. Size it so a loss is affordable.`);
-    lastSig[k]=id;
-    // Get-ready alert: price within 0.3× the average candle range of the next entry level of the chosen rule.
-    if(alertsOn&&watched&&a&&!a.err&&!newsHold(k,now)&&!sessions(now).closed){const px=livePx(k);for(const s of setupsFor(k)){if(s.kind==='rsi'||s.kind==='info'||(ruleOf(k)!=='both'&&s.rule!==ruleOf(k))||px==null)continue;const key=k+s.rule+s.e.toFixed(PAIRS[k].dg);if(Math.abs(px-s.e)<0.3*a.atr&&!nearSent[key]){nearSent[key]=1;notify(`Get ready: ${PAIRS[k].name} ${s.d>0?'Buy':'Sell'} near ${s.e.toFixed(PAIRS[k].dg)}`,`${RULE_NAMES[s.rule]}: price is ${distTxt(k,px-s.e)} away. Stop ${s.st.toFixed(PAIRS[k].dg)}, target ${s.tg.toFixed(PAIRS[k].dg)}.${s.kind==='zone'?' Wait for the candle to close to confirm.':''}`)}}}
+    const a=ana[k];if(!a||a.err||!a.TD)continue;const T=a.TD,o=T.S.open,p=PAIRS[k],dg=p.dg,f=v=>(+v).toFixed(dg),n5=mtf[k]&&mtf[k].m5?mtf[k].m5.length-1:0;
+    const watched=$('watchSel').value==='all'||k===pair,closed=sessions(now).closed,news=newsHold(k,now),gbp=k==='GBPUSD'?' Note: this rule lost money on GBP/USD in the tests.':'';
+    if(!watched||closed)continue;
+    // ENTRY CONFIRMED: a 5-minute candle closed after touching the IFVG and closing back out (only while it is fresh: 2 candles)
+    if(o&&o.tps&&n5-o.i<=2){const id=k+'|'+o.t;if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
+      notify(`${p.name}: ${o.d>0?'BUY':'SELL'} ENTRY CONFIRMED`,`5-minute candle closed at ${new Date(+o.t+300000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}. Entry ${f(o.e)}, stop ${f(o.st)}, TP1 ${f(o.tps[0])}, TP2 ${f(o.tps[1])}, TP3 ${f(o.tps[2])}. Close ⅓ at each TP, stop to entry after TP1.${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true)}}
+    // GET READY: live price has reached the IFVG; the entry confirms only if this 5-minute candle closes back out
+    const z=T.zone,px=livePx(k);
+    if(!o&&z&&px!=null&&isFinite(z.showBot)){const inZ=T.trend<0?px>=z.showBot:px<=z.showTop,id='z|'+k+'|'+z.tInv;
+      if(inZ&&!sentSig[id]){sentSig[id]=Date.now();ch=true;const nx=new Date(Math.ceil(Date.now()/300000)*300000);
+        notify(`Get ready: ${p.name} is in the ${T.trend>0?'buy':'sell'} IFVG`,`Price ${f(px)} is inside the 15-minute IFVG ${f(z.showBot)}–${f(z.showTop)}. Not an entry yet: it is confirmed only if the 5-minute candle closes back ${T.trend>0?'above '+f(z.showTop):'below '+f(z.showBot)} at ${nx.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.${gbp}`,k,false)}}
   }
-  if(!alertsOn)return;
+  if(ch){for(const id in sentSig)if(Date.now()-sentSig[id]>3*86400000)delete sentSig[id];store.set('sentSig',sentSig)}  if(!alertsOn)return;
   const sent=store.get('sentNews',{});
   for(const e of events()){
     if(e.impact!=='High'||!['USD','EUR','GBP'].includes(e.country))continue;
@@ -1089,8 +1103,11 @@ function alertTick(){
   }
   store.set('sentNews',sent);
 }
+document.addEventListener('pointerdown',()=>{if(alertsOn&&!audio){try{audio=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}}},{passive:true});
+$('pingBtn').addEventListener('click',()=>{if(!alertsOn){$('watchSel').value='all';store.set('watch','all')}$('alertBtn').click()});
+if(!store.get('watchAllV2',false)){store.set('watchAllV2',true);store.set('watch','all')}
 $('alertBtn').addEventListener('click',async()=>{
-  alertsOn=!alertsOn;store.set('alerts',alertsOn);
+  alertsOn=!alertsOn;store.set('alerts',alertsOn);alertState();
   if(alertsOn){
     try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();await audio.resume()}catch(e){}
     try{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}
@@ -1337,7 +1354,7 @@ $('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',0.5);
 $('sessSel').value=useSessOn()?'1':'0';
 $('sessSel').addEventListener('change',()=>{store.set('sessOnly',$('sessSel').value==='1');for(const k in bars){try{ana[k]=analyze(bars[k],k)}catch(e){}}render()});
 showView(view);choose(pair);renderMine();alertState();refreshAll();connectWS();connectGold();
-setInterval(render,30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
+scan5();setInterval(render,30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
 }
 </script>
 </body>

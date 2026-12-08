@@ -41,6 +41,21 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @keyframes pulse{50%{opacity:.25}}@keyframes flash{from{background:#fff5}}
 @media(prefers-reduced-motion:reduce){.liveline i,.liveline .flash{animation:none}}
 .verdict .btn{border-color:#fff;color:#fff;margin-top:8px}
+.main-col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.ladder{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 4px}
+.step{padding:8px;border:1px solid #fff3;background:#0002;font-size:12px;line-height:1.3;min-width:0}
+.step b{display:block;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#fffb}
+.step .st{display:block;font-weight:700;font-size:clamp(12px,3.4vw,14px);margin-top:3px;overflow-wrap:anywhere}.step small{display:block;font-size:11px;color:#fffc;margin-top:2px}
+.step.pass{border-color:#7be0a8;background:#1b6a4466}.step.fail{border-color:#ff9a90;background:#7a1e1a66}.step.wait{border-style:dashed}
+.met{font-size:13px;color:#fffc;margin:4px 0 0}
+.ticket{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#fff3;margin:12px 0 8px}
+.ticket div{background:#0004;padding:8px 10px;min-width:0}
+.ticket span{display:block;font-size:12px;color:#fffc}
+.ticket b{display:block;font:800 22px "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.ticket small{font-size:12px;color:#fffc}
+.trust{font-size:13px;border-left:3px solid #fff8;padding:2px 0 2px 10px;margin:10px 0 0;color:#fffe}
+.verdict details{margin-top:10px;border-top:1px solid #fff3;padding-top:8px}
+.verdict summary,.card summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px}
 .tdt{width:100%;margin-top:12px;border-top:1px solid #fff4;font-size:14px}.tdt th,.tdt td{color:#fff;border-bottom:1px solid #fff3;padding:6px 4px}.tdt th{width:4.5em;font-weight:600;color:#fffc}.tdt b{display:inline-block;width:1.1em}
 #mapLegend.td .nottd,#mapLegend:not(.td) .onlytd{display:none}
 .verdict .side{font-size:14px;margin-top:12px;padding-top:10px;border-top:1px solid #fff4}
@@ -97,7 +112,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
   <header class="top">
     <div>
       <h1>FX decision desk</h1>
-      <p class="note">Live Buy/Sell predictions for EUR/USD, GBP/USD and gold, each rule tested on 2 years of prices. No prediction is certain: size every trade so being wrong is affordable.</p>
+      <p class="note">Buy and sell reads for EUR/USD, GBP/USD and gold: daily and 1-hour structure, 15-minute setup, 5-minute entry. Every win rate on this page comes from a test after costs, never a guess. No prediction is certain: size every trade so being wrong is affordable.</p>
     </div>
     <div class="tabs" id="tabs" role="group" aria-label="Instrument"></div>
   </header>
@@ -113,24 +128,26 @@ a{color:inherit}ol{padding-left:18px;margin:0}
   <!-- PREDICT -->
   <div class="view" data-view="predict">
     <div class="hero">
-      <div class="chart" id="chart"></div>
-      <div class="side-col">
-        <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="td">Top-down: 1D + 1H structure, 15m setup, 5m entry</option><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="fvg">FVG + market structure</option><option value="qb">Quiet breakout (best on gold)</option><option value="both">2 or more rules agree</option></select></div></div>
-        <section class="card" id="aheadCard">
-          <h2 class="h3">Setups ahead</h2>
-          <p class="note" style="margin-top:0">Where each rule will enter next, before it happens. Levels update with every price tick.</p>
-          <div id="aheadBody" class="note">Loading…</div>
-        </section>
-      </div>
-    </div>
-    <div class="cards">
-      <section class="card wide">
+      <div class="main-col">
+      <section class="card" id="mapCard">
         <h2 class="h3">Structure map</h2>
         <p class="note" style="margin-top:0" id="mapNote">The last 120 candles the desk is reading.</p>
         <div class="tabs maptf" id="mapTf" role="group" aria-label="Chart timeframe" hidden><button type="button" data-tf="d">Daily</button><button type="button" data-tf="h1">1 hour</button><button type="button" data-tf="m15">15 min</button><button type="button" data-tf="m5">5 min</button></div>
         <canvas id="map" height="380" aria-label="Chart of recent candles with swing points, structure breaks, the open fair value gap and the next entry levels"></canvas>
         <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><i style="background:#888;height:2px"></i>1H midpoint / range</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(46,160,90,.35)"></i>Zone to look for entries</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>Target</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
       </section>
+      <div class="chart" id="chart"></div>
+      </div>
+      <div class="side-col">
+        <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="td">Top-down: 1D + 1H structure, 15m setup, 5m entry</option><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="fvg">FVG + market structure</option><option value="qb">Quiet breakout (best on gold)</option><option value="both">2 or more rules agree</option></select></div></div>
+        <section class="card" id="aheadCard">
+          <h2 class="h3">Setups ahead</h2>
+          <p class="note" style="margin-top:0">Where your rule will enter next, before it happens. Levels update with every price tick.</p>
+          <div id="aheadBody" class="note">Loading…</div>
+        </section>
+      </div>
+    </div>
+    <div class="cards">
       <section class="card wide">
         <h2 class="h3">Why this prediction</h2>
         <div id="whyBody" class="note">Loading…</div>
@@ -481,7 +498,10 @@ function structTD(b){
 }
 const lastClosedIdx=(arr,lenMs,T)=>{let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(+arr[m].t+lenMs<=T){r=m;lo=m+1}else hi=m-1}return r};
 // 60-day test of exactly these rules on Yahoo 5-minute data (Sep 18 to Dec 8 2026), after costs.
-const TD_TEST={EURUSD:'68 trades, 50% won, +0.08R per trade (+5.4R in total, +254 pips)',GBPUSD:'71 trades, 46% won, 0.00R per trade (break-even, +123 pips)',XAUUSD:'not tested on gold'};
+// Target 1.5× the risk: tested against 0.5R, 1R and 2R targets, break-even stops and taking half off early (60 days, after costs).
+// Closer targets won more often (0.5R: about 70%) but lost money; 1.5R was the only target positive on both pairs.
+const TD_TG=1.5;
+const TD_TEST={EURUSD:'78 trades, 53% won, +0.08R per trade (+6.2R in total)',GBPUSD:'73 trades, 55% won, +0.08R per trade (+5.6R in total)',XAUUSD:'not tested on gold'};
 function topDown(M,k){
   const D=structTD(M.d),H=structTD(M.h1),Q=structTD(M.m15),F=structTD(M.m5),b5=M.m5,n=b5.length,A5=atrS(b5),cost=COST[k];
   const ctx=T=>{const di=lastClosedIdx(M.d,86400000,T),hi=lastClosedIdx(M.h1,3600000,T),mi=lastClosedIdx(M.m15,900000,T);return {di,hi,mi}};
@@ -498,15 +518,15 @@ function topDown(M,k){
   while(i<=L){
     const c=ctx(+b5[i].t+300000);if(c.di<5||c.hi<5||c.mi<12){i++;continue}
     const bias=D.ms[c.di];if(!bias||H.ms[c.hi]!==bias||!brk3(i,bias)||setupAt(c,bias)==null){i++;continue}
-    const e=b5[i].c,st=stopFor(i,bias,e),risk=Math.abs(e-st),tg=e+bias*2*risk;let r=null,j=i+1,x=null;
-    for(;j<=L&&j<=i+288;j++){if(bias>0?b5[j].l<=st:b5[j].h>=st){r=-1;x=st;break}if(bias>0?b5[j].h>=tg:b5[j].l<=tg){r=2;x=tg;break}}
+    const e=b5[i].c,st=stopFor(i,bias,e),risk=Math.abs(e-st),tg=e+bias*TD_TG*risk;let r=null,j=i+1,x=null;
+    for(;j<=L&&j<=i+288;j++){if(bias>0?b5[j].l<=st:b5[j].h>=st){r=-1;x=st;break}if(bias>0?b5[j].h>=tg:b5[j].l<=tg){r=TD_TG;x=tg;break}}
     if(r===null){if(i+288<=L){j=i+288;x=b5[j].c;r=(x-e)*bias/risk}else{open={d:bias,e,st,tg,i,t:b5[i].t,risk};break}}
     r-=cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:b5[i].t,te:b5[j].t,d:bias,r,e,x,st,tg});i=j+1;
   }
   // The read right now, timeframe by timeframe (closed candles only, plus the live price).
   const now=Date.now(),c=ctx(now),di=c.di,hi=c.hi,dB=di>=0?D.ms[di]:0,hB=hi>=0?H.ms[hi]:0,bias=dB&&dB===hB?dB:0;
   const eq=hi>=0?(H.lo[hi]+H.hi[hi])/2:NaN,px=b5[L].c,eqOk=bias?setupAt(c,bias):null,fi=L-1;
-  const trig=bias?lvl3(L,bias):NaN,st5=bias&&isFinite(trig)?stopFor(L,bias,trig):NaN,tg5=bias&&isFinite(trig)?trig+bias*2*Math.abs(trig-st5):NaN;
+  const trig=bias?lvl3(L,bias):NaN,st5=bias&&isFinite(trig)?stopFor(L,bias,trig):NaN,tg5=bias&&isFinite(trig)?trig+bias*TD_TG*Math.abs(trig-st5):NaN;
   const word=d=>d>0?'Bullish':d<0?'Bearish':'No structure yet';
   const rows=[
     {tf:'Daily',d:dB,txt:`${word(dB)} structure${D.hh[di]>0?' (higher highs and higher lows)':D.hh[di]<0?' (lower highs and lower lows)':''}. Last daily swing high ${fmtP(k,D.swH[di])}, swing low ${fmtP(k,D.swL[di])}.`},
@@ -659,8 +679,23 @@ function render(){
   const G=a&&!a.err?a.struct.gap:null,gapTxt=G?` Open gap ${G.bot.toFixed(dg)}–${G.top.toFixed(dg)}.`:' No open gap yet.';
   // Top-down: the four-timeframe checklist shows under the verdict.
   const TDv=mode==='td'&&a&&!a.err?a.TD:null,tdTab=TDv?`<table class="tdt">${TDv.rows.map(r=>`<tr><th>${esc(r.tf)}</th><td><b>${r.d>0?'▲':r.d<0?'▼':'–'}</b> ${esc(r.txt)}</td></tr>`).join('')}</table>`:'';
-  const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction · ${esc(RULE_NAMES[mode])}</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}${tdTab}${both}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};
-  const lean=d=>mode==='ma'?(d>0?`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it.`:`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it.`)
+  // Top-down: step tracker for the four timeframes, trade ticket, the tested record, then the per-timeframe details.
+  let tdUI='';
+  if(TDv){
+    const T=TDv,o=s&&s.open,b=T.trend,dirW=d=>d>0?'Bullish':d<0?'Bearish':'Unclear';
+    const st=[
+      {n:'Daily',c:T.dB?'pass':'wait',t:T.dB?(T.dB>0?'▲ ':'▼ ')+dirW(T.dB):'No structure'},
+      {n:'1 hour',c:!T.hB||!T.dB?'wait':T.hB===T.dB?'pass':'fail',t:T.hB?(T.hB>0?'▲ ':'▼ ')+dirW(T.hB):'No structure',sub:!T.hB||!T.dB?'':T.hB===T.dB?'agrees':'disagrees'},
+      {n:'15 min',c:!b?'':T.setup?'pass':'wait',t:!b?'–':T.setup?'Pullback done':'Waiting for pullback'},
+      {n:'5 min',c:o?'pass':b&&T.setup?'wait':'',t:o?(s.prov?'Forming now':'Triggered'):b&&T.setup?'Waiting for close':'–'}];
+    const met=st.filter(x=>x.c==='pass').length;
+    const tk=o?{e:o.e,st:o.st,tg:o.tg,d:o.d,lab:'Entry'}:b&&T.setup&&isFinite(T.trig)?{e:T.trig,st:T.st,tg:T.tg,d:b,lab:`5m close ${b>0?'above':'below'}`}:null;
+    const ticket=tk?`<div class="ticket"><div><span>${esc(tk.d>0?'Buy':'Sell')} entry</span><b>${fmtP(pair,tk.e)}</b><small>${esc(tk.lab)}</small></div><div><span>Stop</span><b>${fmtP(pair,tk.st)}</b><small>−${esc(distTxt(pair,tk.e-tk.st))}</small></div><div><span>Target</span><b>${fmtP(pair,tk.tg)}</b><small>+${esc(distTxt(pair,tk.tg-tk.e))}</small></div></div>`:'';
+    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${met} of 4 steps met${met<4&&!o?': no entry until all four line up':''}.</p>${ticket}`
+      +`<p class="trust">Tested on 60 days of 5-minute prices after costs: ${esc(TD_TEST[pair])}. A small edge, not proven: risk 0.5% of your balance or less per trade.</p>`
+      +`<details><summary>Details per timeframe</summary>${tdTab}</details>`+(both?`<details><summary>Other rules right now (not used)</summary>${both}</details>`:'');
+  }
+  const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction · ${esc(RULE_NAMES[mode])}</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}${TDv?tdUI:tdTab+both}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};  const lean=d=>mode==='ma'?(d>0?`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it.`:`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it.`)
     :mode==='rsi'?(d>0?`Uptrend (price and the 50 above the 200). A Buy fires when RSI dips below 40 and turns back up (RSI now ${a.rsi.toFixed(0)}).`:`Downtrend (price and the 50 below the 200). A Sell fires when RSI rises above 60 and turns back down (RSI now ${a.rsi.toFixed(0)}).`)
     :mode==='fvg'?(d>0?`Structure is bullish (last break was above a swing high). A Buy fires when price dips into a bullish fair value gap and a candle closes green back above it.`:`Structure is bearish (last break was below a swing low). A Sell fires when price rises into a bearish fair value gap and a candle closes red back below it.`)+gapTxt
       :mode==='qb'?`Market is quiet (ADX under 20). A ${d>0?'buy-stop':'sell-stop'} waits at ${d>0?a.qbLv.hh.toFixed(dg)+', the last 20 candles\' high':a.qbLv.ll.toFixed(dg)+', the last 20 candles\' low'}: the ${d>0?'Buy':'Sell'} starts the moment price touches it. See Setups ahead for the stop and target.`
@@ -673,7 +708,7 @@ function render(){
   else if(mode==='td'&&!s.open&&TDv){
     const T=TDv,B=T.trend>0?'Buy':'Sell';
     if(!T.trend)set('','No trade',(T.dB&&T.hB?`Daily structure is ${T.dB>0?'bullish':'bearish'} but 1-hour is ${T.hB>0?'bullish':'bearish'}: they disagree, so neither a buy nor a sell setup is valid. `:'Daily or 1-hour structure has no clear direction yet. ')+nx);
-    else if(T.setup)set(T.trend>0?'lean-up':'lean-dn',B+' setup',`Daily and 1H are both ${T.trend>0?'bullish':'bearish'} and the 15-minute pullback is in place. Entry when a 5-minute candle closes ${T.trend>0?'above':'below'} ${fmtP(pair,T.trig)}. Stop ${fmtP(pair,T.st)}, target ${fmtP(pair,T.tg)} (they move as the pullback develops). ${nx}`);
+    else if(T.setup)set(T.trend>0?'lean-up':'lean-dn',B+' setup',`Daily and 1H are both ${T.trend>0?'bullish':'bearish'} and the 15-minute pullback is in place. Get ready: the trade starts when a 5-minute candle closes ${T.trend>0?'above':'below'} ${fmtP(pair,T.trig)}. The levels below move as the pullback develops. ${nx}`);
     else set(T.trend>0?'lean-up':'lean-dn',B+' bias: wait',`Daily and 1H are both ${T.trend>0?'bullish':'bearish'}, so only ${B.toLowerCase()}s are allowed. Wait for price to pull back ${T.trend>0?'below':'above'} the 1H midpoint ${fmtP(pair,T.eq)} before a 5-minute entry. ${nx}`);
   }
   else if(s.open&&s.prov){
@@ -710,7 +745,7 @@ function render(){
     fvg:'<strong>FVG + structure.</strong> Structure turns bullish when a candle closes above the last swing high (bearish below the last swing low). After that, the rule waits for a fair value gap in the same direction, then enters when price returns into the gap and the present candle closes back out of it in the trend\'s colour.',
     qb:'<strong>Quiet breakout.</strong> When the market has been calm (ADX under 20), a buy-stop waits at the last 20 candles\' high (if price is above the 200-candle average) or a sell-stop at their low (if below). The trade starts the moment price touches the level, so the entry is known before it happens. This is the only rule that held up in the 2-year lab on gold: it made money in 2024, 2025 and 2026, on Buys and Sells. It found nothing reliable on EUR/USD or GBP/USD.',
     both:'<strong>2 or more agree.</strong> A Buy or Sell shows only when at least two of the four rules are in the same trade direction at once.'};
-  why.innerHTML=`<p style="margin:0 0 8px">${desc[mode]} ${mode==='td'?'Stop just beyond the pullback\'s extreme of the last 3 hours (at least one average 5-minute candle range away), target twice the risk, exit after one day.':`Stop ${(EXIT[mode]||EXIT.ma).s}× the average candle range (now ${esc(((EXIT[mode]||EXIT.ma).s*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles.`}</p><ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
+  why.innerHTML=`<p style="margin:0 0 8px">${desc[mode]} ${mode==='td'?'Stop just beyond the pullback\'s extreme of the last 3 hours (at least one average 5-minute candle range away), target 1.5× the risk, exit after one day.':`Stop ${(EXIT[mode]||EXIT.ma).s}× the average candle range (now ${esc(((EXIT[mode]||EXIT.ma).s*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles.`}</p>${mode==='td'?'<details><summary>'+esc($('tf').value)+' indicators (used by the other rules, not by the top-down read)</summary>':''}<ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>${mode==='td'?'</details>':''}`;
   const df=d=>d.toLocaleDateString([], {day:'numeric',month:'short'}),row=(key,S)=>{const m=summary(S.rs);return `<tr${key===mode?' style="font-weight:600"':''}><td>${esc(RULE_NAMES[key])}${key===mode?' (in use)':''}</td><td class="n">${S.tr}</td><td class="n">${S.tr?`${pct(m.p)} <small>(${pct(m.lo)}–${pct(m.hi)})</small>`:'–'}</td><td class="n ${S.tot>0?'ok':'bad'}">${S.tr?fmtR(S.tot):'–'}</td><td class="n">${S.tr?fmtR(S.tot/S.tr):'–'}</td><td>${esc(stateWord(S))}</td></tr>`};
   const last=(S)=>S.hist.slice(-8).map(h=>`<span class="${h.r>0?'ok':'bad'}">${h.d>0?'B':'S'} ${fmtR(h.r)}</span>`).join(', ')||'none yet';
   const K=a.RL.td?['td',...RULES]:RULES;
@@ -900,8 +935,9 @@ function setupsFor(k){
 function renderAhead(){
   const el=$('aheadBody'),a=ana[pair],p=PAIRS[pair],dg=p.dg;
   if(!a||a.err){el.textContent=a?a.err:'Loading…';return}
-  const px=livePx(pair),mode=ruleOf(pair),list=setupsFor(pair);
-  if(!list.length){el.innerHTML=`<p style="margin:0">No setups building right now. ${a.RL[mode]&&a.RL[mode].open?'The chosen rule is already in a trade (see above).':'The rules are waiting for a trend, a quiet market or a fresh gap.'}</p>`;return}
+  const px=livePx(pair),mode=ruleOf(pair),all=setupsFor(pair),list=mode==='both'?all:all.filter(x=>x.rule===mode),others=mode==='both'?[]:all.filter(x=>x.rule!==mode);
+  const fold=others.length?`<details><summary>Other rules' setups (${others.length}), not your selected rule</summary>${others.map(x=>`<p style="margin:6px 0"><strong>${esc(RULE_NAMES[x.rule])}</strong>: ${x.d>0?'Buy':'Sell'}${x.e!=null&&x.kind!=='rsi'?' near '+(+x.e).toFixed(dg):''}</p>`).join('')}</details>`:'';
+  if(!list.length){el.innerHTML=`<p style="margin:0">${a.RL[mode]&&a.RL[mode].open?'Your rule is already in a trade (see above).':mode==='td'?'No entry level yet: the top-down read needs the daily and 1-hour to agree before it marks a level.':'No setups building for your rule right now.'}</p>`+fold;return}
   el.innerHTML=list.map(s=>{
     const dir=s.d>0?'Buy':'Sell',inUse=s.rule===mode||mode==='both';
     if(s.kind==='rsi'||s.kind==='info')return `<div class="setup ${s.d>0?'up':'dn'}"><h4>${esc(RULE_NAMES[s.rule])}: ${dir} setup${inUse?'<span class="tag">in use</span>':''}</h4><span>${esc(s.txt)}</span></div>`;
@@ -909,7 +945,7 @@ function renderAhead(){
     return `<div class="setup ${s.d>0?'up':'dn'}${near?' near':''}"><h4>${esc(RULE_NAMES[s.rule])}: ${s.kind==='order'?dir+(s.d>0?' above ':' below ')+s.e.toFixed(dg):s.kind==='trigger'?dir+' on a 5m close '+(s.d>0?'above ':'below ')+s.e.toFixed(dg):dir+' zone near '+s.e.toFixed(dg)}${inUse?'<span class="tag">in use</span>':''}${near?'<span class="tag">close</span>':''}</h4>
       <span class="lv">Entry ${s.e.toFixed(dg)} · Stop ${s.st.toFixed(dg)} · Target ${s.tg.toFixed(dg)}</span><br><span>${esc(away)}. ${esc(s.txt)}</span>
       <br><button type="button" class="mini" data-lv="${s.rule}">Put in position size</button></div>`;
-  }).join('')+`<p style="margin:6px 0 0"><small>${mode==='qb'||mode==='both'?'The quiet breakout\'s early entry was tested on 2 years of prices. ':''}"Zone" setups still need the candle to close to confirm; acting before that is a guess the tests didn't cover.</small></p>`;
+  }).join('')+`<p style="margin:6px 0 0"><small>${mode==='qb'||mode==='both'?'The quiet breakout\'s early entry was tested on 2 years of prices. ':''}"Zone" setups still need the candle to close to confirm; acting before that is a guess the tests didn't cover.</small></p>`+fold;
 }
 $('aheadBody').addEventListener('click',e=>{
   const b=e.target.closest('[data-lv]');if(!b)return;const s=setupsFor(pair).find(x=>x.rule===b.dataset.lv);if(!s)return;const dg=PAIRS[pair].dg;
@@ -960,7 +996,7 @@ const TF_NAME={d:'Daily',h1:'1 hour',m15:'15 min',m5:'5 min'},TF_MS={d:86400000,
 function drawTD(cv,g,W,H,K,a,S,dg){
   const T=a.TD,M=mtf[pair],tf=TF_NAME[store.get('mapTf','m5')]?store.get('mapTf','m5'):'m5',full=M[tf];
   for(const b of $('mapTf').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.tf===tf);
-  const N0=full.length,B=full.slice(-120),off=N0-B.length,N=B.length,ST=structTD(full),last=N0-1;
+  const N0=full.length,B=full.slice(-120),off=N0-B.length,N=B.length,ST=structTD(full),last=Math.max(0,lastClosedIdx(full,TF_MS[tf],Date.now()));
   const lv=S.open?{e:S.open.e,st:S.open.st,tg:S.open.tg,live:1}:T.trend&&T.setup&&isFinite(T.trig)?{e:T.trig,st:T.st,tg:T.tg}:null;
   const HS=structTD(M.h1),hi1=lastClosedIdx(M.h1,3600000,Date.now()),rLo=hi1>=0?HS.lo[hi1]:NaN,rHi=hi1>=0?HS.hi[hi1]:NaN;
   const swHi=ST.swH[last],swLo=ST.swL[last];

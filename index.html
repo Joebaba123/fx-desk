@@ -66,133 +66,187 @@ tr.past{opacity:.45}tr.soon td{background:color-mix(in srgb,var(--red) 14%,trans
 .mini{font:600 14px "Instrument Sans",sans-serif;min-height:36px;padding:0 10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;margin:2px}
 a{color:inherit}ol{padding-left:18px;margin:0}
 .scroll{overflow-x:auto}
-@media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr)}.hero .verdict{order:-1}.chart{height:58vh;min-height:340px}.form7{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:980px){.hero{grid-template-columns:minmax(0,1fr)}.chart{height:58vh;min-height:340px}.form7{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cdrow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 0;border-bottom:1px solid #fff4;font-size:14px}
 .cdrow label{margin:0;color:#fffc;font-size:14px}
 .cdrow select{width:auto;min-height:36px;background:transparent;color:#fff;border:1px solid #fff8;padding:0 8px}.cdrow option{color:#111}
 .cdrow output{font:800 26px "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+.menu{position:sticky;top:0;z-index:5;display:flex;gap:4px;overflow-x:auto;margin:18px calc(-1*max(4vw,16px)) 0;padding:8px max(4vw,16px);background:var(--bg);border-bottom:1px solid var(--line)}
+.menu button{font:600 15px "Instrument Sans",sans-serif;min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--mute);cursor:pointer;white-space:nowrap}
+.menu button[aria-current=page]{color:var(--ink);border-bottom-color:var(--red)}
+.side-col{display:flex;flex-direction:column;gap:20px}
+.h4{font:800 18px "Sofia Sans Condensed",sans-serif;margin:18px 0 6px}
+.setup{border-left:4px solid var(--line);padding:8px 0 8px 12px;margin:0 0 10px}
+.setup.up{border-left-color:var(--go)}.setup.dn{border-left-color:var(--red)}
+.setup.near{background:color-mix(in srgb,#c9a227 16%,transparent)}
+.setup h4{margin:0 0 2px;font:600 15px "Instrument Sans",sans-serif;color:var(--ink)}
+.setup .lv{font-variant-numeric:tabular-nums;color:var(--ink)}
+.setup .tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid currentColor}
+#map{width:100%;display:block;background:var(--card)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0}.legend i{display:inline-block;width:14px;height:8px;margin-right:6px;vertical-align:middle}
+@media(max-width:980px){.hero .side-col{order:-1}}
+@media(max-width:600px){#board th:nth-child(4),#board td:nth-child(4),#board th:nth-child(5),#board td:nth-child(5),#board th:nth-child(6),#board td:nth-child(6){display:none}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <div class="wrap">
-  <div class="top">
+  <header class="top">
     <div>
       <h1>FX decision desk</h1>
-      <p class="note">Live Buy/Sell predictions for EUR/USD, GBP/USD and gold from four rules (moving averages, RSI pullback, FVG + market structure, quiet breakout), each tested on 2 years of prices. No prediction is certain, and most retail CFD accounts lose money: size every trade so being wrong is affordable.</p>
+      <p class="note">Live Buy/Sell predictions for EUR/USD, GBP/USD and gold, each rule tested on 2 years of prices. No prediction is certain: size every trade so being wrong is affordable.</p>
     </div>
     <div class="tabs" id="tabs" role="group" aria-label="Instrument"></div>
+  </header>
+
+  <nav class="menu" id="menu" aria-label="Main menu">
+    <button type="button" data-view="predict">Predict</button>
+    <button type="button" data-view="board">Leaderboard</button>
+    <button type="button" data-view="tests">Tests</button>
+    <button type="button" data-view="news">News</button>
+    <button type="button" data-view="tools">Tools</button>
+  </nav>
+
+  <!-- PREDICT -->
+  <div class="view" data-view="predict">
+    <div class="hero">
+      <div class="chart" id="chart"></div>
+      <div class="side-col">
+        <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="fvg">FVG + market structure</option><option value="qb">Quiet breakout (best on gold)</option><option value="both">2 or more rules agree</option></select></div></div>
+        <section class="card" id="aheadCard">
+          <h2 class="h3">Setups ahead</h2>
+          <p class="note" style="margin-top:0">Where each rule will enter next, before it happens. Levels update with every price tick.</p>
+          <div id="aheadBody" class="note">Loading…</div>
+        </section>
+      </div>
+    </div>
+    <div class="cards">
+      <section class="card wide">
+        <h2 class="h3">Structure map</h2>
+        <p class="note" style="margin-top:0" id="mapNote">The last 120 candles the desk is reading.</p>
+        <canvas id="map" height="380" aria-label="Chart of recent candles with swing points, structure breaks, the open fair value gap and the next entry levels"></canvas>
+        <p class="legend note"><span><i style="background:var(--go)"></i>Swing high/low</span><span><i style="background:#888;height:2px"></i>Break of structure</span><span><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>Target</span><span><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
+      </section>
+      <section class="card wide">
+        <h2 class="h3">Why this prediction</h2>
+        <div id="whyBody" class="note">Loading…</div>
+      </section>
+    </div>
   </div>
 
-  <div class="hero">
-    <div class="chart" id="chart"></div>
-    <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="fvg">FVG + market structure</option><option value="qb">Quiet breakout (best on gold)</option><option value="both">2 or more rules agree</option></select></div></div>
+  <!-- LEADERBOARD -->
+  <div class="view" data-view="board" hidden>
+    <div class="cards">
+      <section class="card wide">
+        <h2 class="h3">Today's leaderboard</h2>
+        <p class="note" style="margin-top:0" id="boardNote"></p>
+        <div class="scroll"><table id="board"><thead><tr><th>#</th><th>Trader</th><th>Trades</th><th>Won / lost</th><th>Closed</th><th>Open now</th><th>Today ($)</th></tr></thead><tbody></tbody></table></div>
+        <h3 class="h4">Today's trades</h3>
+        <div class="scroll"><table class="stack" id="boardLog"><thead><tr><th>Time</th><th>Trader</th><th>Trade</th><th>Entry → exit</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+      </section>
+      <section class="card wide">
+        <h2 class="h3">Log your own trade</h2>
+        <p class="note" style="margin-top:0">Your trades join the leaderboard as "You". Stored on this device only.</p>
+        <form id="myForm" class="form7">
+          <div><label for="mPair">Pair</label><select id="mPair"><option value="EURUSD">EUR/USD</option><option value="GBPUSD">GBP/USD</option><option value="XAUUSD">Gold</option></select></div>
+          <div><label for="mDir">Direction</label><select id="mDir"><option>Buy</option><option>Sell</option></select></div>
+          <div><label for="mEntry">Entry</label><input id="mEntry" type="number" step="any" required></div>
+          <div><label for="mExit">Exit (blank if still open)</label><input id="mExit" type="number" step="any"></div>
+          <div><label for="mLots">Lots</label><input id="mLots" type="number" step="0.01" min="0.01" value="0.01" required></div>
+          <div><label for="mNote">Note</label><input id="mNote" placeholder="optional"></div>
+          <div><button class="btn" type="submit" style="width:100%">Add trade</button></div>
+        </form>
+        <p class="note" id="myErr"></p>
+        <div class="scroll"><table class="stack" id="myTrades"><thead><tr><th>Logged</th><th>Trade</th><th>Entry → exit</th><th>Lots</th><th>Result ($)</th><th></th></tr></thead><tbody></tbody></table></div>
+      </section>
+    </div>
   </div>
 
-  <div class="cards">
-    <section class="card">
-      <h2 class="h3">Why this prediction</h2>
-      <div id="whyBody" class="note">Loading…</div>
-    </section>
+  <!-- TESTS -->
+  <div class="view" data-view="tests" hidden>
+    <div class="cards">
+      <section class="card wide">
+        <h2 class="h3">2-year test: does any rule really work?</h2>
+        <div id="longBody" class="note">Loading about 2 years of hourly prices…</div>
+      </section>
+      <section class="card wide">
+        <h2 class="h3">Track record, recent prices</h2>
+        <div id="trackBody" class="note">Loading…</div>
+      </section>
+    </div>
+  </div>
 
-    <section class="card wide">
-      <h2 class="h3">2-year test: does any rule really work?</h2>
-      <div id="longBody" class="note">Loading about 2 years of hourly prices…</div>
-    </section>
+  <!-- NEWS -->
+  <div class="view" data-view="news" hidden>
+    <div class="cards">
+      <section class="card wide">
+        <h2 class="h3">This week's news (ForexFactory)</h2>
+        <p class="note" id="calNote" style="margin-top:0"></p>
+        <div class="scroll"><table class="stack" id="cal"><thead><tr><th>When (your time)</th><th>Cur.</th><th>Impact</th><th>Event</th><th>Forecast</th><th>Previous</th><th>Starts in</th></tr></thead><tbody></tbody></table></div>
+        <p class="note">Prices move on the surprise against the forecast, and spreads widen sharply around red-impact releases. Check results on <a href="https://www.forexfactory.com/calendar">forexfactory.com/calendar</a>.</p>
+      </section>
+      <section class="card">
+        <h2 class="h3">Market sessions</h2>
+        <div class="sess" id="sess"></div>
+        <p class="note">EUR/USD and GBP/USD move most in the London–New York overlap. Spot FX and gold close from Friday 17:00 to Sunday 17:00 New York time.</p>
+      </section>
+    </div>
+  </div>
 
-    <section class="card">
-      <h2 class="h3">Track record, recent prices</h2>
-      <div id="trackBody" class="note">Loading…</div>
-    </section>
-
-    <section class="card">
-      <h2 class="h3">Position size</h2>
-      <label for="bal">Account balance (USD)</label><input id="bal" type="number" inputmode="decimal" value="1000">
-      <label for="risk">Risk per trade (%)</label><input id="risk" type="number" inputmode="decimal" step="0.05" value="0.5">
-      <p class="note" style="margin:4px 0 0">0.25–0.5% is the research-backed range. Buying EUR/USD and GBP/USD together is two bets against the US dollar: count them as one.</p>
-      <label for="entry">Entry price</label><input id="entry" type="number" inputmode="decimal" step="any">
-      <label for="stop">Stop-loss price</label><input id="stop" type="number" inputmode="decimal" step="any">
-      <label for="tgt">Target price</label><input id="tgt" type="number" inputmode="decimal" step="any">
-      <p style="margin:16px 0 0"><span class="out" id="lots">–</span></p>
-      <p class="note" id="sizeNote"></p>
-    </section>
-
-    <section class="card">
-      <h2 class="h3">Market sessions</h2>
-      <div class="sess" id="sess"></div>
-      <p class="note">EUR/USD and GBP/USD move most in the London–New York overlap. Spot FX and gold close from Friday 17:00 to Sunday 17:00 New York time.</p>
-    </section>
-
-    <section class="card">
-      <h2 class="h3">TradingView's gauge</h2>
-      <p class="note" style="margin-top:0">A second opinion from TradingView's own indicator summary on OANDA prices.</p>
-      <div class="ta" id="ta"></div>
-    </section>
-
-    <section class="card">
-      <h2 class="h3">Alerts on this page</h2>
-      <p class="note" style="margin-top:0">A notification and a sound when a new Buy or Sell signal fires, and 30 minutes before high-impact news. Works while this page stays open.</p>
-      <button type="button" class="btn" id="alertBtn">Turn on alerts</button>
-      <p class="note" id="alertState"></p>
-      <label for="watchSel">Watch for signals on</label>
-      <select id="watchSel"><option value="current">The pair on screen</option><option value="all">All three pairs</option></select>
-    </section>
-
-    <section class="card">
-      <h2 class="h3">Phone alerts</h2>
-      <ol class="note">
-        <li>Make a free account at <a href="https://www.tradingview.com">tradingview.com</a> and install the TradingView app.</li>
-        <li>Open OANDA:EURUSD, OANDA:GBPUSD or OANDA:XAUUSD.</li>
-        <li>Press <strong>Alt + A</strong> (or the alarm-clock icon) and set a condition, such as price crossing a level or RSI crossing 40.</li>
-        <li>Tick <strong>Notify in app</strong>, then <strong>Create</strong>.</li>
-      </ol>
-    </section>
-
-    <section class="card">
-      <h2 class="h3">Windows news pop-ups</h2>
-      <p class="note" style="margin-top:0">On a Windows PC with the downloaded folder, double-click <strong>Start FX Desk.bat</strong>. It shows a pop-up 30 and 5 minutes before every high-impact USD, EUR and GBP release, even with the browser closed.</p>
-    </section>
-
-    <section class="card">
-      <h2 class="h3">Settings</h2>
-      <label for="tf">Candle size used for predictions</label>
-      <select id="tf"><option value="15m">15 minutes (last ~7 days)</option><option value="1h" selected>1 hour (last ~30 days)</option><option value="4h">4 hours (last ~4 months)</option></select>
-      <label for="win">Hold predictions this many minutes before high-impact news</label>
-      <select id="win"><option>15</option><option selected>30</option><option>60</option></select>
-      <label for="sessSel">Trading hours</label>
-      <select id="sessSel"><option value="1">London and New York hours only (08:00–17:00 local)</option><option value="0">Any time the market is open</option></select>
-      <p class="note">Live prices come from Kraken's public feed, no account needed. Gold uses PAXG, a token backed by physical gold that tracks spot within about 1%, so levels can differ slightly from the OANDA chart.</p>
-    </section>
-
-    <section class="card wide">
-      <h2 class="h3">This week's news (ForexFactory)</h2>
-      <p class="note" id="calNote" style="margin-top:0"></p>
-      <div class="scroll"><table class="stack" id="cal"><thead><tr><th>When (your time)</th><th>Cur.</th><th>Impact</th><th>Event</th><th>Forecast</th><th>Previous</th><th>Starts in</th></tr></thead><tbody></tbody></table></div>
-      <p class="note">Prices move on the surprise against the forecast, and spreads widen sharply around red-impact releases. Check results on <a href="https://www.forexfactory.com/calendar">forexfactory.com/calendar</a>.</p>
-    </section>
-
-    <section class="card wide">
-      <h2 class="h3">Call tracker</h2>
-      <p class="note" style="margin-top:0">TJR, fxalexg and other educators don't publish a verified live feed. Log the calls they post, record how each ended, and see who actually makes money over 20–30 calls.</p>
-      <form id="callForm" class="form7">
-        <div><label for="cTrader">Trader</label><input id="cTrader" list="traderList" required placeholder="e.g. TJR"><datalist id="traderList"></datalist></div>
-        <div><label for="cPair">Pair</label><select id="cPair"><option>EURUSD</option><option>GBPUSD</option><option>XAUUSD</option></select></div>
-        <div><label for="cDir">Direction</label><select id="cDir"><option>Buy</option><option>Sell</option></select></div>
-        <div><label for="cEntry">Entry</label><input id="cEntry" type="number" step="any" required></div>
-        <div><label for="cStop">Stop</label><input id="cStop" type="number" step="any" required></div>
-        <div><label for="cTgt">Target</label><input id="cTgt" type="number" step="any" required></div>
-        <div><button class="btn" type="submit" style="width:100%">Add call</button></div>
-      </form>
-      <p class="note" id="formErr"></p>
-      <div class="scroll"><table class="stack" id="stats"><thead><tr><th>Trader</th><th>Closed calls</th><th>Win rate</th><th>Total R</th><th>Average R</th><th>Open</th></tr></thead><tbody></tbody></table></div>
-      <div class="scroll" style="margin-top:16px"><table class="stack" id="calls"><thead><tr><th>Logged</th><th>Trader</th><th>Call</th><th>Entry / stop / target</th><th>Result</th><th>Remove</th></tr></thead><tbody></tbody></table></div>
-      <p class="note">R is profit or loss in units of the risk taken: the stop is −1R, a 2:1 target is +2R. Calls are stored in this browser only.</p>
-    </section>
+  <!-- TOOLS -->
+  <div class="view" data-view="tools" hidden>
+    <div class="cards">
+      <section class="card">
+        <h2 class="h3">Position size</h2>
+        <label for="bal">Account balance (USD)</label><input id="bal" type="number" inputmode="decimal" value="1000">
+        <label for="risk">Risk per trade (%)</label><input id="risk" type="number" inputmode="decimal" step="0.05" value="0.5">
+        <p class="note" style="margin:4px 0 0">0.25–0.5% is the research-backed range. Buying EUR/USD and GBP/USD together is two bets against the US dollar: count them as one.</p>
+        <label for="entry">Entry price</label><input id="entry" type="number" inputmode="decimal" step="any">
+        <label for="stop">Stop-loss price</label><input id="stop" type="number" inputmode="decimal" step="any">
+        <label for="tgt">Target price</label><input id="tgt" type="number" inputmode="decimal" step="any">
+        <p style="margin:16px 0 0"><span class="out" id="lots">–</span></p>
+        <p class="note" id="sizeNote"></p>
+      </section>
+      <section class="card">
+        <h2 class="h3">Alerts on this page</h2>
+        <p class="note" style="margin-top:0">A notification and a sound when price gets close to a setup, when a new Buy or Sell starts, and 30 minutes before high-impact news. Works while this page stays open.</p>
+        <button type="button" class="btn" id="alertBtn">Turn on alerts</button>
+        <p class="note" id="alertState"></p>
+        <label for="watchSel">Watch for signals on</label>
+        <select id="watchSel"><option value="current">The pair on screen</option><option value="all">All three pairs</option></select>
+      </section>
+      <section class="card">
+        <h2 class="h3">Settings</h2>
+        <label for="tf">Candle size used for predictions</label>
+        <select id="tf"><option value="15m">15 minutes (last ~7 days)</option><option value="1h" selected>1 hour (last ~30 days)</option><option value="4h">4 hours (last ~4 months)</option></select>
+        <label for="win">Hold predictions this many minutes before high-impact news</label>
+        <select id="win"><option>15</option><option selected>30</option><option>60</option></select>
+        <label for="sessSel">Trading hours</label>
+        <select id="sessSel"><option value="1">London and New York hours only (08:00–17:00 local)</option><option value="0">Any time the market is open</option></select>
+        <p class="note">Live prices come from Kraken's public feed, no account needed. Gold uses PAXG, a token backed by physical gold that tracks spot within about 1%, so levels can differ slightly from the OANDA chart.</p>
+      </section>
+      <section class="card">
+        <h2 class="h3">TradingView's gauge</h2>
+        <p class="note" style="margin-top:0">A second opinion from TradingView's own indicator summary on OANDA prices.</p>
+        <div class="ta" id="ta"></div>
+      </section>
+      <section class="card">
+        <h2 class="h3">Phone alerts</h2>
+        <ol class="note">
+          <li>Make a free account at <a href="https://www.tradingview.com">tradingview.com</a> and install the TradingView app.</li>
+          <li>Open OANDA:EURUSD, OANDA:GBPUSD or OANDA:XAUUSD.</li>
+          <li>Press <strong>Alt + A</strong> (or the alarm-clock icon) and set a price alert at a level from "Setups ahead".</li>
+          <li>Tick <strong>Notify in app</strong>, then <strong>Create</strong>.</li>
+        </ol>
+      </section>
+      <section class="card">
+        <h2 class="h3">Windows news pop-ups</h2>
+        <p class="note" style="margin-top:0">On a Windows PC with the downloaded folder, double-click <strong>Start FX Desk.bat</strong>. It shows a pop-up 30 and 5 minutes before every high-impact USD, EUR and GBP release, even with the browser closed.</p>
+      </section>
+    </div>
   </div>
   <div class="warnbox" id="banner" hidden></div>
 </div>
-
 <script src="calendar.js"></script>
 <script>
 {
@@ -218,10 +272,21 @@ function widget(el,src,cfg){
   const s=document.createElement('script');s.src='https://s3.tradingview.com/external-embedding/'+src;s.async=true;s.textContent=JSON.stringify(cfg);
   box.append(w,s);el.append(box);
 }
+// Widgets load only on the screen that shows them (a hidden widget can't size itself), and reload when pair or candle size changes.
+const wKey={chart:'',ta:''};
 function loadWidgets(){
-  const p=PAIRS[pair],th=dark()?'dark':'light',iv={'15m':'15','1h':'60','4h':'240'}[$('tf').value];
-  widget($('chart'),'embed-widget-advanced-chart.js',{autosize:true,symbol:p.tv,interval:iv,timezone:'exchange',theme:th,style:'1',locale:'en',allow_symbol_change:false,studies:[10,50,100,200].map(n=>({id:'MAExp@tv-basicstudies',inputs:{length:n}}))});
-  widget($('ta'),'embed-widget-technical-analysis.js',{interval:$('tf').value,width:'100%',height:'100%',isTransparent:true,symbol:p.tv,showIntervalTabs:true,displayMode:'single',locale:'en',colorTheme:th});
+  const p=PAIRS[pair],th=dark()?'dark':'light',iv={'15m':'15','1h':'60','4h':'240'}[$('tf').value],key=pair+$('tf').value+th;
+  if(view==='predict'&&wKey.chart!==key){wKey.chart=key;widget($('chart'),'embed-widget-advanced-chart.js',{autosize:true,symbol:p.tv,interval:iv,timezone:'exchange',theme:th,style:'1',locale:'en',allow_symbol_change:false,studies:[10,50,100,200].map(n=>({id:'MAExp@tv-basicstudies',inputs:{length:n}}))})}
+  if(view==='tools'&&wKey.ta!==key){wKey.ta=key;widget($('ta'),'embed-widget-technical-analysis.js',{interval:$('tf').value,width:'100%',height:'100%',isTransparent:true,symbol:p.tv,showIntervalTabs:true,displayMode:'single',locale:'en',colorTheme:th})}
+}
+/* ---------- main menu ---------- */
+const VIEWS=['predict','board','tests','news','tools'];
+let view=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'predict';
+function showView(v){
+  view=v;for(const el of document.querySelectorAll('.view'))el.hidden=el.dataset.view!==v;
+  for(const b of document.querySelectorAll('#menu button'))b.setAttribute('aria-current',b.dataset.view===v?'page':'false');
+  if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
+  loadWidgets();render();window.scrollTo(0,0);
 }
 
 /* ---------- live prices (Kraken public feed, no key) ---------- */
@@ -286,11 +351,14 @@ function engine(raw,k){
   const c=b.map(x=>x.c),n=c.length;
   if(n<300)throw new Error('Not enough price history from the feed.');
   const e10=ema(c,10),e50=ema(c,50),e100=ema(c,100),e200=ema(c,200),R=rsiS(c),A=atrS(b),X=adxS(b);
-  // Quiet breakout: the market was calm (ADX under 20 on the previous candle), then a candle closes beyond the
-  // last 20 candles' high (low), on the same side of the 200-candle average. Found by the 2-year strategy lab.
-  const qb=new Int8Array(n);
-  for(let i=60;i<n;i++){if(!(X[i-1]<20))continue;let hh=-Infinity,ll=Infinity;for(let q=i-20;q<i;q++){if(b[q].h>hh)hh=b[q].h;if(b[q].l<ll)ll=b[q].l}
-    qb[i]=c[i]>hh&&c[i]>e200[i]?1:c[i]<ll&&c[i]<e200[i]?-1:0}
+  // Quiet breakout, early entry: when the previous candle closed with the market calm (ADX under 20), a buy-stop
+  // rests at the last 20 candles' high (above the 200-candle average) or a sell-stop at their low (below it).
+  // Both levels are known before the candle opens, and the trade starts the moment price touches the level.
+  // Found by the 2-year strategy lab; on gold this early entry tested as well as waiting for the close, or better.
+  const qb=new Int8Array(n),qbE=new Float64Array(n);
+  const qbLevels=i=>{let hh=-Infinity,ll=Infinity;for(let q=i-20;q<i;q++){if(b[q].h>hh)hh=b[q].h;if(b[q].l<ll)ll=b[q].l}return {hh,ll,quiet:X[i-1]<20,d:c[i-1]>e200[i-1]?1:-1}};
+  for(let i=60;i<n;i++){const Q=qbLevels(i);if(!Q.quiet)continue;
+    if(Q.d>0&&b[i].h>=Q.hh){qb[i]=1;qbE[i]=Math.max(Q.hh,b[i].o)}else if(Q.d<0&&b[i].l<=Q.ll){qb[i]=-1;qbE[i]=Math.min(Q.ll,b[i].o)}}
   const up=i=>e50[i]>e100[i]&&e100[i]>e200[i]&&c[i]>e200[i],dn=i=>e50[i]<e100[i]&&e100[i]<e200[i]&&c[i]<e200[i];
   const ma=new Int8Array(n),rs=new Int8Array(n),fv=new Int8Array(n),sess=new Uint8Array(n);
   for(let i=1;i<n;i++){
@@ -301,36 +369,48 @@ function engine(raw,k){
     sess[i]=inSession(+b[i].t)?1:0;
   }
   // FVG + market structure, walked candle by candle so nothing uses future candles.
-  let sh=null,sl=null,shPrev=null,slPrev=null,ms=0,gap=null;
+  let sh=null,sl=null,shPrev=null,slPrev=null,ms=0,gap=null;const swings=[],breaks=[];
   for(let j=2;j<n;j++){
     const q=j-2;
-    if(q>=2&&b[q].h>=Math.max(b[q-1].h,b[q-2].h,b[j-1].h,b[j].h)){shPrev=sh;sh={p:b[q].h,i:q}}
-    if(q>=2&&b[q].l<=Math.min(b[q-1].l,b[q-2].l,b[j-1].l,b[j].l)){slPrev=sl;sl={p:b[q].l,i:q}}
-    if(sh&&c[j]>sh.p&&ms!==1){ms=1;gap=null}else if(sl&&c[j]<sl.p&&ms!==-1){ms=-1;gap=null}
+    if(q>=2&&b[q].h>=Math.max(b[q-1].h,b[q-2].h,b[j-1].h,b[j].h)){shPrev=sh;sh={p:b[q].h,i:q};swings.push({i:q,p:sh.p,hi:1})}
+    if(q>=2&&b[q].l<=Math.min(b[q-1].l,b[q-2].l,b[j-1].l,b[j].l)){slPrev=sl;sl={p:b[q].l,i:q};swings.push({i:q,p:sl.p,hi:0})}
+    if(sh&&c[j]>sh.p&&ms!==1){ms=1;gap=null;breaks.push({i:j,from:sh.i,p:sh.p,d:1})}else if(sl&&c[j]<sl.p&&ms!==-1){ms=-1;gap=null;breaks.push({i:j,from:sl.i,p:sl.p,d:-1})}
     if(gap&&(j-gap.j>30||(gap.d>0?c[j]<gap.bot:c[j]>gap.top)))gap=null;
     if(gap&&j>gap.j&&(gap.d>0?b[j].l<=gap.top&&c[j]>gap.top&&c[j]>b[j].o:b[j].h>=gap.bot&&c[j]<gap.bot&&c[j]<b[j].o)){fv[j]=gap.d;gap=null}
     if(ms>0&&b[j].l>b[j-2].h)gap={d:1,top:b[j].l,bot:b[j-2].h,j};
     else if(ms<0&&b[j].h<b[j-2].l)gap={d:-1,top:b[j-2].l,bot:b[j].h,j};
   }
-  const L=n-1;
-  let qh=-Infinity,ql=Infinity;for(let q=n-20;q<n;q++){qh=Math.max(qh,b[q].h);ql=Math.min(ql,b[q].l)}
-  return {k,b,c,n,A,L,sig:{ma,rsi:rs,fvg:fv,qb},sess,adx:X[L],qbLv:{hh:qh,ll:ql},
-    trend:{ma:up(L)?1:dn(L)?-1:0,rsi:c[L]>e200[L]&&e50[L]>e200[L]?1:c[L]<e200[L]&&e50[L]<e200[L]?-1:0,fvg:ms,qb:X[L]<20?(c[L]>e200[L]?1:-1):0},
+  const L=n-1,QL=qbLevels(L);
+  // Setups ahead: the levels each rule is waiting for, known before the trade starts.
+  const ahead=[];
+  if(QL.quiet&&!qb[L]){const lv=QL.d>0?QL.hh:QL.ll,risk=2*A[L-1];
+    ahead.push({rule:'qb',d:QL.d,kind:'order',e:lv,st:lv-QL.d*risk,tg:lv+QL.d*2*risk,txt:`${QL.d>0?'Buy-stop':'Sell-stop'} order at ${QL.d>0?'the 20-candle high':'the 20-candle low'}. The trade starts the moment price touches it, no need to wait for the close.`});}
+  if(up(L)||dn(L)){const d=up(L)?1:-1,e=e10[L],risk=1.5*A[L];
+    ahead.push({rule:'ma',d,kind:'zone',e,st:e-d*risk,tg:e+d*2*risk,txt:`Watch for a dip to the 10-candle average. A ${d>0?'Buy':'Sell'} confirms when the next candle closes ${d>0?'green above':'red below'} it.`});}
+  if(gap){const d=gap.d,e=d>0?gap.top:gap.bot,risk=1.5*A[L];
+    ahead.push({rule:'fvg',d,kind:'zone',e,lo:gap.bot,hi:gap.top,st:e-d*risk,tg:e+d*2*risk,txt:`Fair value gap ${gap.bot.toFixed(PAIRS[k].dg)}–${gap.top.toFixed(PAIRS[k].dg)}. A ${d>0?'Buy':'Sell'} confirms when price dips into it and a candle closes back ${d>0?'above':'below'} it.`});}
+  {const t=c[L]>e200[L]&&e50[L]>e200[L]?1:c[L]<e200[L]&&e50[L]<e200[L]?-1:0;
+   if(t)ahead.push({rule:'rsi',d:t,kind:'rsi',txt:`RSI is ${R[L].toFixed(0)}. A ${t>0?'Buy':'Sell'} needs RSI to ${t>0?'drop under 40 and turn back up':'rise over 60 and turn back down'}.`});}
+  return {k,b,c,n,A,L,sig:{ma,rsi:rs,fvg:fv,qb},entry:{qb:qbE},sess,adx:X[L],qbLv:{hh:QL.hh,ll:QL.ll},ahead,swings,breaks,e50,e200,
+    trend:{ma:up(L)?1:dn(L)?-1:0,rsi:c[L]>e200[L]&&e50[L]>e200[L]?1:c[L]<e200[L]&&e50[L]<e200[L]?-1:0,fvg:ms,qb:QL.quiet?QL.d:0},
     struct:{ms,sh,sl,shPrev,slPrev,gap},rsi:R[L],ma:{10:e10[L],50:e50[L],100:e100[L],200:e200[L]},slope10:e10[L]-e10[L-3],
     recent:b.slice(-3).map(x=>Math.sign(x.c-x.o)),cur:Math.sign(c[L]-b[L].o),atr:A[L],last:c[L],time:b[L].t};
 }
 // One trade at a time: stop 1.5× ATR, target 2× the risk, exit after 48 candles; stop checked before target inside a candle.
-function simE(E,arr,{from=210,useSess=true,ex={s:1.5,t:2}}={}){
+// ep: entry prices for early-entry rules (stop orders filled inside the candle); a stop-out inside that same
+// candle is counted as a loss, because the order of moves inside a candle can't be seen.
+function simE(E,arr,{from=210,useSess=true,ex={s:1.5,t:2},ep=null}={}){
   const {b,c,n,A}=E,H=48,cost=COST[E.k];let i=from,tr=0,w=0,tot=0,open=null;const rs=[],hist=[];
   while(i<n){
     const d=arr[i];if(!d||(useSess&&!E.sess[i])){i++;continue}
-    const e=c[i],risk=ex.s*A[i],st=e-d*risk,tg=e+d*ex.t*risk;let r=null,j=i+1;
-    for(;j<n&&j<=i+H;j++){
-      if(d>0?b[j].l<=st:b[j].h>=st){r=-1;break}
-      if(d>0?b[j].h>=tg:b[j].l<=tg){r=ex.t;break}
+    const e=ep?ep[i]:c[i],risk=ex.s*A[ep?i-1:i],st=e-d*risk,tg=e+d*ex.t*risk;let r=null,j=i+1,x=null;
+    if(ep&&(d>0?b[i].l<=st:b[i].h>=st)){r=-1;j=i;x=st}
+    else for(;j<n&&j<=i+H;j++){
+      if(d>0?b[j].l<=st:b[j].h>=st){r=-1;x=st;break}
+      if(d>0?b[j].h>=tg:b[j].l<=tg){r=ex.t;x=tg;break}
     }
-    if(r===null){if(i+H<n){j=i+H;r=(c[j]-e)*d/risk}else{open={d,e,st,tg,i,t:b[i].t,risk};break}}
-    r-=cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:b[i].t,d,r});i=j+1;
+    if(r===null){if(i+H<n){j=i+H;x=c[j];r=(c[j]-e)*d/risk}else{open={d,e,st,tg,i,t:b[i].t,risk};break}}
+    r-=cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:b[i].t,te:b[j].t,d,r,e,x,st,tg});i=j+1;
   }
   return {tr,w,tot,rs,open,hist};
 }
@@ -343,9 +423,13 @@ function summary(list){
 }
 const useSessOn=()=>store.get('sessOnly',true);
 function analyze(raw,k){
-  const E=engine(raw,k),L=E.L,st=(S,trend)=>({...S,trend,prov:!!S.open&&S.open.i===L,ago:S.open?L-S.open.i:0,unreal:S.open?(E.c[L]-S.open.e)*S.open.d/S.open.risk:0});
-  const RL={};for(const r of RULES)RL[r]=st(simE(E,E.sig[r],{useSess:useSessOn(),ex:EXIT[r]}),E.trend[r]);
-  return {n:E.n,RL,last:E.last,time:E.time,from:E.b[210].t,rsi:E.rsi,struct:E.struct,ma:E.ma,slope10:E.slope10,recent:E.recent,cur:E.cur,atr:E.atr,adx:E.adx,qbLv:E.qbLv};
+  // A close-confirmed rule's trade on the live candle is only "forming"; an early-entry (stop order) trade is already live.
+  const E=engine(raw,k),L=E.L,st=(S,trend,early)=>({...S,trend,early,prov:!early&&!!S.open&&S.open.i===L,ago:S.open?L-S.open.i:0,unreal:S.open?(E.c[L]-S.open.e)*S.open.d/S.open.risk:0});
+  const RL={};for(const r of RULES)RL[r]=st(simE(E,E.sig[r],{useSess:useSessOn(),ex:EXIT[r],ep:E.entry[r]||null}),E.trend[r],!!E.entry[r]);
+  // Setups ahead only for rules not already in a trade, and only inside the chosen trading hours.
+  const ahead=E.ahead.filter(x=>!RL[x.rule].open);
+  return {n:E.n,RL,last:E.last,time:E.time,from:E.b[210].t,rsi:E.rsi,struct:E.struct,ma:E.ma,slope10:E.slope10,recent:E.recent,cur:E.cur,atr:E.atr,adx:E.adx,qbLv:E.qbLv,
+    ahead,chart:{b:E.b.slice(-120),off:E.n-120,swings:E.swings.filter(s=>s.i>=E.n-120),breaks:E.breaks.filter(x=>x.i>=E.n-120),e50:Array.from(E.e50.slice(-120)),e200:Array.from(E.e200.slice(-120))}};
 }
 
 /* ---------- multi-year history (Yahoo Finance hourly candles, refreshed daily by the site's GitHub workflow) ---------- */
@@ -372,7 +456,7 @@ async function historyStats(k){
   const H=await loadHistory(k),bars=tf==='4h'?to4h(H.bars):H.bars,E=engine(bars,k),out={source:H.source,fetched:H.fetched,from:bars[210].t,to:bars[bars.length-1].t,rules:{}};
   const cut=Date.now()-90*86400000;
   for(const r of RULES){
-    const on=simE(E,E.sig[r],{useSess:true,ex:EXIT[r]}),off=simE(E,E.sig[r],{useSess:false,ex:EXIT[r]}),S=useSessOn()?on:off;
+    const ep=E.entry[r]||null,on=simE(E,E.sig[r],{useSess:true,ex:EXIT[r],ep}),off=simE(E,E.sig[r],{useSess:false,ex:EXIT[r],ep}),S=useSessOn()?on:off;
     const years={};S.hist.forEach(h=>{const y=h.t.getUTCFullYear();(years[y]=years[y]||[]).push(h.r)});
     out.rules[r]={all:summary(S.rs),on:summary(on.rs),off:summary(off.rs),last90:summary(S.hist.filter(h=>+h.t>=cut).map(h=>h.r)),
       years:Object.entries(years).map(([y,l])=>[y,summary(l)])};
@@ -426,13 +510,13 @@ function render(){
   const hi=newsHold(pair,now),nextHi=relevant().filter(e=>e.impact==='High'&&e.t>now).sort((x,y)=>x.t-y.t)[0];
   const nx=nextHi?`Next big news: ${nextHi.country} ${nextHi.title} in ${fmtIn(nextHi.t-now)}.`:'';
   const v=$('verdict'),mode=ruleOf(pair),s=a&&!a.err?pick(a,mode):null;
-  const both=s?`<p class="side">${RULES.map(r=>`${esc(RULE_NAMES[r])}: <strong>${esc(stateWord(a.RL[r]))}</strong>`).join(' · ')}</p>`:'';
+  const both=s?`<p class="side">${RULES.map(r=>`${esc(RULE_NAMES[r])}: <strong>${esc(r==='qb'&&!a.RL.qb.open&&!a.RL.qb.trend?'Not quiet':stateWord(a.RL[r]))}</strong>`).join(' · ')}</p>`:'';
   const G=a&&!a.err?a.struct.gap:null,gapTxt=G?` Open gap ${G.bot.toFixed(dg)}–${G.top.toFixed(dg)}.`:' No open gap yet.';
   const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction · ${esc(RULE_NAMES[mode])}</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}${both}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};
   const lean=d=>mode==='ma'?(d>0?`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it.`:`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it.`)
     :mode==='rsi'?(d>0?`Uptrend (price and the 50 above the 200). A Buy fires when RSI dips below 40 and turns back up (RSI now ${a.rsi.toFixed(0)}).`:`Downtrend (price and the 50 below the 200). A Sell fires when RSI rises above 60 and turns back down (RSI now ${a.rsi.toFixed(0)}).`)
     :mode==='fvg'?(d>0?`Structure is bullish (last break was above a swing high). A Buy fires when price dips into a bullish fair value gap and a candle closes green back above it.`:`Structure is bearish (last break was below a swing low). A Sell fires when price rises into a bearish fair value gap and a candle closes red back below it.`)+gapTxt
-      :mode==='qb'?`Market is quiet (ADX ${a.adx.toFixed(0)}, under 20). A ${d>0?'Buy':'Sell'} fires if a candle closes ${d>0?'above the last 20 candles\' high ('+a.qbLv.hh.toFixed(dg)+')':'below the last 20 candles\' low ('+a.qbLv.ll.toFixed(dg)+')'} while price stays ${d>0?'above':'below'} the 200-candle average.`
+      :mode==='qb'?`Market is quiet (ADX under 20). A ${d>0?'buy-stop':'sell-stop'} waits at ${d>0?a.qbLv.hh.toFixed(dg)+', the last 20 candles\' high':a.qbLv.ll.toFixed(dg)+', the last 20 candles\' low'}: the ${d>0?'Buy':'Sell'} starts the moment price touches it. See Setups ahead for the stop and target.`
     :`At least two rules lean ${d>0?'up':'down'}. A ${d>0?'Buy':'Sell'} shows only when two or more rules are in a ${d>0?'Buy':'Sell'} trade at the same time.`;
   if(!a)set('','Loading…','Fetching live prices.');
   else if(a.err)set('','No data',a.err+' Retrying every minute.');
@@ -444,14 +528,14 @@ function render(){
   }
   else if(s.open){
     const o=s.open;
-    set(o.d>0?'go':'sell',o.d>0?'Buy':'Sell',`Signal confirmed ${s.ago+' candle'+(s.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}, target ${o.tg.toFixed(dg)}. ${nx}`,
+    set(o.d>0?'go':'sell',o.d>0?'Buy':'Sell',`${s.early?(s.ago?'Triggered '+s.ago+' candle'+(s.ago===1?'':'s')+' ago':'Triggered on this candle'):'Signal confirmed '+s.ago+' candle'+(s.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}, target ${o.tg.toFixed(dg)}. ${nx}`,
       `<p id="pnl"></p><button type="button" class="btn" id="useLv">Use these levels</button>`);
   }
   else if(s.trend)set(s.trend>0?'lean-up':'lean-dn',s.trend>0?'Leaning buy':'Leaning sell',lean(s.trend)+' '+nx);
   else set('',mode==='qb'?'No setup':'No trend',(mode==='ma'?'The 50, 100 and 200-candle averages are not stacked in order, so the rule makes no prediction. ':mode==='rsi'?'Price and the 50-candle average sit on different sides of the 200, so the rule makes no prediction. ':mode==='fvg'?'No break of structure yet in this price history, so the rule makes no prediction. ':mode==='qb'?`The market is not quiet (ADX ${a.adx.toFixed(0)}, needs under 20), so no breakout setup is building. `:'Fewer than two rules agree right now, so there is no combined prediction. ')+nx);
 
   const why=$('whyBody'),tb=$('trackBody');
-  if(!a||a.err){why.textContent=a?a.err:'Loading…';tb.textContent=why.textContent;return}
+  if(!a||a.err){why.textContent=a?a.err:'Loading…';tb.textContent=why.textContent;if(view==='predict')renderAhead();return}
   const M=a.ma,cw=s=>s>0?'up':s<0?'down':'flat';
   const rows=[
     [a.last>M[200]?1:-1,'200-candle average',`${M[200].toFixed(dg)}: price ${a.last>M[200]?'above':'below'}`],
@@ -469,7 +553,7 @@ function render(){
   const desc={ma:'<strong>Moving averages.</strong> Trend from the 50, 100 and 200-candle averages stacked in order; entry when a candle dips to the 10-candle average and the present candle closes back beyond it in the trend\'s colour.',
     rsi:'<strong>RSI pullback.</strong> Trend when price and the 50-candle average are on the same side of the 200; entry when RSI turns back from a dip against the trend.',
     fvg:'<strong>FVG + structure.</strong> Structure turns bullish when a candle closes above the last swing high (bearish below the last swing low). After that, the rule waits for a fair value gap in the same direction, then enters when price returns into the gap and the present candle closes back out of it in the trend\'s colour.',
-    qb:'<strong>Quiet breakout.</strong> When the market has been calm (ADX under 20), a candle that closes beyond the last 20 candles\' high or low, on the same side as the 200-candle average, starts a trade. This is the only rule that held up in the 2-year lab on gold: it made money in 2024, 2025 and 2026, on Buys and Sells. It found nothing reliable on EUR/USD or GBP/USD.',
+    qb:'<strong>Quiet breakout.</strong> When the market has been calm (ADX under 20), a buy-stop waits at the last 20 candles\' high (if price is above the 200-candle average) or a sell-stop at their low (if below). The trade starts the moment price touches the level, so the entry is known before it happens. This is the only rule that held up in the 2-year lab on gold: it made money in 2024, 2025 and 2026, on Buys and Sells. It found nothing reliable on EUR/USD or GBP/USD.',
     both:'<strong>2 or more agree.</strong> A Buy or Sell shows only when at least two of the four rules are in the same trade direction at once.'};
   why.innerHTML=`<p style="margin:0 0 8px">${desc[mode]} Stop ${(EXIT[mode]||EXIT.ma).s}× the average candle range (now ${esc(((EXIT[mode]||EXIT.ma).s*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles.</p><ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
   const df=d=>d.toLocaleDateString([], {day:'numeric',month:'short'}),row=(key,S)=>{const m=summary(S.rs);return `<tr${key===mode?' style="font-weight:600"':''}><td>${esc(RULE_NAMES[key])}${key===mode?' (in use)':''}</td><td class="n">${S.tr}</td><td class="n">${S.tr?`${pct(m.p)} <small>(${pct(m.lo)}–${pct(m.hi)})</small>`:'–'}</td><td class="n ${S.tot>0?'ok':'bad'}">${S.tr?fmtR(S.tot):'–'}</td><td class="n">${S.tr?fmtR(S.tot/S.tr):'–'}</td><td>${esc(stateWord(S))}</td></tr>`};
@@ -480,6 +564,8 @@ function render(){
   ${K.map(r=>`<p style="margin:6px 0 0">Last results, ${esc(RULE_NAMES[r])}: ${last(a.RL[r])}.</p>`).join('')}
   <p style="margin:8px 0 0">${Math.min(...K.map(r=>a.RL[r].tr))<15?'Under 15 signals is far too few to judge. ':''}Which rule leads can swap from month to month. 1R is the amount risked per trade. For the real answer, see the 2-year test.</p>`;
   renderLong();
+  if(view==='predict'){renderAhead();drawMap()}
+  if(view==='board')renderBoard();
 }
 
 // The 2-year test: every rule on ~2 years of hourly history, same stop, target, costs and hours as the live prediction.
@@ -575,12 +661,12 @@ setInterval(()=>{
 $('verdict').addEventListener('click',e=>{
   if(!e.target.closest('#useLv'))return;
   const a=ana[pair],o=a&&!a.err?pick(a,ruleOf(pair)).open:null,dg=PAIRS[pair].dg;if(!o)return;
-  $('entry').value=a.last.toFixed(dg);$('stop').value=o.st.toFixed(dg);$('tgt').value=o.tg.toFixed(dg);size();$('entry').scrollIntoView({behavior:'smooth',block:'center'});
+  $('entry').value=o.e.toFixed(dg);$('stop').value=o.st.toFixed(dg);$('tgt').value=o.tg.toFixed(dg);size();showView('tools');
 });
 function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);renderTabs();loadWidgets();render();renderCal();size()}
 
 /* ---------- alerts ---------- */
-let alertsOn=store.get('alerts',false),audio=null;const lastSig={};
+let alertsOn=store.get('alerts',false),audio=null;const lastSig={},nearSent={};
 function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}}
 function notify(title,body){
   const b=$('banner');b.hidden=false;b.innerHTML=`<strong>${esc(title)}</strong><br>${esc(body)} <span class="note">(${esc(new Date().toLocaleTimeString())})</span>`;
@@ -600,6 +686,8 @@ function alertTick(){
     if(alertsOn&&watched&&!first&&id!=='none'&&id!==lastSig[k]&&!sessions(now).closed&&!newsHold(k,now))
       notify(`${PAIRS[k].name}: new ${o.d>0?'Buy':'Sell'} signal (${RULE_NAMES[ruleOf(k)]})`,`Entry ${o.e.toFixed(PAIRS[k].dg)}, stop ${o.st.toFixed(PAIRS[k].dg)}, target ${o.tg.toFixed(PAIRS[k].dg)}. Size it so a loss is affordable.`);
     lastSig[k]=id;
+    // Get-ready alert: price within 0.3× the average candle range of the next entry level of the chosen rule.
+    if(alertsOn&&watched&&a&&!a.err&&!newsHold(k,now)&&!sessions(now).closed){const px=livePx(k);for(const s of setupsFor(k)){if(s.kind==='rsi'||(ruleOf(k)!=='both'&&s.rule!==ruleOf(k))||px==null)continue;const key=k+s.rule+s.e.toFixed(PAIRS[k].dg);if(Math.abs(px-s.e)<0.3*a.atr&&!nearSent[key]){nearSent[key]=1;notify(`Get ready: ${PAIRS[k].name} ${s.d>0?'Buy':'Sell'} near ${s.e.toFixed(PAIRS[k].dg)}`,`${RULE_NAMES[s.rule]}: price is ${distTxt(k,px-s.e)} away. Stop ${s.st.toFixed(PAIRS[k].dg)}, target ${s.tg.toFixed(PAIRS[k].dg)}.${s.kind==='zone'?' Wait for the candle to close to confirm.':''}`)}}}
   }
   if(!alertsOn)return;
   const sent=store.get('sentNews',{});
@@ -620,43 +708,118 @@ $('alertBtn').addEventListener('click',async()=>{
   alertState();
 });
 
-/* ---------- call tracker ---------- */
-let calls=store.get('calls',[]);
-const callR=c=>{const risk=Math.abs(c.entry-c.stop),sg=c.dir==='Buy'?1:-1;if(c.res==null||!risk)return null;const exit=c.res==='target'?c.tgt:c.res==='stop'?c.stop:c.res==='be'?c.entry:+c.res;return sg*(exit-c.entry)/risk};
-function renderCalls(){
-  store.set('calls',calls);
-  const by={};for(const c of calls)(by[c.trader]=by[c.trader]||[]).push(c);
-  $('traderList').innerHTML=Object.keys(by).map(t=>`<option value="${esc(t)}">`).join('');
-  $('stats').tBodies[0].innerHTML=Object.entries(by).map(([t,cs])=>{
-    const rs=cs.map(callR).filter(r=>r!=null),w=rs.filter(r=>r>0).length,tot=rs.reduce((a,b)=>a+b,0);
-    return `<tr><td>${esc(t)}</td><td class="n">${rs.length}</td><td class="n">${rs.length?Math.round(100*w/rs.length)+'%':'–'}</td><td class="n ${tot>0?'ok':tot<0?'bad':''}">${rs.length?fmtR(tot):'–'}</td><td class="n">${rs.length?(tot/rs.length).toFixed(2)+'R':'–'}</td><td class="n">${cs.length-rs.length}</td></tr>`;
-  }).join('')||'<tr><td colspan="6">No calls logged yet.</td></tr>';
-  $('calls').tBodies[0].innerHTML=calls.slice().reverse().map(c=>{
-    const r=callR(c);
-    const res=r==null?['target:Hit target','stop:Hit stop','be:Breakeven','exit:Closed at…'].map(x=>{const[a,l]=x.split(':');return `<button class="mini" data-act="${a}" data-id="${c.id}">${l}</button>`}).join(''):`<strong class="${r>0?'ok':r<0?'bad':''}">${r>0?'+':''}${r.toFixed(2)}R</strong> <button class="mini" data-act="undo" data-id="${c.id}">Undo</button>`;
-    return `<tr><td class="t">${esc(new Date(c.ts).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</td><td>${esc(c.trader)}</td><td>${esc(c.dir+' '+c.pair)}</td><td class="t">${esc(c.entry)} / ${esc(c.stop)} / ${esc(c.tgt)}</td><td>${res}</td><td><button class="mini" data-act="del" data-id="${c.id}" aria-label="Remove call">✕</button></td></tr>`;
-  }).join('')||'<tr><td colspan="6">Log a call above when a trader posts one.</td></tr>';
+/* ---------- setups ahead: where each rule enters next ---------- */
+const livePx=k=>tick[k]?tick[k].px:ana[k]&&!ana[k].err?ana[k].last:null;
+const distTxt=(k,dx)=>{const p=PAIRS[k];return p.pip<1?(Math.abs(dx)/p.pip).toFixed(1)+' pips':'$'+Math.abs(dx).toFixed(2)};
+// Setups for the chosen rule first; "2 or more agree" shows every rule's setups.
+function setupsFor(k){
+  const a=ana[k];if(!a||a.err)return [];const mode=ruleOf(k);
+  return a.ahead.slice().sort((x,y)=>(y.rule===mode)-(x.rule===mode));
 }
-$('callForm').addEventListener('submit',ev=>{
-  ev.preventDefault();
-  const c={id:Date.now(),ts:Date.now(),trader:$('cTrader').value.trim(),pair:$('cPair').value,dir:$('cDir').value,entry:+$('cEntry').value,stop:+$('cStop').value,tgt:+$('cTgt').value,res:null};
-  const okSide=c.dir==='Buy'?c.stop<c.entry&&c.entry<c.tgt:c.tgt<c.entry&&c.entry<c.stop;
-  if(!c.trader||!okSide){$('formErr').textContent=c.dir==='Buy'?'For a buy, the stop must be below entry and the target above it.':'For a sell, the stop must be above entry and the target below it.';return}
-  $('formErr').textContent='';calls.push(c);renderCalls();
-  for(const id of ['cEntry','cStop','cTgt'])$(id).value='';
-});
-$('calls').addEventListener('click',ev=>{
-  const b=ev.target.closest('button[data-act]');if(!b)return;
-  const c=calls.find(x=>x.id===+b.dataset.id);if(!c)return;
-  const a=b.dataset.act;
-  if(a==='del')calls=calls.filter(x=>x!==c);
-  else if(a==='undo')c.res=null;
-  else if(a==='exit'){const cell=b.parentElement;cell.innerHTML=`<input type="number" step="any" aria-label="Exit price" style="width:120px;min-height:36px"> <button class="mini" data-act="exitok" data-id="${c.id}">Save</button>`;cell.querySelector('input').focus();return}
-  else if(a==='exitok'){const v=+b.parentElement.querySelector('input').value;if(!v)return;c.res=v}
-  else c.res=a;
-  renderCalls();
+function renderAhead(){
+  const el=$('aheadBody'),a=ana[pair],p=PAIRS[pair],dg=p.dg;
+  if(!a||a.err){el.textContent=a?a.err:'Loading…';return}
+  const px=livePx(pair),mode=ruleOf(pair),list=setupsFor(pair);
+  if(!list.length){el.innerHTML=`<p style="margin:0">No setups building right now. ${a.RL[mode]&&a.RL[mode].open?'The chosen rule is already in a trade (see above).':'The rules are waiting for a trend, a quiet market or a fresh gap.'}</p>`;return}
+  el.innerHTML=list.map(s=>{
+    const dir=s.d>0?'Buy':'Sell',inUse=s.rule===mode||mode==='both';
+    if(s.kind==='rsi')return `<div class="setup ${s.d>0?'up':'dn'}"><h4>${esc(RULE_NAMES[s.rule])}: ${dir} setup${inUse?'<span class="tag">in use</span>':''}</h4><span>${esc(s.txt)}</span></div>`;
+    const dx=px!=null?s.e-px:0,near=px!=null&&Math.abs(dx)<0.3*a.atr,away=px!=null?(Math.abs(dx)<p.pip/2?'price is at the level':`${distTxt(pair,dx)} ${dx>0?'above':'below'} price`):'';
+    return `<div class="setup ${s.d>0?'up':'dn'}${near?' near':''}"><h4>${esc(RULE_NAMES[s.rule])}: ${s.kind==='order'?dir+(s.d>0?' above ':' below ')+s.e.toFixed(dg):dir+' zone near '+s.e.toFixed(dg)}${inUse?'<span class="tag">in use</span>':''}${near?'<span class="tag">close</span>':''}</h4>
+      <span class="lv">Entry ${s.e.toFixed(dg)} · Stop ${s.st.toFixed(dg)} · Target ${s.tg.toFixed(dg)}</span><br><span>${esc(away)}. ${esc(s.txt)}</span>
+      <br><button type="button" class="mini" data-lv="${s.rule}">Put in position size</button></div>`;
+  }).join('')+`<p style="margin:6px 0 0"><small>${mode==='qb'||mode==='both'?'The quiet breakout\'s early entry was tested on 2 years of prices. ':''}"Zone" setups still need the candle to close to confirm; acting before that is a guess the tests didn't cover.</small></p>`;
+}
+$('aheadBody').addEventListener('click',e=>{
+  const b=e.target.closest('[data-lv]');if(!b)return;const s=setupsFor(pair).find(x=>x.rule===b.dataset.lv);if(!s)return;const dg=PAIRS[pair].dg;
+  $('entry').value=s.e.toFixed(dg);$('stop').value=s.st.toFixed(dg);$('tgt').value=s.tg.toFixed(dg);size();showView('tools');
 });
 
+/* ---------- structure map: candles, swings, breaks of structure, gap and next entry ---------- */
+function drawMap(){
+  const cv=$('map'),a=ana[pair];if(!cv||!a||a.err||view!=='predict')return;
+  const C=a.chart,B=C.b,N=B.length,dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientWidth<600?300:380;
+  if(!W)return;cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  const probe=document.getElementById('mapProbe')||Object.assign(document.body.appendChild(document.createElement('span')),{id:'mapProbe',hidden:true}),col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color||'#888'},ink=col('--ink'),mute=col('--mute'),go=col('--go'),red=col('--red'),line=col('--line');
+  const mode=ruleOf(pair),S=pick(a,mode),dg=PAIRS[pair].dg;
+  const lv=S.open?{e:S.open.e,st:S.open.st,tg:S.open.tg,live:1}:(setupsFor(pair).find(x=>x.kind!=='rsi')||null);
+  let hi=-Infinity,lo=Infinity;for(const x of B){hi=Math.max(hi,x.h);lo=Math.min(lo,x.l)}
+  if(lv)for(const v of [lv.e,lv.st,lv.tg]){hi=Math.max(hi,v);lo=Math.min(lo,v)}
+  const pad=(hi-lo)*0.05;hi+=pad;lo-=pad;
+  const R=64,cw=(W-R)/N,y=v=>H-18-(v-lo)/(hi-lo)*(H-28),x=i=>i*cw+cw/2;
+  g.clearRect(0,0,W,H);g.font='12px "Instrument Sans",sans-serif';
+  // price grid
+  g.strokeStyle=line;g.fillStyle=mute;g.lineWidth=1;
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g.beginPath();g.moveTo(0,y(v));g.lineTo(W-R,y(v));g.stroke();g.fillText(v.toFixed(dg),W-R+4,y(v)+4)}
+  // fair value gap
+  const G=a.struct.gap;if(G){const gi=Math.max(0,G.j-C.off);g.fillStyle='rgba(58,123,213,.22)';g.fillRect(x(gi)-cw/2,y(G.top),W-R-(x(gi)-cw/2),y(G.bot)-y(G.top));}
+  // quiet-breakout box: last 20 candles' high/low while the market is quiet
+  if(a.adx<20){g.setLineDash([4,4]);g.strokeStyle=mute;for(const v of [a.qbLv.hh,a.qbLv.ll]){g.beginPath();g.moveTo(x(N-20),y(v));g.lineTo(W-R,y(v));g.stroke()}g.setLineDash([])}
+  // moving averages
+  for(const [arr,w] of [[C.e50,1.5],[C.e200,2.5]]){g.strokeStyle='#7a6cff';g.lineWidth=w;g.beginPath();arr.forEach((v,i)=>i?g.lineTo(x(i),y(v)):g.moveTo(x(i),y(v)));g.stroke()}
+  // candles
+  for(let i=0;i<N;i++){const b=B[i],upC=b.c>=b.o;g.strokeStyle=g.fillStyle=upC?go:red;g.lineWidth=1;g.beginPath();g.moveTo(x(i),y(b.h));g.lineTo(x(i),y(b.l));g.stroke();
+    const t=y(Math.max(b.o,b.c)),bh=Math.max(1,Math.abs(y(b.o)-y(b.c)));g.fillRect(x(i)-Math.max(1,cw*0.35),t,Math.max(2,cw*0.7),bh)}
+  // breaks of structure
+  g.font='bold 11px "Instrument Sans",sans-serif';
+  for(const k of C.breaks){const i0=Math.max(0,k.from-C.off),i1=k.i-C.off;g.strokeStyle=ink;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x(i0),y(k.p));g.lineTo(x(i1),y(k.p));g.stroke();g.setLineDash([]);g.fillStyle=ink;g.fillText('BOS',x(i1)+3,y(k.p)+(k.d>0?-4:12))}
+  // swing points
+  for(const s of C.swings){const i=s.i-C.off,yy=y(s.p)+(s.hi?-8:8);g.fillStyle=s.hi?red:go;g.beginPath();if(s.hi){g.moveTo(x(i)-4,yy-4);g.lineTo(x(i)+4,yy-4);g.lineTo(x(i),yy+2)}else{g.moveTo(x(i)-4,yy+4);g.lineTo(x(i)+4,yy+4);g.lineTo(x(i),yy-2)}g.fill()}
+  // next entry, stop and target
+  if(lv){for(const [v,c,t] of [[lv.e,'#c9a227',lv.live?'Entry':'Next entry'],[lv.st,red,'Stop'],[lv.tg,go,'Target']]){g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.moveTo(x(N-30),y(v));g.lineTo(W-R,y(v));g.stroke();g.fillStyle=c;g.fillText(t+' '+v.toFixed(dg),x(N-30),y(v)-4)}}
+  // live price
+  const px=livePx(pair);if(px!=null){g.fillStyle=ink;g.fillRect(W-R,y(px)-9,R,18);g.fillStyle=col('--bg');g.fillText(px.toFixed(dg),W-R+4,y(px)+4)}
+  $('mapNote').textContent=`${PAIRS[pair].name}, last ${N} ${$('tf').value} candles. Structure is ${a.struct.ms>0?'bullish':a.struct.ms<0?'bearish':'not set yet'}${a.adx<20?'; the dashed box is the quiet-breakout range':''}.`;
+}
+window.addEventListener('resize',()=>drawMap());
+
+/* ---------- leaderboard: the 4 rules trade automatically on the pair on screen; your logged trades join as "You" ---------- */
+let mine=store.get('mine',[]);
+function dayStart(now=new Date()){const x=ny(now),since=((x.h-17+24)%24)*3600+x.m*60+now.getSeconds();return new Date(now-since*1000-now.getMilliseconds())}
+const usd=(k,dx,lots)=>dx*lots*PAIRS[k].per/PAIRS[k].pip;
+const riskUsd=()=>(+$('bal').value||0)*(+$('risk').value||0)/100;
+function renderBoard(){
+  const a=ana[pair],p=PAIRS[pair],dg=p.dg,start=dayStart(),px=livePx(pair),ru=riskUsd(),rows=[],log=[];
+  $('boardNote').textContent=`${p.name} only, since 17:00 New York (the forex day). Each rule trades every signal automatically, risking ${(+$('risk').value||0)}% of $${(+$('bal').value||0).toLocaleString()} (= $${ru.toFixed(2)}) per trade; change this under Tools. Switch pair with the buttons at the top.`;
+  if(a&&!a.err)for(const r of RULES){
+    const S=a.RL[r],cl=S.hist.filter(h=>h.te>=start),open=S.open&&!S.prov?S.open:null,unr=open&&px!=null?(px-open.e)*open.d/open.risk:0;
+    const closed=cl.reduce((s,h)=>s+h.r,0);
+    rows.push({name:RULE_NAMES[r],bot:1,n:cl.length+(open?1:0),w:cl.filter(h=>h.r>0).length,l:cl.filter(h=>h.r<=0).length,closed:closed*ru,open:open?unr*ru:null,total:(closed+unr)*ru});
+    for(const h of cl)log.push({t:h.t,who:RULE_NAMES[r],dir:h.d,e:h.e,x:h.x,res:h.r*ru,rt:fmtR(h.r)});
+    if(open)log.push({t:open.t,who:RULE_NAMES[r],dir:open.d,e:open.e,x:null,res:unr*ru,rt:fmtR(unr),open:1});
+  }
+  const my=mine.filter(m=>m.pair===pair&&(m.exit==null||m.ts>=+start));
+  if(my.length){
+    const cl=my.filter(m=>m.exit!=null),op=my.filter(m=>m.exit==null),res=m=>usd(pair,((m.exit??px)-m.entry)*(m.dir==='Buy'?1:-1),m.lots);
+    const closed=cl.reduce((s,m)=>s+res(m),0),open=px!=null?op.reduce((s,m)=>s+res(m),0):0;
+    rows.push({name:'You',n:my.length,w:cl.filter(m=>res(m)>0).length,l:cl.filter(m=>res(m)<=0).length,closed,open:op.length?open:null,total:closed+open});
+    for(const m of my)log.push({t:new Date(m.ts),who:'You',dir:m.dir==='Buy'?1:-1,e:m.entry,x:m.exit,res:px!=null||m.exit!=null?res(m):0,open:m.exit==null});
+  }
+  rows.sort((x,y)=>y.total-x.total);
+  const $f=v=>`<span class="${v>0?'ok':v<0?'bad':''}">${v<0?'−':v>0?'+':''}$${Math.abs(v).toFixed(2)}</span>`;
+  $('board').tBodies[0].innerHTML=rows.map((r,i)=>`<tr${r.name==='You'?' style="font-weight:600"':''}><td>${i+1}</td><td>${esc(r.name)}${r.bot?' <small class="note">(rule)</small>':''}</td><td class="n">${r.n}</td><td class="n">${r.w} / ${r.l}</td><td class="n">${$f(r.closed)}</td><td class="n">${r.open==null?'–':$f(r.open)}</td><td class="n"><strong>${$f(r.total)}</strong></td></tr>`).join('')||'<tr><td colspan="7">Loading live prices…</td></tr>';
+  log.sort((x,y)=>y.t-x.t);
+  $('boardLog').tBodies[0].innerHTML=log.map(l=>`<tr><td class="t">${esc(l.t.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</td><td>${esc(l.who)}</td><td>${l.dir>0?'Buy':'Sell'} ${esc(p.name)}</td><td class="t">${(+l.e).toFixed(dg)} → ${l.x==null?'open':(+l.x).toFixed(dg)}</td><td class="n">${$f(l.res)}${l.rt?' <small>('+esc(l.rt)+')</small>':''}${l.open?' <small>open</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">No trades yet today on this pair.</td></tr>';
+}
+function renderMine(){
+  store.set('mine',mine);
+  $('myTrades').tBodies[0].innerHTML=mine.slice().reverse().slice(0,50).map(m=>{const k=m.pair,dg=PAIRS[k].dg,px=livePx(k),x=m.exit??px,v=x!=null?usd(k,(x-m.entry)*(m.dir==='Buy'?1:-1),m.lots):null;
+    return `<tr><td class="t">${esc(new Date(m.ts).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</td><td>${esc(m.dir+' '+PAIRS[k].name)}${m.note?' <small>'+esc(m.note)+'</small>':''}</td><td class="t">${m.entry.toFixed(dg)} → ${m.exit==null?'open':m.exit.toFixed(dg)}</td><td class="n">${m.lots}</td><td class="n">${v==null?'–':`<span class="${v>0?'ok':v<0?'bad':''}">${v<0?'−':'+'}$${Math.abs(v).toFixed(2)}</span>`}${m.exit==null?' <button class="mini" data-close="'+m.id+'">Close at market</button>':''}</td><td><button class="mini" data-del="${m.id}" aria-label="Remove trade">✕</button></td></tr>`}).join('')||'<tr><td colspan="6">No trades logged yet.</td></tr>';
+}
+$('myForm').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const m={id:Date.now(),ts:Date.now(),pair:$('mPair').value,dir:$('mDir').value,entry:+$('mEntry').value,exit:$('mExit').value===''?null:+$('mExit').value,lots:+$('mLots').value,note:$('mNote').value.trim()};
+  if(!(m.entry>0)||!(m.lots>0)||(m.exit!=null&&!(m.exit>0))){$('myErr').textContent='Enter an entry price, lots, and an exit price if the trade is closed.';return}
+  $('myErr').textContent='';mine.push(m);renderMine();renderBoard();for(const id of ['mEntry','mExit','mNote'])$(id).value='';
+});
+$('myTrades').addEventListener('click',ev=>{
+  const c=ev.target.closest('[data-close]'),d=ev.target.closest('[data-del]');
+  if(c){const m=mine.find(x=>x.id===+c.dataset.close),px=m&&livePx(m.pair);if(m&&px!=null){m.exit=+px.toFixed(PAIRS[m.pair].dg);m.ts=Math.max(m.ts,+dayStart())}}
+  if(d)mine=mine.filter(x=>x.id!==+d.dataset.del);
+  renderMine();renderBoard();
+});
+$('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-view]');if(b)showView(b.dataset.view)});
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.includes(v)&&v!==view)showView(v)});
 /* ---------- start ---------- */
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(b.dataset.k)});
 $('tf').addEventListener('change',()=>{store.set('tf',$('tf').value);for(const k in ana)delete ana[k];for(const k in lastSig)delete lastSig[k];for(const k in bars)delete bars[k];loadWidgets();render();refreshAll()});
@@ -669,7 +832,7 @@ $('cdSel').addEventListener('change',()=>{store.set('cd',+$('cdSel').value);live
 $('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',0.5);
 $('sessSel').value=useSessOn()?'1':'0';
 $('sessSel').addEventListener('change',()=>{store.set('sessOnly',$('sessSel').value==='1');for(const k in bars){try{ana[k]=analyze(bars[k],k)}catch(e){}}render()});
-choose(pair);renderCalls();alertState();refreshAll();connectWS();
+showView(view);choose(pair);renderMine();alertState();refreshAll();connectWS();
 setInterval(render,30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
 }
 </script>

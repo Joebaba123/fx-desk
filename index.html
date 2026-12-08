@@ -540,6 +540,9 @@ const extraRules=a=>[...['td','vw'].filter(r=>a.RL[r]),...RULES];// Target 1.5×
 const TD_TG=1.5;
 // With the VWAP/EMA9 confirmation (sells need VWAP above EMA9, buys VWAP below): EUR/USD improved from +0.08R to +0.12R per trade,
 // GBP/USD about the same (+0.08R to +0.07R). Entries against that reading lost badly (−0.28R and −0.37R per trade).
+// Pullback mode (daily and 1H disagree, 15m back with the daily), same entry, stop and target: tested separately.
+// Following the 1H instead lost (EUR/USD −0.23R, GBP/USD −0.03R per trade).
+const TD_TEST2={EURUSD:'45 trades, 58% won, +0.30R per trade (+13.4R in total)',GBPUSD:'57 trades, 44% won, −0.07R per trade (−3.7R in total): a slight loss on this pair',XAUUSD:'not tested on gold'};
 const TD_TEST={EURUSD:'65 trades, 54% won, +0.12R per trade (+7.9R in total)',GBPUSD:'61 trades, 54% won, +0.07R per trade (+4.0R in total)',XAUUSD:'not tested on gold'};
 function topDown(M,k){
   const D=structTD(M.d),H=structTD(M.h1),Q=structTD(M.m15),F=structTD(M.m5),b5=M.m5,n=b5.length,A5=atrS(b5),cost=COST[k];
@@ -559,22 +562,26 @@ function topDown(M,k){
   let i=Math.min(40,n-1),tr=0,w=0,tot=0,open=null;const rs=[],hist=[],L=n-1;
   while(i<=L){
     const c=ctx(+b5[i].t+300000);if(c.di<5||c.hi<5||c.mi<12){i++;continue}
-    const bias=D.ms[c.di];if(!bias||H.ms[c.hi]!==bias||!brk3(i,bias)||!vwOk(i,bias)||setupAt(c,bias)==null){i++;continue}
+    // Direction: the daily, when the 1H agrees; or, while the 1H pulls back against the daily, once the 15m structure has
+    // turned back with the daily (pullback mode). Following the 1H against the daily lost in the tests, so it is never traded.
+    const dB0=D.ms[c.di],hB0=H.ms[c.hi],bias=dB0&&(hB0===dB0||(hB0&&Q.ms[c.mi]===dB0))?dB0:0;if(!bias||!brk3(i,bias)||!vwOk(i,bias)||setupAt(c,bias)==null){i++;continue}
     const e=b5[i].c,st=stopFor(i,bias,e),risk=Math.abs(e-st),tg=e+bias*TD_TG*risk;let r=null,j=i+1,x=null;
     for(;j<=L&&j<=i+288;j++){if(bias>0?b5[j].l<=st:b5[j].h>=st){r=-1;x=st;break}if(bias>0?b5[j].h>=tg:b5[j].l<=tg){r=TD_TG;x=tg;break}}
     if(r===null){if(i+288<=L){j=i+288;x=b5[j].c;r=(x-e)*bias/risk}else{open={d:bias,e,st,tg,i,t:b5[i].t,risk};break}}
     r-=cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:b5[i].t,te:b5[j].t,d:bias,r,e,x,st,tg});i=j+1;
   }
   // The read right now, timeframe by timeframe (closed candles only, plus the live price).
-  const now=Date.now(),c=ctx(now),di=c.di,hi=c.hi,dB=di>=0?D.ms[di]:0,hB=hi>=0?H.ms[hi]:0,bias=dB&&dB===hB?dB:0;
+  const now=Date.now(),c=ctx(now),di=c.di,hi=c.hi,dB=di>=0?D.ms[di]:0,hB=hi>=0?H.ms[hi]:0,qB=c.mi>=0?Q.ms[c.mi]:0,split=!!(dB&&hB&&dB!==hB),bias=dB&&(dB===hB||(split&&qB===dB))?dB:0;
+  // In pullback mode, the 15m level whose close would turn the 15m structure back with the daily.
+  const qFlip=c.mi>=0?(dB<0?Q.swL[c.mi]:Q.swH[c.mi]):NaN;
   const eq=hi>=0?(H.lo[hi]+H.hi[hi])/2:NaN,px=b5[L].c,eqOk=bias?setupAt(c,bias):null,fi=L-1;
   const trig=bias?lvl3(L,bias):NaN,st5=bias&&isFinite(trig)?stopFor(L,bias,trig):NaN,tg5=bias&&isFinite(trig)?trig+bias*TD_TG*Math.abs(trig-st5):NaN;
   const vw=bias?vwOk(L,bias):false,vSide=V5[L]>E9[L]?'above':'below';
   const word=d=>d>0?'Bullish':d<0?'Bearish':'No structure yet';
   const rows=[
     {tf:'Daily',d:dB,txt:`${word(dB)} structure${D.hh[di]>0?' (higher highs and higher lows)':D.hh[di]<0?' (lower highs and lower lows)':''}. Last daily swing high ${fmtP(k,D.swH[di])}, swing low ${fmtP(k,D.swL[di])}.`},
-    {tf:'1 hour',d:hB,txt:`${word(hB)} structure${dB&&hB&&dB!==hB?': disagrees with the daily, so no trade':dB&&hB?': agrees with the daily':''}. 1H range ${fmtP(k,H.lo[hi])}–${fmtP(k,H.hi[hi])}, midpoint ${fmtP(k,eq)}.`},
-    {tf:'15 min',d:eqOk!=null?bias:0,txt:!bias?'Waiting for daily and 1H to agree.':eqOk!=null?`Setup ready: price pulled back into the ${bias>0?'discount (lower half)':'premium (upper half)'} of the 1H range.`:`Waiting for a pullback ${bias>0?'below':'above'} the 1H midpoint ${fmtP(k,eq)} (price ${fmtP(k,px)}).`},
+    {tf:'1 hour',d:hB,txt:`${word(hB)} structure${split?`: a pullback against the daily. ${qB===dB?'The 15-minute has turned back with the daily, so daily-direction trades are allowed (pullback mode, lower confidence)':'Trades wait until the 15-minute structure turns back with the daily: a 15-minute close '+(dB<0?'below ':'above ')+fmtP(k,qFlip)}`:dB&&hB?': agrees with the daily':''}. 1H range ${fmtP(k,H.lo[hi])}–${fmtP(k,H.hi[hi])}, midpoint ${fmtP(k,eq)}.`},
+    {tf:'15 min',d:eqOk!=null?bias:0,txt:!bias?(split?`Waiting for the 15-minute structure to turn ${dB>0?'bullish':'bearish'} again (15m structure is ${word(qB).toLowerCase()}).`:'Waiting for daily and 1H structure to form.'):eqOk!=null?`Setup ready: price pulled back into the ${bias>0?'discount (lower half)':'premium (upper half)'} of the 1H range.`:`Waiting for a pullback ${bias>0?'below':'above'} the 1H midpoint ${fmtP(k,eq)} (price ${fmtP(k,px)}).`},
     {tf:'5 min',d:F.ms[fi]===bias&&bias?bias:0,txt:!bias||eqOk==null?`5m structure ${word(F.ms[fi]).toLowerCase()}.`:`Entry when a 5-minute candle closes ${bias>0?'above':'below'} ${fmtP(k,trig)} (the ${bias>0?'highest high':'lowest low'} of the last 3 candles).`},
     {tf:'VWAP',d:V5[L]>E9[L]?-1:1,txt:`VWAP ${fmtP(k,V5[L])} is ${vSide} EMA9 ${fmtP(k,E9[L])} (5m): the ${vSide==='above'?'sell':'buy'} side${bias?(vw?', so it confirms the '+(bias>0?'buy':'sell'):', so it does not confirm a '+(bias>0?'buy':'sell')+' yet'):''}.`},
     {tf:'Last 5',d:0,txt:read5(b5,L,bias,k)}
@@ -583,9 +590,9 @@ function topDown(M,k){
   if(bias&&!open&&isFinite(trig)){
     if(eqOk!=null&&!vw)ahead.push({rule:'td',d:bias,kind:'info',e:trig,txt:`The 15-minute pullback is in place, but VWAP is ${vSide} EMA9, so the ${bias>0?'buy':'sell'} is not confirmed. The entry arms once VWAP is ${bias>0?'below':'above'} EMA9.`});
     else if(eqOk!=null)ahead.push({rule:'td',d:bias,kind:'trigger',e:trig,st:st5,tg:tg5,txt:`${bias>0?'Buy':'Sell'} setup is ready on the 15-minute chart. Entry when a 5-minute candle closes ${bias>0?'above':'below'} this level; stop beyond the pullback ${bias>0?'low':'high'}.`});
-    else if(isFinite(eq))ahead.push({rule:'td',d:bias,kind:'info',e:eq,txt:`Daily and 1H are both ${bias>0?'bullish':'bearish'}. Waiting for price to pull back ${bias>0?'below':'above'} the 1H midpoint before looking for a 5-minute entry. Stop and target are set when the entry triggers.`});
+    else if(isFinite(eq))ahead.push({rule:'td',d:bias,kind:'info',e:eq,txt:`${split?'Pullback mode: the daily is '+(bias>0?'bullish':'bearish')+', the 1H is pulling back and the 15m has turned back with the daily.':'Daily and 1H are both '+(bias>0?'bullish':'bearish')+'.'} Waiting for price to pull back ${bias>0?'below':'above'} the 1H midpoint before looking for a 5-minute entry. Stop and target are set when the entry triggers.`});
   }
-  return {S:{tr,w,tot,rs,open,hist},trend:bias,rows,ahead,dB,hB,setup:eqOk!=null,vw,vSide,trig,st:st5,tg:tg5,eq};
+  return {S:{tr,w,tot,rs,open,hist},trend:bias,rows,ahead,dB,hB,qB,split,qFlip,setup:eqOk!=null,vw,vSide,trig,st:st5,tg:tg5,eq};
 }
 // Plain read of the last 5 closed 5-minute candles: colours, rejection candles and whether the pullback is still running.
 function read5(b,L,bias,k){
@@ -731,15 +738,15 @@ function render(){
     const T=TDv,o=s&&s.open,b=T.trend,dirW=d=>d>0?'Bullish':d<0?'Bearish':'Unclear';
     const st=[
       {n:'Daily',c:T.dB?'pass':'wait',t:T.dB?(T.dB>0?'▲ ':'▼ ')+dirW(T.dB):'No structure'},
-      {n:'1 hour',c:!T.hB||!T.dB?'wait':T.hB===T.dB?'pass':'fail',t:T.hB?(T.hB>0?'▲ ':'▼ ')+dirW(T.hB):'No structure',sub:!T.hB||!T.dB?'':T.hB===T.dB?'agrees':'disagrees'},
+      {n:'1 hour',c:!T.hB||!T.dB?'wait':T.hB===T.dB||T.trend?'pass':'wait',t:T.hB?(T.hB>0?'▲ ':'▼ ')+dirW(T.hB):'No structure',sub:!T.hB||!T.dB?'':T.hB===T.dB?'agrees':T.trend?'pullback, 15m back':'pullback, wait 15m'},
       {n:'15 min',c:!b?'':T.setup?'pass':'wait',t:!b?'–':T.setup?'Pullback done':'Waiting for pullback'},
       {n:'VWAP',c:!b?'':T.vw?'pass':'wait',t:'VWAP '+T.vSide+' EMA9',sub:!b?'':T.vw?'confirms':'not yet'},
       {n:'5 min',c:o?'pass':b&&T.setup&&T.vw?'wait':'',t:o?(s.prov?'Forming now':'Triggered'):b&&T.setup&&T.vw?'Waiting for close':'–'}];
     const met=st.filter(x=>x.c==='pass').length,ns=st.length;
     const tk=o?{e:o.e,st:o.st,tg:o.tg,d:o.d,lab:'Entry'}:b&&T.setup&&T.vw&&isFinite(T.trig)?{e:T.trig,st:T.st,tg:T.tg,d:b,lab:`5m close ${b>0?'above':'below'}`}:null;
     const ticket=tk?`<div class="ticket"><div><span>${esc(tk.d>0?'Buy':'Sell')} entry</span><b>${fmtP(pair,tk.e)}</b><small>${esc(tk.lab)}</small></div><div><span>Stop</span><b>${fmtP(pair,tk.st)}</b><small>−${esc(distTxt(pair,tk.e-tk.st))}</small></div><div><span>Target</span><b>${fmtP(pair,tk.tg)}</b><small>+${esc(distTxt(pair,tk.tg-tk.e))}</small></div></div>`:'';
-    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${met} of ${ns} steps met${met<ns&&!o?': no entry until all of them line up':''}.</p>${ticket}`
-      +`<p class="trust">Tested on 60 days of 5-minute prices after costs: ${esc(TD_TEST[pair])}. A small edge, not proven: risk 0.5% of your balance or less per trade.</p>`
+    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`All steps were met when this trade started. Right now ${met} of ${ns} are; the trade stays on until its stop, target or one day has passed.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}</p>${ticket}`
+      +`<p class="trust">${T.split?'Pullback mode (daily and 1H disagree), tested on 60 days of 5-minute prices after costs: '+esc(TD_TEST2[pair]):'Tested on 60 days of 5-minute prices after costs: '+esc(TD_TEST[pair])}. Not proven: risk 0.5% of your balance or less per trade.</p>`
       +`<details><summary>Details per timeframe</summary>${tdTab}</details>`+(both?`<details><summary>Other rules right now (not used)</summary>${both}</details>`:'');
   }
   const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction · ${esc(RULE_NAMES[mode])}</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}${TDv?tdUI:tdTab+both}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};  const lean=d=>mode==='ma'?(d>0?`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it.`:`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it.`)
@@ -754,10 +761,11 @@ function render(){
   else if(mode==='td'&&s.loading)set('','Loading…','Fetching daily, 1-hour, 15-minute and 5-minute candles.');
   else if(mode==='td'&&!s.open&&TDv){
     const T=TDv,B=T.trend>0?'Buy':'Sell';
-    if(!T.trend)set('','No trade',(T.dB&&T.hB?`Daily structure is ${T.dB>0?'bullish':'bearish'} but 1-hour is ${T.hB>0?'bullish':'bearish'}: they disagree, so neither a buy nor a sell setup is valid. `:'Daily or 1-hour structure has no clear direction yet. ')+nx);
-    else if(T.setup&&!T.vw)set(T.trend>0?'lean-up':'lean-dn',B+' setup: wait',`Daily, 1H and the 15-minute pullback line up for a ${B.toLowerCase()}, but VWAP is ${T.vSide} EMA9, so your confirmation is missing. The entry arms once VWAP is ${T.trend>0?'below':'above'} EMA9. ${nx}`);
-    else if(T.setup)set(T.trend>0?'lean-up':'lean-dn',B+' setup',`Daily and 1H are both ${T.trend>0?'bullish':'bearish'} and the 15-minute pullback is in place. Get ready: the trade starts when a 5-minute candle closes ${T.trend>0?'above':'below'} ${fmtP(pair,T.trig)}. The levels below move as the pullback develops. ${nx}`);
-    else set(T.trend>0?'lean-up':'lean-dn',B+' bias: wait',`Daily and 1H are both ${T.trend>0?'bullish':'bearish'}, so only ${B.toLowerCase()}s are allowed. Wait for price to pull back ${T.trend>0?'below':'above'} the 1H midpoint ${fmtP(pair,T.eq)} before a 5-minute entry. ${nx}`);
+    const md=T.split?`Pullback mode: the daily is ${T.trend>0?'bullish':'bearish'}, the 1-hour is pulling back against it and the 15-minute has turned back with the daily (lower confidence)`:`Daily and 1H are both ${T.trend>0?'bullish':'bearish'}`;
+    if(!T.trend)set('',T.split?(T.dB>0?'Buy':'Sell')+'s only: wait':'No trade',(T.split?`Daily is ${T.dB>0?'bullish':'bearish'}, the 1-hour is ${T.hB>0?'bullish':'bearish'}: a pullback against the daily. Trading with the 1-hour lost in the tests, so only ${T.dB>0?'buys':'sells'} with the daily are looked for, once the 15-minute structure turns ${T.dB>0?'bullish':'bearish'} again: a 15-minute close ${T.dB>0?'above':'below'} ${fmtP(pair,T.qFlip)}. `:'Daily or 1-hour structure has no clear direction yet. ')+nx);
+    else if(T.setup&&!T.vw)set(T.trend>0?'lean-up':'lean-dn',B+' setup: wait',`${md}, and the 15-minute pullback is in place for a ${B.toLowerCase()}, but VWAP is ${T.vSide} EMA9, so your confirmation is missing. The entry arms once VWAP is ${T.trend>0?'below':'above'} EMA9. ${nx}`);
+    else if(T.setup)set(T.trend>0?'lean-up':'lean-dn',B+' setup',`${md}, and the 15-minute pullback is in place. Get ready: the trade starts when a 5-minute candle closes ${T.trend>0?'above':'below'} ${fmtP(pair,T.trig)}. The levels below move as the pullback develops. ${nx}`);
+    else set(T.trend>0?'lean-up':'lean-dn',B+' bias: wait',`${md}, so only ${B.toLowerCase()}s are allowed. Wait for price to pull back ${T.trend>0?'below':'above'} the 1H midpoint ${fmtP(pair,T.eq)} before a 5-minute entry. ${nx}`);
   }
   else if(mode==='vw'&&s.loading)set('','Loading…','Fetching 5-minute candles for VWAP and EMA9.');
   else if(mode==='vw'&&a.VW){
@@ -1104,11 +1112,11 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   // what this timeframe is for, and what it says right now
   const sw=ms>0?'bullish':ms<0?'bearish':'not set yet',flip=ms>0?`A close below the swing low ${fmtP(pair,swLo)} would turn it bearish.`:ms<0?`A close above the swing high ${fmtP(pair,swHi)} would turn it bullish.`:'';
   const role={d:`Daily sets the direction: ${sw}. ${flip}`,
-    h1:`1 hour must agree with the daily: ${sw}${T.dB&&ms&&ms!==T.dB?' (disagrees, so no trade)':T.dB&&ms===T.dB?' (agrees)':''}. ${flip} The 1H range and midpoint decide where entries are looked for.`,
-    m15:`15 min is the setup: ${T.trend?`price must pull back into the shaded ${T.trend>0?'lower':'upper'} half of the 1H range (${T.setup?'done':'not yet'}).`:'no setup while daily and 1H disagree.'} 15m structure is ${sw}.`,
+    h1:`1 hour must agree with the daily: ${sw}${T.dB&&ms&&ms!==T.dB?' (a pullback against the daily: trades follow the daily once the 15-minute turns back)':T.dB&&ms===T.dB?' (agrees)':''}. ${flip} The 1H range and midpoint decide where entries are looked for.`,
+    m15:`15 min is the setup${T.split?' and, in pullback mode, must turn back with the daily':''}: ${T.trend?`price must pull back into the shaded ${T.trend>0?'lower':'upper'} half of the 1H range (${T.setup?'done':'not yet'}).`:T.split?'waiting for it to turn back with the daily (a close '+(T.dB>0?'above ':'below ')+fmtP(pair,T.qFlip)+').':'no direction yet.'} 15m structure is ${sw}.`,
     m5:`5 min is the entry: a candle closing ${T.trend>0?'above the highs':T.trend<0?'below the lows':'beyond the highs or lows'} of the 3 candles before it. 5m structure is ${sw}.`}[tf];
   const ent=lv?`${lv.live?'Open trade':'Entry'} ${fmtP(pair,lv.e)}, stop ${fmtP(pair,lv.st)}, target ${fmtP(pair,lv.tg)}: the same levels are drawn on every timeframe${[lv.e,lv.st,lv.tg].some(v=>!vis(v))?' (some sit outside this chart)':''}.`
-    :T.trend?`No entry yet: ${T.trend>0?'buys':'sells'} only, waiting for the ${T.setup?'5-minute trigger':'15-minute pullback past the 1H midpoint '+fmtP(pair,T.eq)}.`:'No entry: daily and 1H structure disagree, so neither a buy nor a sell is valid.';
+    :T.trend?`No entry yet: ${T.trend>0?'buys':'sells'} only, waiting for the ${T.setup?'5-minute trigger':'15-minute pullback past the 1H midpoint '+fmtP(pair,T.eq)}.`:T.split?`No entry yet: ${T.dB>0?'buys':'sells'} only, once a 15-minute candle closes ${T.dB>0?'above':'below'} ${fmtP(pair,T.qFlip)} (pullback mode).`:'No entry: daily or 1H structure has no clear direction yet.';
   const note=mode==='td'?`${role} ${ent}`:`${TF_NAME[tf]} structure is ${sw}. ${flip} ${lv?`${esc(RULE_NAMES[mode])} levels: entry ${fmtP(pair,lv.e)}, stop ${fmtP(pair,lv.st)}, target ${fmtP(pair,lv.tg)}.`:`${RULE_NAMES[mode]} has no entry level right now.`}`;
   $('mapNote').textContent=`${PAIRS[pair].name}, ${N} ${TF_NAME[tf].toLowerCase()} candles${mv.end>=1?`, scrolled back to ${new Date(+B[N-1].t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:', up to now'}. ${note}`;
 }

@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: write   # lets each run start the next one (GitHub's timer is too unreliable on its own)
 
 concurrency:
   group: phone-pings
@@ -32,3 +33,10 @@ jobs:
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: node .github/pinger.js
+      # Hand over to a fresh run so pings never stop. It waits in the queue (same concurrency group) until this run ends.
+      # To stop the pings: Actions > Phone pings > ... > Disable workflow.
+      - name: Start the next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pinger.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"

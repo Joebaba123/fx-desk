@@ -100,7 +100,8 @@ a{color:inherit}ol{padding-left:18px;margin:0}
 .setup h4{margin:0 0 2px;font:600 15px "Instrument Sans",sans-serif;color:var(--ink)}
 .setup .lv{font-variant-numeric:tabular-nums;color:var(--ink)}
 .setup .tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 6px;margin-left:6px;border:1px solid currentColor}
-#map{width:100%;display:block;background:var(--card)}
+#map{width:100%;display:block;background:var(--card);touch-action:pan-y;cursor:grab;user-select:none}#map:active{cursor:grabbing}
+.zoomrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0 0 8px}.zoomrow .mini{min-width:44px;min-height:40px;font-size:16px}.zoomrow .note{font-size:12px;margin:0}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0}.legend i{display:inline-block;width:14px;height:8px;margin-right:6px;vertical-align:middle}
 @media(max-width:980px){.hero .side-col{order:-1}}
 @media(max-width:600px){#board th:nth-child(4),#board td:nth-child(4),#board th:nth-child(5),#board td:nth-child(5),#board th:nth-child(6),#board td:nth-child(6){display:none}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
@@ -133,6 +134,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
         <h2 class="h3">Structure map</h2>
         <p class="note" style="margin-top:0" id="mapNote">The last 120 candles the desk is reading.</p>
         <div class="tabs maptf" id="mapTf" role="group" aria-label="Chart timeframe" hidden><button type="button" data-tf="d">Daily</button><button type="button" data-tf="h1">1 hour</button><button type="button" data-tf="m15">15 min</button><button type="button" data-tf="m5">5 min</button></div>
+        <div class="zoomrow" id="mapZoom"><button type="button" class="mini" data-z="out" aria-label="Zoom out">−</button><button type="button" class="mini" data-z="in" aria-label="Zoom in">+</button><button type="button" class="mini" data-z="back">◀ Back</button><button type="button" class="mini" data-z="reset">Latest ▶</button><span class="note">Drag or swipe to scroll back, pinch or mouse wheel to zoom, double-tap for the latest candles.</span></div>
         <canvas id="map" height="380" aria-label="Chart of recent candles with swing points, structure breaks, the open fair value gap and the next entry levels"></canvas>
         <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><i style="background:#888;height:2px"></i>1H midpoint / range</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(46,160,90,.35)"></i>Zone to look for entries</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>Target</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
       </section>
@@ -1009,7 +1011,8 @@ const TF_NAME={d:'Daily',h1:'1 hour',m15:'15 min',m5:'5 min'},TF_MS={d:86400000,
 function drawTD(cv,g,W,H,K,a,S,dg){
   const T=a.TD,M=mtf[pair],tf=TF_NAME[store.get('mapTf','m5')]?store.get('mapTf','m5'):'m5',full=M[tf];
   for(const b of $('mapTf').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.tf===tf);
-  const N0=full.length,B=full.slice(-120),off=N0-B.length,N=B.length,ST=structTD(full),last=Math.max(0,lastClosedIdx(full,TF_MS[tf],Date.now()));
+  const N0=full.length;if(mv.key!==pair+tf){mv.key=pair+tf;mv.count=120;mv.end=0}mv.n=N0;mvClamp();
+  const e0=N0-Math.round(mv.end),s0=Math.max(0,e0-Math.round(mv.count)),B=full.slice(s0,e0),off=s0,N=B.length,ST=structTD(full),last=Math.max(0,lastClosedIdx(full,TF_MS[tf],Date.now()));
   const mode=ruleOf(pair),own=mode!=='td'&&mode!=='both'?setupsFor(pair).find(x=>x.rule===mode&&x.kind!=='rsi'&&x.kind!=='info'):null;
   const lv=S.open?{e:S.open.e,st:S.open.st,tg:S.open.tg,live:1}:mode==='td'?(T.trend&&T.setup&&isFinite(T.trig)?{e:T.trig,st:T.st,tg:T.tg}:null):own?{e:own.e,st:own.st,tg:own.tg}:null;
   const HS=structTD(M.h1),hi1=lastClosedIdx(M.h1,3600000,Date.now()),rLo=hi1>=0?HS.lo[hi1]:NaN,rHi=hi1>=0?HS.hi[hi1]:NaN;
@@ -1019,7 +1022,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   const extra=[...(lv?[lv.e,lv.st,lv.tg]:[]),T.eq,swHi,swLo,...(tf!=='d'?[rLo,rHi]:[])];
   for(const v of extra)if(inView(v)){hi=Math.max(hi,v);lo=Math.min(lo,v)}
   const pad=(hi-lo)*0.05;hi+=pad;lo-=pad;
-  const R=64,cw=(W-R)/N,y=v=>H-18-(v-lo)/(hi-lo)*(H-28),x=i=>i*cw+cw/2,vis=v=>isFinite(v)&&v<=hi&&v>=lo;
+  const R=64,cw=(W-R)/N,y=v=>H-18-(v-lo)/(hi-lo)*(H-28),x=i=>i*cw+cw/2;mv.cw=cw;const vis=v=>isFinite(v)&&v<=hi&&v>=lo;
   g.clearRect(0,0,W,H);g.font='12px "Instrument Sans",sans-serif';
   g.strokeStyle=K.line;g.fillStyle=K.mute;g.lineWidth=1;
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g.beginPath();g.moveTo(0,y(v));g.lineTo(W-R,y(v));g.stroke();g.fillText(v.toFixed(dg),W-R+4,y(v)+4)}
@@ -1063,10 +1066,30 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   const ent=lv?`${lv.live?'Open trade':'Entry'} ${fmtP(pair,lv.e)}, stop ${fmtP(pair,lv.st)}, target ${fmtP(pair,lv.tg)}: the same levels are drawn on every timeframe${[lv.e,lv.st,lv.tg].some(v=>!vis(v))?' (some sit outside this chart)':''}.`
     :T.trend?`No entry yet: ${T.trend>0?'buys':'sells'} only, waiting for the ${T.setup?'5-minute trigger':'15-minute pullback past the 1H midpoint '+fmtP(pair,T.eq)}.`:'No entry: daily and 1H structure disagree, so neither a buy nor a sell is valid.';
   const note=mode==='td'?`${role} ${ent}`:`${TF_NAME[tf]} structure is ${sw}. ${flip} ${lv?`${esc(RULE_NAMES[mode])} levels: entry ${fmtP(pair,lv.e)}, stop ${fmtP(pair,lv.st)}, target ${fmtP(pair,lv.tg)}.`:`${RULE_NAMES[mode]} has no entry level right now.`}`;
-  $('mapNote').textContent=`${PAIRS[pair].name}, last ${N} ${TF_NAME[tf].toLowerCase()} candles. ${note}`;
+  $('mapNote').textContent=`${PAIRS[pair].name}, ${N} ${TF_NAME[tf].toLowerCase()} candles${mv.end>=1?`, scrolled back to ${new Date(+B[N-1].t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:', up to now'}. ${note}`;
 }
 window.addEventListener('resize',()=>drawMap());
-$('mapTf').addEventListener('click',e=>{const b=e.target.closest('button[data-tf]');if(b){store.set('mapTf',b.dataset.tf);drawMap()}});
+// Zoom and scroll for the structure map: drag or swipe sideways to scroll back in time, pinch or mouse wheel to zoom,
+// double-tap or "Latest" to return to the newest candles. The view resets when the pair or timeframe changes.
+const mv={count:120,end:0,key:'',n:0,cw:5};
+const mvClamp=()=>{mv.count=Math.max(20,Math.min(Math.max(20,mv.n),mv.count));mv.end=Math.max(0,Math.min(Math.max(0,mv.n-mv.count),mv.end))};
+(()=>{
+  const cv=$('map'),pts=new Map();let pinch=null,raf=0;
+  const redraw=()=>{mvClamp();if(!raf)raf=requestAnimationFrame(()=>{raf=0;drawMap()})};
+  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,c:mv.count}}});
+  cv.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;
+    if(pts.size===1)mv.end+=(e.clientX-p.x)/(mv.cw||5);
+    p.x=e.clientX;p.y=e.clientY;
+    if(pts.size===2&&pinch){const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(d>10)mv.count=pinch.c*pinch.d/d}
+    redraw()});
+  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaX)>Math.abs(e.deltaY))mv.end-=e.deltaX/(mv.cw||5);else mv.count*=e.deltaY>0?1.15:1/1.15;redraw()},{passive:false});
+  cv.addEventListener('dblclick',()=>{mv.count=120;mv.end=0;redraw()});
+  $('mapZoom').addEventListener('click',e=>{const b=e.target.closest('button[data-z]');if(!b)return;const z=b.dataset.z;
+    if(z==='in')mv.count/=1.4;else if(z==='out')mv.count*=1.4;else if(z==='back')mv.end+=mv.count*0.5;else{mv.count=120;mv.end=0}redraw()});
+})();$('mapTf').addEventListener('click',e=>{const b=e.target.closest('button[data-tf]');if(b){store.set('mapTf',b.dataset.tf);drawMap()}});
 
 /* ---------- leaderboard: the 4 rules trade automatically on the pair on screen; your logged trades join as "You" ---------- */
 let mine=store.get('mine',[]);

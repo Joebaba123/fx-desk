@@ -739,10 +739,13 @@ function topDown(M,k){
   // enough room for ordinary wicks without a wide stop (lab22: best of the tested floors on EUR/USD; a full candle was wider for no gain).
   const stopOf=(z,e,i)=>{let st=far(z)-z.d*0.5*z.a15;const mn=Math.max(A5[i],0.75*(z.a15||0));if(Math.abs(e-st)<mn)st=e-z.d*mn;return st};
   const ev=[];
-  for(const z of Z){z.state='wait';for(let j=Math.max(z.from,40);j<L&&j<z.from+288;j++){const c=b5[j].c;
+  // A zone is watched for 8 hours (96 five-minute candles), then dropped so newer FVGs take over (lab27: same profit as 24 hours on
+  // EUR/USD, slightly better on NZD/USD). Following the newest FVG's direction instead of the daily lost money on every pair.
+  const ZLIFE=96;
+  for(const z of Z){z.state='wait';for(let j=Math.max(z.from,40);j<L&&j<z.from+ZLIFE;j++){const c=b5[j].c;
       if(z.d<0?c>far(z):c<far(z)){z.state='dead';z.tEnd=+b5[j].t;break}
       const tl=b5[j].oa?0:OA_TOL[k];if((z.d<0?b5[j].h>=near(z)+tl:b5[j].l<=near(z)-tl)&&(z.d<0?c<near(z):c>near(z))){z.state='used';z.tEnd=+b5[j].t;ev.push({z,j});break}}
-    if(z.state==='wait'&&L>=z.from+288)z.state='old'}
+    if(z.state==='wait'&&L>=z.from+ZLIFE)z.state='old'}
   ev.sort((p,q)=>p.j-q.j);
   // Anti-chase (lab20): the confirming candle often closes far past the zone. Instead of entering at that close, a limit order
   // waits at the zone's near edge for 30 minutes (6 five-minute candles). No pullback in time, or a close beyond the far edge: no trade.
@@ -953,6 +956,8 @@ function render0(){
       +(()=>{if(o||!b||T.pending)return '';const px=livePx(pair),side=b>0?'above':'below',hmm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
         const A=(T.act||[]).filter((z,i,arr)=>arr.findIndex(y=>zn(y)===zn(z)&&fmtP(pair,y.showBot)===fmtP(pair,z.showBot)&&fmtP(pair,y.showTop)===fmtP(pair,z.showTop))===i).slice(0,5),C=T.cand||[];let h='';
         if(A.length)h+=`<div class="wl"><b>${A.length} ${b>0?'buy':'sell'} zone${A.length>1?'s':''} watched</b> <small>(any of them can give the entry; each is pinged when price reaches it)</small><ul>${A.map(z=>{const e=b>0?z.showTop:z.showBot;return `<li><b>${zn(z)} ${fmtP(pair,z.showBot)}–${fmtP(pair,z.showTop)}</b>${px!=null?` · ${esc(distTxt(pair,e-px))} ${e>px?'above':'below'} price`:''}${z===T.zone&&T.inZone?' · <b>price is in it now</b>':''}<br><small>Entry if a 5-minute candle touches ${fmtP(pair,e)} and closes back ${side} it.</small></li>`}).join('')}</ul></div>`;
+        const NW=(T.zones||[]).filter(z=>z.kind==='fvg'&&z.state==='wait').sort((p,q)=>q.from-p.from).slice(0,4);
+        if(NW.length)h+=`<div class="wl"><b>Newest 15-minute FVGs, both directions</b> <small>(to read where price is building; only ${b>0?'buy':'sell'} zones give entries here, because following each new FVG's direction lost money in the tests)</small><ul>${NW.map(z=>`<li><b>${z.d>0?'▲ Buy':'▼ Sell'} FVG ${fmtP(pair,z.bot)}–${fmtP(pair,z.top)}</b> · formed ${hmm(z.tInv)}${z.d!==b?' · <small>other direction: no entry</small>':''}</li>`).join('')}</ul></div>`;
         if(C.length)h+=`<div class="wl"><b>Could become ${b>0?'buy':'sell'} IFVGs</b> <small>(15-minute FVGs not closed through yet)</small><ul>${C.map(c=>`<li><b>FVG ${fmtP(pair,c.bot)}–${fmtP(pair,c.top)}</b><br><small>Becomes a ${b>0?'buy':'sell'} IFVG if a 15-minute candle closes ${b>0?'above '+fmtP(pair,c.top):'below '+fmtP(pair,c.bot)} before ${hmm(c.until)}.</small></li>`).join('')}</ul></div>`;
         return h})()
       +`<p class="trust">Tested on 60 days of 5-minute prices after costs: ${esc(TD_TEST[pair])}. Not proven: risk 0.5% of your balance or less per trade.</p>`

@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # publishes USD/JPY and NZD/USD candles to the "data" branch
   actions: write   # lets each run start the next one (GitHub's timer is too unreliable on its own)
 
 concurrency:
@@ -32,6 +32,7 @@ jobs:
       - name: Watch the market and ping
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          GH_TOKEN: ${{ github.token }}
         run: node .github/pinger.js
       # Hand over to a fresh run so pings never stop. It waits in the queue (same concurrency group) until this run ends.
       # To stop the pings: Actions > Phone pings > ... > Disable workflow.

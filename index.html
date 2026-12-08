@@ -143,7 +143,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
       <div class="chart" id="chart"></div>
       </div>
       <div class="side-col">
-        <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: EUR/USD, GBP/USD</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">One rule on every pair: daily and 1-hour structure, 15-minute pullback, VWAP/EMA9, then a closed 5-minute candle and a limit entry. Session levels and liquidity sweeps are marked for context.</p></div></div>
+        <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: all 4 pairs</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">One rule on every pair: daily and 1-hour structure, 15-minute pullback, VWAP/EMA9, then a closed 5-minute candle and a limit entry. Session levels and liquidity sweeps are marked for context.</p></div></div>
         <section class="card" id="kzCard">
           <h2 class="h3">Session highs and lows</h2>
           <p class="note" style="margin-top:0">ICT killzones, New York time: Asia 20:00–00:00, London 02:00–05:00, New York 09:30–11:00. Latest session of each.</p>
@@ -178,7 +178,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
         <h2 class="h3">Log your own trade</h2>
         <p class="note" style="margin-top:0">Your trades join the leaderboard as "You". Stored on this device only.</p>
         <form id="myForm" class="form7">
-          <div><label for="mPair">Pair</label><select id="mPair"><option value="EURUSD">EUR/USD</option><option value="GBPUSD">GBP/USD</option></select></div>
+          <div><label for="mPair">Pair</label><select id="mPair"><option value="EURUSD">EUR/USD</option><option value="GBPUSD">GBP/USD</option><option value="USDJPY">USD/JPY</option><option value="NZDUSD">NZD/USD</option></select></div>
           <div><label for="mDir">Direction</label><select id="mDir"><option>Buy</option><option>Sell</option></select></div>
           <div><label for="mEntry">Entry</label><input id="mEntry" type="number" step="any" required></div>
           <div><label for="mExit">Exit (blank if still open)</label><input id="mExit" type="number" step="any"></div>
@@ -243,7 +243,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
         <button type="button" class="btn" id="alertBtn">Turn on alerts</button>
         <p class="note" id="alertState"></p>
         <label for="watchSel">Watch for signals on</label>
-        <select id="watchSel"><option value="current">The pair on screen</option><option value="all">All three pairs</option></select>
+        <select id="watchSel"><option value="current">The pair on screen</option><option value="all">All 4 pairs</option></select>
       </section>
       <section class="card">
         <h2 class="h3">Settings</h2>
@@ -282,7 +282,10 @@ a{color:inherit}ol{padding-left:18px;margin:0}
 {
 const PAIRS={
   EURUSD:{name:'EUR/USD',tv:'OANDA:EURUSD',kr:'EURUSD',cur:['EUR','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 EUR)',dg:5,spread:0.00014},
-  GBPUSD:{name:'GBP/USD',tv:'OANDA:GBPUSD',kr:'GBPUSD',cur:['GBP','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 GBP)',dg:5,spread:0.0002}
+  GBPUSD:{name:'GBP/USD',tv:'OANDA:GBPUSD',kr:'GBPUSD',cur:['GBP','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 GBP)',dg:5,spread:0.0002},
+  // No free feed a browser can read for these two: the GitHub pinger publishes their candles every 5 minutes (gh:1).
+  USDJPY:{name:'USD/JPY',tv:'OANDA:USDJPY',gh:1,cur:['USD','JPY'],pip:0.01,unit:'pips',get per(){try{return 1000/(livePx('USDJPY')||155)}catch(e){return 6.4}},lot:'standard lots (100,000 USD)',dg:3,spread:0.014},
+  NZDUSD:{name:'NZD/USD',tv:'OANDA:NZDUSD',gh:1,cur:['NZD','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 NZD)',dg:5,spread:0.0002}
 };
 const TFM={'15m':15,'1h':60,'4h':240};
 const $=id=>document.getElementById(id);
@@ -349,7 +352,19 @@ const BYBIT_IV={5:'5',15:'15',60:'60',240:'240',1440:'D'},OKX_IV={5:'5m',15:'15m
 // typical candle range beyond the body are trimmed, so swings, structure and the map use real levels.
 function trimWicks(a){const rg=a.map(x=>x.h-x.l).sort((x,y)=>x-y),med=rg[rg.length>>1]||0;if(!med)return a;return a.map(x=>{const top=Math.max(x.o,x.c),bot=Math.min(x.o,x.c);return {...x,h:Math.min(x.h,top+4*med),l:Math.max(x.l,bot-4*med)}})}
 async function fetchBars(k,min){return trimWicks(await fetchRaw(k,min))}
+// USD/JPY and NZD/USD candles from the repository's "data" branch (Yahoo Finance, refreshed every 5 minutes by the pinger).
+const GH_DATA='https://raw.githubusercontent.com/Joebaba123/fx-desk/data/',ghCache={};
+async function ghData(k){const c=ghCache[k];if(c&&Date.now()-c.got<60000)return c.j;
+  const j=await (await fetch(GH_DATA+k+'.json?t='+Math.floor(Date.now()/60000))).json();ghCache[k]={j,got:Date.now()};return j}
+function aggBars(b,min){const ms=min*60000,out=[];for(const x of b){const t=Math.floor(+x.t/ms)*ms,l=out[out.length-1];if(l&&+l.t===t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c}else out.push({t:new Date(t),o:x.o,h:x.h,l:x.l,c:x.c,v:0})}return out}
 async function fetchRaw(k,min){
+  if(PAIRS[k].gh){const j=await ghData(k),A=j[{5:'5m',15:'15m',60:'60m',240:'60m',1440:'1d'}[min]];if(!A||!A.t.length)throw new Error('No data yet');
+    const age=Date.now()/1000-j.at;if(age>30*60&&!fxClosed(new Date()))throw new Error(`${PAIRS[k].name} candles are ${Math.round(age/60)} minutes old: the GitHub "Phone pings" job that publishes them seems to be stopped.`);
+    const seen=new Map();A.t.forEach((t,i)=>seen.set(t,{t:new Date(t*1000),o:A.o[i],h:A.h[i],l:A.l[i],c:A.c[i],v:0})); // one candle per time
+    let b=[...seen.values()].sort((p,q)=>p.t-q.t).filter(x=>!fxClosed(x.t));
+    if(min===240)b=aggBars(b,240);
+    if(min<1440)b=b.filter(x=>+x.t+min*60000<=j.at*1000); // drop the candle that was still forming when published
+    return b}
   // Spot FX and gold close Friday 17:00 to Sunday 17:00 New York: weekend candles are dropped so averages match OANDA/TradingView.
   const keep=x=>!fxClosed(x.t);
   if(k==='XAUUSD'&&goldSrc!=='kraken'){
@@ -402,13 +417,13 @@ const nap=ms=>new Promise(r=>setTimeout(r,ms));
 // Kraken's FX wicks differ from OANDA's by about 1.4 pips on a typical candle (4+ pips on 1 in 10), enough for the map to show
 // a touch that never happened on OANDA. Every 3 seconds the live OANDA 5- and 15-minute candle (open, high, low, close so far) is
 // recorded; a candle seen in its last 30 seconds is "checked" and its OANDA prices replace the feed's. Kept for 2 days on this device.
-const OA_TOL={EURUSD:0.0001,GBPUSD:0.0001,XAUUSD:0.5};
-const oa=(()=>{const x=store.get('oaBars',null);return x&&x.EURUSD?x:{EURUSD:{},GBPUSD:{},XAUUSD:{}}})(),oaPx={};let oaSaved=0;
+const OA_TOL={EURUSD:0.0001,GBPUSD:0.0001,USDJPY:0.01,NZDUSD:0.0001};
+const oa=(()=>{const x=store.get('oaBars',null)||{};for(const k of Object.keys(PAIRS))x[k]=x[k]||{};return x})(),oaPx={};let oaSaved=0;
 const oaLive=k=>oaPx[k]&&Date.now()-oaPx[k].t<15000;
 async function pollOanda(){
   const cols=['close','open|5','high|5','low|5','close|5','open|15','high|15','low|15','close|15'];
   const req=async(m,tk)=>{try{return (await (await fetch(`https://scanner.tradingview.com/${m}/scan`,{method:'POST',body:JSON.stringify({symbols:{tickers:tk},columns:cols})})).json()).data||[]}catch(e){return []}};
-  const [fx,cf]=await Promise.all([req('forex',['OANDA:EURUSD','OANDA:GBPUSD']),Promise.resolve([])]),now=Date.now();
+  const [fx,cf]=await Promise.all([req('forex',Object.keys(PAIRS).map(k=>'OANDA:'+k)),Promise.resolve([])]),now=Date.now();
   for(const r of [...fx,...cf]){const k=(r.s||'').replace('OANDA:',''),d=r.d;if(!oa[k]||!d||!(d[0]>0))continue;
     for(const [m,i] of [[5,1],[15,5]]){const t0=Math.floor(now/(m*60000))*m*60000;if(now-t0<20000||!(d[i+1]>0)||!(d[i+2]>0))continue; // the first 20 s may still show the last candle
       oa[k][m+':'+t0]={o:d[i],h:d[i+1],l:d[i+2],c:d[i+3],seen:now}}
@@ -416,7 +431,9 @@ async function pollOanda(){
   if(now-oaSaved>30000){oaSaved=now;for(const k in oa)for(const id in oa[k])if(now-oa[k][id].seen>2*86400000)delete oa[k][id];store.set('oaBars',oa)}
 }
 // Replace feed candles by the checked OANDA ones (5 and 15 minutes).
-function oaApply(k,b,m){if(!b||!oa[k])return b;const ms=m*60000;for(const x of b){const r=oa[k][m+':'+(+x.t)];if(r&&r.seen>=+x.t+ms-30000){x.o=r.o;x.h=r.h;x.l=r.l;x.c=r.c;x.oa=1}}return b}
+function oaApply(k,b,m){if(!b||!oa[k])return b;const ms=m*60000;for(const x of b){const r=oa[k][m+':'+(+x.t)];if(r&&r.seen>=+x.t+ms-30000){x.o=r.o;x.h=r.h;x.l=r.l;x.c=r.c;x.oa=1}}
+  // published candles can be up to ~10 minutes behind: add the checked OANDA candles that came after them
+  if(PAIRS[k].gh&&b.length){let t=+b[b.length-1].t+ms;while(t+ms<=Date.now()){const r=oa[k][m+':'+t];if(!r||r.seen<t+ms-30000)break;b.push({t:new Date(t),o:r.o,h:r.h,l:r.l,c:r.c,v:0,oa:1});t+=ms}}return b}
 async function fetchMTF(k){
   const o={...(mtf[k]||{})};let got=0;
   for(const [n,m] of Object.entries(MTF_MIN)){
@@ -442,8 +459,8 @@ const ema=(a,n)=>{const k=2/(n+1),o=[];a.forEach((v,i)=>o.push(i?v*k+o[i-1]*(1-k
 function rsiS(c,n=14){const o=new Array(c.length).fill(50);let g=0,l=0;for(let i=1;i<=n;i++){const d=c[i]-c[i-1];if(d>0)g+=d;else l-=d}g/=n;l/=n;o[n]=l===0?100:100-100/(1+g/l);for(let i=n+1;i<c.length;i++){const d=c[i]-c[i-1];g=(g*(n-1)+Math.max(d,0))/n;l=(l*(n-1)+Math.max(-d,0))/n;o[i]=l===0?100:100-100/(1+g/l)}return o}
 function atrS(b,n=14){const tr=b.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-b[i-1].c),Math.abs(x.l-b[i-1].c)):x.h-x.l),o=new Array(b.length).fill(tr[0]);let a=tr.slice(1,n+1).reduce((s,v)=>s+v,0)/n;o[n]=a;for(let i=n+1;i<tr.length;i++){a=(a*(n-1)+tr[i])/n;o[i]=a}return o}
 // Spread plus slippage charged on every trade, in price units.
-const COST={EURUSD:0.00017,GBPUSD:0.00025,XAUUSD:0.45};
-const COST_TXT={EURUSD:'1.7 pips',GBPUSD:'2.5 pips',XAUUSD:'$0.45'};
+const COST={EURUSD:0.00017,GBPUSD:0.00025,USDJPY:0.017,NZDUSD:0.00025};
+const COST_TXT={EURUSD:'1.7 pips',GBPUSD:'2.5 pips',USDJPY:'1.7 pips',NZDUSD:'2.5 pips'};
 // Fast daylight-saving rules for London and New York, so session checks over years of candles stay quick.
 const dstCache={};
 function dst(y){
@@ -602,7 +619,7 @@ function kzInPath(k,e,tg){const M=mtf[k];if(!M||!M.m5||!isFinite(e)||!isFinite(t
 // session highs/lows, 15-minute swings (live 24h) and 1-hour swings (live 48h). A sweep is the FIRST closed 5m candle that trades
 // beyond an untouched pool and closes back inside it; a close beyond it is a break instead. Tested on 60 days (lab13):
 // as a reversal entry no version made money in both halves of the data, on either pair.
-const SWEEP_TEST={EURUSD:'130 sweeps in 60 days. 4 hours after a sweep, price had on average moved 4 pips further the way the sweep pointed, not back',GBPUSD:'356 sweeps in 60 days. An hour after a sweep, price had on average come back 0.6 pips, less than the 2.5-pip spread',XAUUSD:'not tested on gold'};
+const SWEEP_TEST={EURUSD:'130 sweeps in 60 days. 4 hours after a sweep, price had on average moved 4 pips further the way the sweep pointed, not back',GBPUSD:'356 sweeps in 60 days. An hour after a sweep, price had on average come back 0.6 pips, less than the 2.5-pip spread',XAUUSD:'not tested on gold',USDJPY:'not tested on USD/JPY',NZDUSD:'not tested on NZD/USD'};
 function liqSweeps(k){
   const M=mtf[k];if(!M||!M.m5||!M.m5.length)return null;const PL=liqPools(M);if(!PL)return null;const b=M.m5,L=PL.L,P=PL.P;
   const byBar=new Map(),open=[];
@@ -625,7 +642,7 @@ const ema9=b=>ema(b.map(x=>x.c),9);
 // The user's strategy on 5-minute candles: VWAP crossing above EMA9 = sell ("puts"), crossing below = buy ("calls").
 // Exit when a 5-minute candle closes through EMA9 against the trade. It has no fixed stop or target, so results are counted
 // in units of one average 5-minute candle range (ATR) at entry. Tested on 60 days of 5-minute prices after costs: it lost.
-const VW_TEST={EURUSD:'448 trades, 18% won, −849 pips (−1.9 pips per trade)',GBPUSD:'496 trades, 16% won, −1,474 pips (−3.0 pips per trade)',XAUUSD:'not tested on gold'};
+const VW_TEST={EURUSD:'448 trades, 18% won, −849 pips (−1.9 pips per trade)',GBPUSD:'496 trades, 16% won, −1,474 pips (−3.0 pips per trade)',XAUUSD:'not tested on gold',USDJPY:'not tested on USD/JPY',NZDUSD:'not tested on NZD/USD'};
 function vwRule(M,k){
   const b=M.m5,n=b.length,L=n-1,c=b.map(x=>x.c),V=vwapS(b),E=ema9(b),A=atrS(b),cost=COST[k];
   let i=Math.min(40,L),tr=0,w=0,tot=0,open=null;const rs=[],hist=[];
@@ -645,11 +662,11 @@ const TD_TG=1.5;
 // GBP/USD about the same (+0.08R to +0.07R). Entries against that reading lost badly (−0.28R and −0.37R per trade).
 // Pullback mode (daily and 1H disagree, 15m back with the daily), same entry, stop and target: tested separately.
 // Following the 1H instead lost (EUR/USD −0.23R, GBP/USD −0.03R per trade).
-const TD_TEST2={EURUSD:'45 trades, 58% won, +0.30R per trade (+13.4R in total)',GBPUSD:'57 trades, 44% won, −0.07R per trade (−3.7R in total): a slight loss on this pair',XAUUSD:'not tested on gold'};
+const TD_TEST2={EURUSD:'45 trades, 58% won, +0.30R per trade (+13.4R in total)',GBPUSD:'57 trades, 44% won, −0.07R per trade (−3.7R in total): a slight loss on this pair',XAUUSD:'not tested on gold',USDJPY:'not tested on USD/JPY',NZDUSD:'not tested on NZD/USD'};
 // Final version (both modes, VWAP confirmation, limit entry at the broken level), 60 days of 5-minute prices after costs.
 // IFVG rule (lab15: daily direction, 15m IFVG, closed 5m candle touching it and closing back out, stop past the far edge
 // +0.5 ATR15, target the nearest untouched liquidity). Picked from 108 settings as the one that made money in both halves on EUR/USD and gold.
-const TD_TEST={EURUSD:'167 trades, 47% ended in profit, +0.40R per trade (+66.3R in total) with the limit at the zone edge and a stop at least 3/4 of an average 15-minute candle away (median 4.9 pips); positive in both halves',XAUUSD:'128 trades, 41% ended in profit, +0.28R per trade (+36.1R in total) on gold futures with the limit entry and the same stop rule (median $7.0); positive in both halves',GBPUSD:'171 trades, 35% ended in profit, −0.11R per trade (−18.7R in total). No setting made money on GBP/USD in the tests: use it on EUR/USD and gold'};
+const TD_TEST={EURUSD:'167 trades, 47% ended in profit, +0.40R per trade (+66.3R in total) with the limit at the zone edge and a stop at least 3/4 of an average 15-minute candle away (median 4.9 pips); positive in both halves',XAUUSD:'128 trades, 41% ended in profit, +0.28R per trade (+36.1R in total) on gold futures with the limit entry and the same stop rule (median $7.0); positive in both halves',GBPUSD:'171 trades, 35% ended in profit, −0.11R per trade (−18.7R in total). No setting made money on GBP/USD in the tests: EUR/USD is the only pair where this rule made money',USDJPY:'215 trades, 30% ended in profit, −0.29R per trade (−62.7R in total), losing in 3 of 4 fifteen-day stretches. THIS RULE LOST MONEY ON USD/JPY: entries are shown because you asked, not because they work',NZDUSD:'247 trades, 25% ended in profit, −0.50R per trade (−124.2R in total), losing in all 4 fifteen-day stretches; the ~3-pip stops are too small for the spread. THIS RULE LOST MONEY ON NZD/USD: entries are shown because you asked, not because they work'};
 // Liquidity pools on CLOSED 5-minute candles: previous forex-day high/low, completed Asia/London/New York session highs/lows,
 // 15-minute swings (live 24h) and 1-hour swings (live 48h). taken = the first 5m candle that traded beyond it (-1 if none yet).
 function liqPools(M){
@@ -746,7 +763,7 @@ function topDown(M,k){
   // The read right now.
   const now=Date.now(),c=ctx(now),di=c.di,hi=c.hi,dB=di>=0?D.ms[di]:0,hB=hi>=0?H.ms[hi]:0,qB=c.mi>=0?Q.ms[c.mi]:0,bias=dB||0,px=b5[L].c;
   const live=Z.filter(z=>z.state==='wait'&&z.from<=L);
-  const act=live.filter(z=>z.d===bias).sort((p,q)=>Math.abs(near(p)-px)-Math.abs(near(q)-px)),touched=act.find(z=>bias<0?b5[L].h>=near(z):b5[L].l<=near(z)),zone=touched||act[0]||null;
+  const act=live.filter((z,i)=>z.d===bias&&live.findIndex(y=>y.d===z.d&&Math.abs(y.bot-z.bot)<PAIRS[k].pip/2&&Math.abs(y.top-z.top)<PAIRS[k].pip/2)===i).sort((p,q)=>Math.abs(near(p)-px)-Math.abs(near(q)-px)),touched=act.find(z=>bias<0?b5[L].h>=near(z):b5[L].l<=near(z)),zone=touched||act[0]||null;
   let trig=NaN,st5=NaN,tg5=NaN,tgPool=null,tps5=null,tpNames=null;
   if(zone){trig=near(zone);st5=stopOf(zone,trig,L);const P3n=tpsFor(PL,PL?PL.L:L,bias,trig,Math.abs(trig-st5));if(P3n){tps5=P3n.tps;tpNames=P3n.names;tg5=tps5[0];tgPool={name:tpNames[0],p:tg5}}}
   const inZone=zone?(bias<0?b5[L].h>=trig:b5[L].l<=trig):false;
@@ -922,9 +939,9 @@ function render0(){
       :`<div class="ticket"><div><span>${esc(tk.d>0?'Buy':'Sell')} entry</span><b>${fmtP(pair,tk.e)}</b><small>${esc(tk.lab)}</small></div><div><span>Stop</span><b>${fmtP(pair,tk.st)}</b><small>−${esc(distTxt(pair,tk.e-tk.st))}</small></div><div><span>Target</span><b>${fmtP(pair,tk.tg)}</b><small>+${esc(distTxt(pair,tk.tg-tk.e))}</small></div></div>`;
     const RN=T.runner,runNote=RN?`<p class="met">Earlier ${RN.d>0?'buy':'sell'} from ${hm(RN.tFill||RN.t)} at ${fmtP(pair,RN.e)}: TP${Math.min(RN.done,3)} hit, its stop is at the entry, so it can't lose. If you're in it, let TP${Math.min(RN.done+1,3)} ${fmtP(pair,RN.tps[Math.min(RN.done,2)])} run. The desk is already looking for the next trade.</p>`:'';
     const inPath=tk?kzInPath(pair,tk.e,tk.tg):[],M_=T.missed,missNote=M_&&!o&&!P&&Date.now()-M_.t<3*3600000?`<p class="met">Skipped the ${M_.d>0?'buy':'sell'} signal at ${hm(M_.t)}: ${M_.why} (${fmtP(pair,M_.lv)}).</p>`:'',SQ=liqSweeps(pair),SW=SQ&&SQ.sw.length?SQ.sw[SQ.sw.length-1]:null,sweepNote=SW&&SW.ago<=6?`<p class="met">⚡ Liquidity sweep ${SW.ago?SW.ago+' candle'+(SW.ago>1?'s':'')+' ago':'on the last closed candle'}: the 5-minute candle at ${hm(SW.t)} took the ${esc(SW.names.join(' + '))} (${fmtP(pair,SW.p)}) by ${distTxt(pair,SW.beyond)} and closed back ${SW.d<0?'below':'above'} it. ${SW.thru?'A later candle has already closed through its wick, so it failed.':'It holds while no 5-minute candle closes '+(SW.d<0?'above ':'below ')+fmtP(pair,SW.ext)+'.'} In the tests a sweep alone was not a reliable reversal, so it doesn't change the entry: it marks a level that has been used.</p>`:'';
-    tdUI=`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`A 5-minute candle touched the 15-minute ${esc(o.kind||'IFVG')} and closed back out; the limit at the zone edge filled when price came back. The trade stays on until its stop, target or one day has passed.`:P?`Confirmed: a 5-minute candle touched the 15-minute ${esc(P.kind)} and closed back out at ${fmtP(pair,P.e+P.d*P.ran)}. Not chasing that close: the entry is a limit order back at the zone edge.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}${false?`<p class="met">Targets are the next untouched liquidity levels: TP1 ${esc(T.tpNames[0])}, TP2 ${esc(T.tpNames[1])}, TP3 ${esc(T.tpNames[2])}.</p>`:''}</p>${runNote}${missNote}${sweepNote}${ticket}${inPath.length?`<p class="met">Untouched session levels between entry and target: ${esc(inPath.join(', '))}. Price may stall there.</p>`:''}`
+    tdUI=(pair!=='EURUSD'?`<p class="met" style="color:#ff8a80"><b>⚠ This rule LOST money on ${esc(PAIRS[pair].name)} in the tests. EUR/USD is the only pair where it made money. If you trade this, risk very little.</b></p>`:'')+`<div class="ladder">${st.map(x=>`<div class="step ${x.c}"><b>${esc(x.n)}</b><span class="st">${esc(x.t)}</span>${x.sub?'<small>'+esc(x.sub)+'</small>':''}</div>`).join('')}</div><p class="met">${o?`A 5-minute candle touched the 15-minute ${esc(o.kind||'IFVG')} and closed back out; the limit at the zone edge filled when price came back. The trade stays on until its stop, target or one day has passed.`:P?`Confirmed: a 5-minute candle touched the 15-minute ${esc(P.kind)} and closed back out at ${fmtP(pair,P.e+P.d*P.ran)}. Not chasing that close: the entry is a limit order back at the zone edge.`:`${met} of ${ns} steps met${met<ns?': no entry until all of them line up':''}.`}${false?`<p class="met">Targets are the next untouched liquidity levels: TP1 ${esc(T.tpNames[0])}, TP2 ${esc(T.tpNames[1])}, TP3 ${esc(T.tpNames[2])}.</p>`:''}</p>${runNote}${missNote}${sweepNote}${ticket}${inPath.length?`<p class="met">Untouched session levels between entry and target: ${esc(inPath.join(', '))}. Price may stall there.</p>`:''}`
       +(()=>{if(o||!b||T.pending)return '';const px=livePx(pair),side=b>0?'above':'below',hmm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-        const A=(T.act||[]).slice(0,5),C=T.cand||[];let h='';
+        const A=(T.act||[]).filter((z,i,arr)=>arr.findIndex(y=>zn(y)===zn(z)&&fmtP(pair,y.showBot)===fmtP(pair,z.showBot)&&fmtP(pair,y.showTop)===fmtP(pair,z.showTop))===i).slice(0,5),C=T.cand||[];let h='';
         if(A.length)h+=`<div class="wl"><b>${A.length} ${b>0?'buy':'sell'} zone${A.length>1?'s':''} watched</b> <small>(any of them can give the entry; each is pinged when price reaches it)</small><ul>${A.map(z=>{const e=b>0?z.showTop:z.showBot;return `<li><b>${zn(z)} ${fmtP(pair,z.showBot)}–${fmtP(pair,z.showTop)}</b>${px!=null?` · ${esc(distTxt(pair,e-px))} ${e>px?'above':'below'} price`:''}${z===T.zone&&T.inZone?' · <b>price is in it now</b>':''}<br><small>Entry if a 5-minute candle touches ${fmtP(pair,e)} and closes back ${side} it.</small></li>`}).join('')}</ul></div>`;
         if(C.length)h+=`<div class="wl"><b>Could become ${b>0?'buy':'sell'} IFVGs</b> <small>(15-minute FVGs not closed through yet)</small><ul>${C.map(c=>`<li><b>FVG ${fmtP(pair,c.bot)}–${fmtP(pair,c.top)}</b><br><small>Becomes a ${b>0?'buy':'sell'} IFVG if a 15-minute candle closes ${b>0?'above '+fmtP(pair,c.top):'below '+fmtP(pair,c.bot)} before ${hmm(c.until)}.</small></li>`).join('')}</ul></div>`;
         return h})()
@@ -1156,7 +1173,7 @@ function alertState(){
   const perm=window.Notification?Notification.permission:'unsupported';
   $('alertBtn').textContent=alertsOn?'Turn off alerts':'Turn on alerts';
   $('alertState').textContent=!alertsOn?'Alerts are off.':perm==='granted'?'On: notifications and sound.':'On: sound and an on-page banner (this browser did not allow pop-up notifications).';
-  $('pingBtn').textContent=alertsOn?'🔔 Pinging you: EUR/USD, GBP/USD (tap to stop)':'🔔 Ping me on entries: EUR/USD, GBP/USD';$('pingBtn').parentNode.classList.toggle('on',alertsOn);
+  $('pingBtn').textContent=alertsOn?'🔔 Pinging you: all 4 pairs (tap to stop)':'🔔 Ping me on entries: all 4 pairs';$('pingBtn').parentNode.classList.toggle('on',alertsOn);
   $('pingState').textContent=!alertsOn?'Off. Turn on to get a ping when any of the three has an entry.':(perm==='granted'?'On, with pop-up notifications.':'On, sound and banner only: allow notifications for this site to get pop-ups.')+' Keep this page open (another tab is fine).';
 }
 function alertTick(){
@@ -1164,7 +1181,7 @@ function alertTick(){
   const sentSig=store.get('sentSig',{});let ch=false;
   for(const k of Object.keys(PAIRS)){
     const a=ana[k];if(!a||a.err||!a.TD)continue;const T=a.TD,o=T.S.open,p=PAIRS[k],dg=p.dg,f=v=>(+v).toFixed(dg),n5=mtf[k]&&mtf[k].m5?mtf[k].m5.length-1:0;
-    const watched=$('watchSel').value==='all'||k===pair,closed=sessions(now).closed,news=newsHold(k,now),gbp=k==='GBPUSD'?' Note: this rule lost money on GBP/USD in the tests.':'';
+    const watched=$('watchSel').value==='all'||k===pair,closed=sessions(now).closed,news=newsHold(k,now),gbp=k==='GBPUSD'||PAIRS[k].gh?' Warning: this rule LOST money on '+p.name+' in the tests. Risk very little.':'';
     if(!watched||closed)continue;
     // ENTRY CONFIRMED: a 5-minute candle closed after touching the IFVG and closing back out (only while it is fresh: 2 candles)
     // LIMIT ORDER: the entry is confirmed; the order waits at the zone edge for 30 minutes
@@ -1181,7 +1198,7 @@ function alertTick(){
   if(ch){for(const id in sentSig)if(Date.now()-sentSig[id]>3*86400000)delete sentSig[id];store.set('sentSig',sentSig)}  if(!alertsOn)return;
   const sent=store.get('sentNews',{});
   for(const e of events()){
-    if(e.impact!=='High'||!['USD','EUR','GBP'].includes(e.country))continue;
+    if(e.impact!=='High'||!['USD','EUR','GBP','JPY','NZD'].includes(e.country))continue;
     const d=e.t-now,id=e.date+'|'+e.country+'|'+e.title;
     if(d>0&&d<=30*60000&&!sent[id]){sent[id]=1;notify(`High-impact news in ${Math.round(d/60000)} min`,`${e.country} ${e.title}. Avoid opening ${e.country==='USD'?'any of the three':e.country} trades around it.`)}
   }

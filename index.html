@@ -143,7 +143,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
       <div class="chart" id="chart"></div>
       </div>
       <div class="side-col">
-        <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: EUR/USD, GBP/USD, Gold</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">One rule on every pair: daily and 1-hour structure, 15-minute pullback, VWAP/EMA9, then a closed 5-minute candle and a limit entry. Session levels and liquidity sweeps are marked for context.</p></div></div>
+        <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: EUR/USD, GBP/USD</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">One rule on every pair: daily and 1-hour structure, 15-minute pullback, VWAP/EMA9, then a closed 5-minute candle and a limit entry. Session levels and liquidity sweeps are marked for context.</p></div></div>
         <section class="card" id="kzCard">
           <h2 class="h3">Session highs and lows</h2>
           <p class="note" style="margin-top:0">ICT killzones, New York time: Asia 20:00–00:00, London 02:00–05:00, New York 09:30–11:00. Latest session of each.</p>
@@ -178,7 +178,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
         <h2 class="h3">Log your own trade</h2>
         <p class="note" style="margin-top:0">Your trades join the leaderboard as "You". Stored on this device only.</p>
         <form id="myForm" class="form7">
-          <div><label for="mPair">Pair</label><select id="mPair"><option value="EURUSD">EUR/USD</option><option value="GBPUSD">GBP/USD</option><option value="XAUUSD">Gold</option></select></div>
+          <div><label for="mPair">Pair</label><select id="mPair"><option value="EURUSD">EUR/USD</option><option value="GBPUSD">GBP/USD</option></select></div>
           <div><label for="mDir">Direction</label><select id="mDir"><option>Buy</option><option>Sell</option></select></div>
           <div><label for="mEntry">Entry</label><input id="mEntry" type="number" step="any" required></div>
           <div><label for="mExit">Exit (blank if still open)</label><input id="mExit" type="number" step="any"></div>
@@ -264,7 +264,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
         <h2 class="h3">Phone alerts</h2>
         <ol class="note">
           <li>Make a free account at <a href="https://www.tradingview.com">tradingview.com</a> and install the TradingView app.</li>
-          <li>Open OANDA:EURUSD, OANDA:GBPUSD or OANDA:XAUUSD.</li>
+          <li>Open OANDA:EURUSD or OANDA:GBPUSD.</li>
           <li>Press <strong>Alt + A</strong> (or the alarm-clock icon) and set a price alert at a level from "Setups ahead".</li>
           <li>Tick <strong>Notify in app</strong>, then <strong>Create</strong>.</li>
         </ol>
@@ -282,8 +282,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
 {
 const PAIRS={
   EURUSD:{name:'EUR/USD',tv:'OANDA:EURUSD',kr:'EURUSD',cur:['EUR','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 EUR)',dg:5,spread:0.00014},
-  GBPUSD:{name:'GBP/USD',tv:'OANDA:GBPUSD',kr:'GBPUSD',cur:['GBP','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 GBP)',dg:5,spread:0.0002},
-  XAUUSD:{name:'Gold',tv:'OANDA:XAUUSD',kr:'PAXGUSD',cur:['USD'],pip:1,unit:'dollars',per:100,lot:'lots of 100 oz',dg:2,spread:0.35}
+  GBPUSD:{name:'GBP/USD',tv:'OANDA:GBPUSD',kr:'GBPUSD',cur:['GBP','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 GBP)',dg:5,spread:0.0002}
 };
 const TFM={'15m':15,'1h':60,'4h':240};
 const $=id=>document.getElementById(id);
@@ -383,7 +382,7 @@ async function updateGoldBasis(){
 }
 async function updateBasis(){
   if(Date.now()-basisAt<60000)return;basisAt=Date.now();
-  await pollOanda();await updateGoldBasis();
+  await pollOanda();
   try{
     const [cb,kr]=await Promise.all([fetch('https://api.coinbase.com/v2/exchange-rates?currency=USD').then(r=>r.json()),fetch('https://api.kraken.com/0/public/Ticker?pair=EURUSD,GBPUSD').then(r=>r.json())]);
     const ref={EURUSD:oaLive('EURUSD')?oaPx.EURUSD.px:1/+cb.data.rates.EUR,GBPUSD:oaLive('GBPUSD')?oaPx.GBPUSD.px:1/+cb.data.rates.GBP};
@@ -409,7 +408,7 @@ const oaLive=k=>oaPx[k]&&Date.now()-oaPx[k].t<15000;
 async function pollOanda(){
   const cols=['close','open|5','high|5','low|5','close|5','open|15','high|15','low|15','close|15'];
   const req=async(m,tk)=>{try{return (await (await fetch(`https://scanner.tradingview.com/${m}/scan`,{method:'POST',body:JSON.stringify({symbols:{tickers:tk},columns:cols})})).json()).data||[]}catch(e){return []}};
-  const [fx,cf]=await Promise.all([req('forex',['OANDA:EURUSD','OANDA:GBPUSD']),req('cfd',['OANDA:XAUUSD'])]),now=Date.now();
+  const [fx,cf]=await Promise.all([req('forex',['OANDA:EURUSD','OANDA:GBPUSD']),Promise.resolve([])]),now=Date.now();
   for(const r of [...fx,...cf]){const k=(r.s||'').replace('OANDA:',''),d=r.d;if(!oa[k]||!d||!(d[0]>0))continue;
     for(const [m,i] of [[5,1],[15,5]]){const t0=Math.floor(now/(m*60000))*m*60000;if(now-t0<20000||!(d[i+1]>0)||!(d[i+2]>0))continue; // the first 20 s may still show the last candle
       oa[k][m+':'+t0]={o:d[i],h:d[i+1],l:d[i+2],c:d[i+3],seen:now}}
@@ -1157,7 +1156,7 @@ function alertState(){
   const perm=window.Notification?Notification.permission:'unsupported';
   $('alertBtn').textContent=alertsOn?'Turn off alerts':'Turn on alerts';
   $('alertState').textContent=!alertsOn?'Alerts are off.':perm==='granted'?'On: notifications and sound.':'On: sound and an on-page banner (this browser did not allow pop-up notifications).';
-  $('pingBtn').textContent=alertsOn?'🔔 Pinging you: EUR/USD, GBP/USD, Gold (tap to stop)':'🔔 Ping me on entries: EUR/USD, GBP/USD, Gold';$('pingBtn').parentNode.classList.toggle('on',alertsOn);
+  $('pingBtn').textContent=alertsOn?'🔔 Pinging you: EUR/USD, GBP/USD (tap to stop)':'🔔 Ping me on entries: EUR/USD, GBP/USD';$('pingBtn').parentNode.classList.toggle('on',alertsOn);
   $('pingState').textContent=!alertsOn?'Off. Turn on to get a ping when any of the three has an entry.':(perm==='granted'?'On, with pop-up notifications.':'On, sound and banner only: allow notifications for this site to get pop-ups.')+' Keep this page open (another tab is fine).';
 }
 function alertTick(){
@@ -1442,7 +1441,7 @@ $('cdSel').addEventListener('change',()=>{if(ruleOf(pair)!=='td')store.set('cd',
 $('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',0.5);
 $('sessSel').value=useSessOn()?'1':'0';
 $('sessSel').addEventListener('change',()=>{store.set('sessOnly',$('sessSel').value==='1');for(const k in bars){try{ana[k]=analyze(bars[k],k)}catch(e){}}render()});
-showView(view);choose(pair);renderMine();alertState();refreshAll();connectWS();connectGold();
+showView(view);choose(pair);renderMine();alertState();refreshAll();connectWS();
 setInterval(pollOanda,3000);scan5();setInterval(render,30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
 }
 </script>

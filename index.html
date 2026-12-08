@@ -286,6 +286,13 @@ const PAIRS={
 };
 const TFM={'15m':15,'1h':60,'4h':240};
 const $=id=>document.getElementById(id);
+// Phones on slow or patchy connections: every download gives up after 15 seconds (and is retried) instead of hanging forever.
+(()=>{const f0=window.fetch.bind(window);window.fetch=(u,o={})=>{if(o.signal||!window.AbortController)return f0(u,o);const c=new AbortController(),id=setTimeout(()=>c.abort(),15000);return f0(u,Object.assign({},o,{signal:c.signal})).finally(()=>clearTimeout(id))}})();
+// If anything fails on a device, say so on screen (instead of a blank board) so it can be reported and fixed.
+function showErr(where,e){try{const m=(e&&e.message)||String(e);if(/abort|Failed to fetch|Load failed|NetworkError/i.test(m))return;window.__err=where+': '+m;let b=$('errBox');
+  if(!b){b=document.createElement('div');b.id='errBox';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#7a2020;color:#fff;padding:10px 12px;border-radius:8px;font:13px/1.4 sans-serif';document.body.append(b)}
+  b.innerHTML='<b>Something went wrong on this device</b> ('+where+'): '+m.replace(/</g,'&lt;')+(e&&e.stack?'<br><small>'+String(e.stack).split('\n').slice(0,2).join(' ').replace(/</g,'&lt;').slice(0,200)+'</small>':'')+'<br><small>Send a screenshot of this. Tap to hide.</small>';b.onclick=()=>b.remove()}catch(_){}}
+window.addEventListener('error',e=>showErr('page',e.error||e.message));window.addEventListener('unhandledrejection',e=>showErr('data',e.reason));
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('fxdesk.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('fxdesk.'+k,JSON.stringify(v))}catch(e){}}};
 const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
@@ -831,7 +838,8 @@ function size(){
   $('sizeNote').textContent=`Risking $${amt.toFixed(2)} over ${dist.toFixed(p.pip<1?1:2)} ${p.unit} to the stop, in ${p.lot}. Reward-to-risk ${rr?rr.toFixed(2)+' : 1':'n/a'}.`+(lots<0.01?' Below the usual 0.01-lot minimum: trade smaller or skip.':'');
 }
 
-function render(){
+function render(){try{render0()}catch(e){showErr('prediction board',e)}}
+function render0(){
   const now=new Date(),p=PAIRS[pair],ss=sessions(now),a=ana[pair],dg=p.dg;
   $('sess').innerHTML=ss.list.map(s=>`<span class="${s.on?'on':''}">${s.n} ${s.on?'open':'closed'}</span>`).join('')+(ss.overlap?'<span class="on">London–NY overlap</span>':'');
   const hi=newsHold(pair,now),nextHi=relevant().filter(e=>e.impact==='High'&&e.t>now).sort((x,y)=>x.t-y.t)[0];
@@ -930,7 +938,7 @@ function render(){
   ${K.map(r=>`<p style="margin:6px 0 0">Last results, ${esc(RULE_NAMES[r])}: ${last(a.RL[r])}.</p>`).join('')}
   <p style="margin:8px 0 0">${Math.min(...K.map(r=>a.RL[r].tr))<15?'Under 15 signals is far too few to judge. ':''}Which rule leads can swap from month to month. 1R is the amount risked per trade. For the real answer, see the 2-year test.</p>`;
   renderLong();
-  if(view==='predict'){renderAhead();drawMap();renderKZ()}
+  if(view==='predict'){try{renderAhead()}catch(e){showErr('setups',e)}try{drawMap()}catch(e){showErr('structure map',e)}try{renderKZ()}catch(e){showErr('session levels',e)}}
   if(view==='board')renderBoard();
 }
 
@@ -982,7 +990,7 @@ async function refreshAll(){
   for(const k of [pair,...Object.keys(PAIRS).filter(x=>x!==pair)]){
     try{
       if(k===pair||!mtf[k]||Date.now()-(mtf[k].at||0)>5*60000){await fetchMTF(k);mtf[k].at=Date.now()}
-      const tf=$('tf').value,b=tf==='15m'?mtf[k].m15.slice():tf==='1h'?mtf[k].h1.slice():await candles(k);bars[k]=b;ana[k]=analyze(b,k)}
+      const tf=$('tf').value,b=tf==='15m'?mtf[k].m15.slice():tf==='1h'?mtf[k].h1.slice():await candles(k);bars[k]=b;ana[k]=analyze(b,k);if(k===pair)render()}
     catch(e){if(!bars[k])ana[k]={err:e.message==='Failed to fetch'?'Could not reach the price feed.':e.message}}
   }
   render();alertTick();
@@ -1147,7 +1155,7 @@ $('aheadBody').addEventListener('click',e=>{
 /* ---------- structure map: candles, swings, breaks of structure, gap and next entry ---------- */
 function drawMap(){
   const cv=$('map'),a=ana[pair];if(!cv||!a||a.err||view!=='predict')return;
-  const C=a.chart,B=C.b,N=B.length,dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientWidth<600?300:380;
+  const C=a.chart,B=C.b,N=B.length,dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientWidth<600?360:400;
   if(!W)return;cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
   const probe=document.getElementById('mapProbe')||Object.assign(document.body.appendChild(document.createElement('span')),{id:'mapProbe',hidden:true}),col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color||'#888'},ink=col('--ink'),mute=col('--mute'),go=col('--go'),red=col('--red'),line=col('--line');
   const mode=ruleOf(pair),S=pick(a,mode),dg=PAIRS[pair].dg;
@@ -1188,6 +1196,7 @@ function drawMap(){
 // structure and the levels that would flip it, plus the same entry, stop and target, so each chart can be checked by eye.
 const TF_NAME={d:'Daily',h1:'1 hour',m15:'15 min',m5:'5 min'},TF_MS={d:86400000,h1:3600000,m15:900000,m5:300000};
 function drawTD(cv,g,W,H,K,a,S,dg){
+  const narrow=W<600; // phones: fewer labels so the chart stays readable
   const T=a.TD,M=mtf[pair],tf=TF_NAME[store.get('mapTf','m5')]?store.get('mapTf','m5'):'m5',full=M[tf];
   for(const b of $('mapTf').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.tf===tf);
   const N0=full.length;if(mv.key!==pair+tf){mv.key=pair+tf;mv.count=120;mv.end=0}mv.n=N0;mvClamp();
@@ -1223,8 +1232,8 @@ function drawTD(cv,g,W,H,K,a,S,dg){
     for(const z of T.zones){const end=z.state==='wait'?Infinity:z.tEnd||Infinity;if(end<t0||z.tInv>tE)continue;if(z.top<lo||z.bot>hi)continue;if(z.state!=='wait'&&z.d!==T.trend&&z.state!=='used')continue;
       const x0=tz(z.tInv),x1=end===Infinity?W-R:tz(end),liveZ=z.state==='wait',main=T.zone===z;
       g.globalAlpha=liveZ?(main?.32:.18):.1;g.fillStyle=z.d>0?'rgb(46,160,90)':'rgb(213,70,58)';g.fillRect(x0,y(Math.min(z.top,hi)),Math.max(3,x1-x0),Math.max(2,y(Math.max(z.bot,lo))-y(Math.min(z.top,hi))));g.globalAlpha=1;
-      if(liveZ){g.strokeStyle=z.d>0?K.go:K.red;g.lineWidth=main?2:1;g.strokeRect(x0,y(Math.min(z.top,hi)),Math.max(3,x1-x0),Math.max(2,y(Math.max(z.bot,lo))-y(Math.min(z.top,hi))));
-        put((z.d>0?'Buy':'Sell')+' IFVG '+z.bot.toFixed(dg)+'–'+z.top.toFixed(dg),Math.max(4,Math.min(x0+3,W-R-170)),z.d>0?y(z.bot)+12:y(z.top)-4,z.d>0?K.go:K.red)}}
+      if(liveZ&&(main||!narrow)){g.strokeStyle=z.d>0?K.go:K.red;g.lineWidth=main?2:1;g.strokeRect(x0,y(Math.min(z.top,hi)),Math.max(3,x1-x0),Math.max(2,y(Math.max(z.bot,lo))-y(Math.min(z.top,hi))));
+        put((z.d>0?'Buy':'Sell')+' IFVG '+(z.showBot??z.bot).toFixed(dg)+'–'+(z.showTop??z.top).toFixed(dg),Math.max(4,Math.min(x0+3,W-R-170)),z.d>0?y(z.bot)+12:y(z.top)-4,z.d>0?K.go:K.red)}}
     g.font='12px "Instrument Sans",sans-serif'}
   // ICT killzones (5m, 15m and 1H views): session boxes, and each session's high and low until price trades through it
   if(tf!=='d'){const kz=killzones(M.m5),t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],tx=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a=0,z=N-1;while(a<z){const m=(a+z+1)>>1;if(+B[m].t<=t)a=m;else z=m-1}return x(a)};
@@ -1234,11 +1243,11 @@ function drawTD(cv,g,W,H,K,a,S,dg){
       if(s.live)continue;
       for(const [v,T,lab] of [[s.hi,s.hiT,'H'],[s.lo,s.loT,'L']]){if(!vis(v))continue;const xe=T?tx(T):W-R;if(xe<=x1)continue;
         g.strokeStyle=s.z.col;g.lineWidth=1;g.setLineDash(T?[2,3]:[]);g.beginPath();g.moveTo(x1,y(v));g.lineTo(xe,y(v));g.stroke();g.setLineDash([]);
-        if(!T)put(s.z.name+' '+lab+' '+v.toFixed(dg),Math.max(4,W-R-120),y(v)+(lab==='H'?-3:11),s.z.col)}}
+        if(!T&&!narrow)put(s.z.name+' '+lab+' '+v.toFixed(dg),Math.max(4,W-R-120),y(v)+(lab==='H'?-3:11),s.z.col)}}
     // liquidity: untouched previous-day high/low, and every sweep (wick through an untouched level, close back inside) marked with ⚡
     const Q=liqSweeps(pair);if(Q){g.font='bold 10px "Instrument Sans",sans-serif';
       for(const x of [...Q.above,...Q.below])if(x.sh==='PDH'||x.sh==='PDL'){if(!vis(x.p))continue;g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([5,3]);g.beginPath();g.moveTo(0,y(x.p));g.lineTo(W-R,y(x.p));g.stroke();g.setLineDash([]);put(x.name+' '+x.p.toFixed(dg),4,y(x.p)+(x.s>0?-4:11),'#ffd166')}
-      const vs=Q.sw.filter(w=>w.t>=t0&&vis(w.p));for(const [wi,w] of vs.entries()){const lab=wi>=vs.length-5,xs=tx(w.t),xl=Math.max(0,xs-6*cw);if(lab){g.strokeStyle='#ffd166';g.lineWidth=1.5;g.beginPath();g.moveTo(xl,y(w.p));g.lineTo(xs+cw/2,y(w.p));g.stroke()}
+      const vs=Q.sw.filter(w=>w.t>=t0&&vis(w.p));for(const [wi,w] of vs.entries()){const lab=wi>=vs.length-(narrow?2:5),xs=tx(w.t),xl=Math.max(0,xs-6*cw);if(lab){g.strokeStyle='#ffd166';g.lineWidth=1.5;g.beginPath();g.moveTo(xl,y(w.p));g.lineTo(xs+cw/2,y(w.p));g.stroke()}
         g.fillStyle='#ffd166';g.beginPath();g.arc(xs,y(w.ext),3,0,7);g.fill();if(lab)put('⚡'+w.sh,Math.min(Math.max(2,xs-14),W-R-60),w.d<0?y(w.ext)-8:y(w.ext)+16,'#ffd166')}}
     g.font='12px "Instrument Sans",sans-serif'}
   // VWAP (session, OHLC4) and EMA9 of this timeframe  {const VW=vwapS(full),E9=ema9(full);for(const [arr,c] of [[VW,'#f2a33a'],[E9,'#4fc3f7']]){g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();let st=false;for(let i=0;i<N;i++){const v=arr[off+i];if(!vis(v)){st=false;continue}if(st)g.lineTo(x(i),y(v));else{g.moveTo(x(i),y(v));st=true}}g.stroke()}}
@@ -1251,7 +1260,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   const brks=[];for(let i=1;i<N;i++){const j=off+i;if(j<1)continue;
     for(const d of [1,-1]){const lvx=d>0?ST.swH[j-1]:ST.swL[j-1];if(!isFinite(lvx))continue;
       if(d>0?full[j].c>lvx&&full[j-1].c<=lvx:full[j].c<lvx&&full[j-1].c>=lvx)brks.push({i,d,lvx,ch:ST.ms[j-1]!==d})}}
-  for(const k of brks.slice(-6)){g.strokeStyle=K.ink;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x(Math.max(0,k.i-8)),y(k.lvx));g.lineTo(x(k.i),y(k.lvx));g.stroke();g.setLineDash([]);put(k.ch?'CHoCH':'BOS',Math.min(x(k.i)+3,W-R-40),y(k.lvx)+(k.d>0?-4:12),K.ink)}
+  for(const k of brks.slice(narrow?-3:-6)){g.strokeStyle=K.ink;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x(Math.max(0,k.i-8)),y(k.lvx));g.lineTo(x(k.i),y(k.lvx));g.stroke();g.setLineDash([]);put(k.ch?'CHoCH':'BOS',Math.min(x(k.i)+3,W-R-40),y(k.lvx)+(k.d>0?-4:12),K.ink)}
   g.font='12px "Instrument Sans",sans-serif';
   // the levels that would flip this timeframe's structure
   const ms=ST.ms[last];

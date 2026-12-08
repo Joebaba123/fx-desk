@@ -41,6 +41,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @media(prefers-reduced-motion:reduce){.liveline i,.liveline .flash{animation:none}}
 .verdict .btn{border-color:#fff;color:#fff;margin-top:8px}
 .tdt{width:100%;margin-top:12px;border-top:1px solid #fff4;font-size:14px}.tdt th,.tdt td{color:#fff;border-bottom:1px solid #fff3;padding:6px 4px}.tdt th{width:4.5em;font-weight:600;color:#fffc}.tdt b{display:inline-block;width:1.1em}
+#mapLegend.td .nottd,#mapLegend:not(.td) .onlytd{display:none}
 .verdict .side{font-size:14px;margin-top:12px;padding-top:10px;border-top:1px solid #fff4}
 .rulepick label{color:#fffc;margin-top:12px}.rulepick select{background:transparent;color:#fff;border:1px solid #fff8}.rulepick option{color:#111}
 .ta{height:440px}
@@ -126,7 +127,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
         <h2 class="h3">Structure map</h2>
         <p class="note" style="margin-top:0" id="mapNote">The last 120 candles the desk is reading.</p>
         <canvas id="map" height="380" aria-label="Chart of recent candles with swing points, structure breaks, the open fair value gap and the next entry levels"></canvas>
-        <p class="legend note"><span><i style="background:var(--go)"></i>Swing high/low</span><span><i style="background:#888;height:2px"></i>Break of structure</span><span><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>Target</span><span><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
+        <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><i style="background:#888;height:2px"></i>1H midpoint</span><span class="onlytd"><i style="background:rgba(46,160,90,.35)"></i>Zone to look for entries</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>Target</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
       </section>
       <section class="card wide">
         <h2 class="h3">Why this prediction</h2>
@@ -658,7 +659,7 @@ function render(){
   }
   else if(s.open){
     const o=s.open;
-    set(o.d>0?'go':'sell',o.d>0?'Buy':'Sell',`${s.early?(s.ago?'Triggered '+s.ago+' candle'+(s.ago===1?'':'s')+' ago':'Triggered on this candle'):'Signal confirmed '+s.ago+' candle'+(s.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}, target ${o.tg.toFixed(dg)}. ${nx}`,
+    set(o.d>0?'go':'sell',o.d>0?'Buy':'Sell',`${s.early?(s.ago?'Triggered '+s.ago+' candle'+(s.ago===1?'':'s')+' ago':'Triggered on this candle'):'Signal confirmed '+s.ago+(mode==='td'?' five-minute':'')+' candle'+(s.ago===1?'':'s')+' ago'} at ${o.e.toFixed(dg)}. Stop ${o.st.toFixed(dg)}, target ${o.tg.toFixed(dg)}. ${nx}`,
       `<p id="pnl"></p><button type="button" class="btn" id="useLv">Use these levels</button>`);
   }
   else if(s.trend)set(s.trend>0?'lean-up':'lean-dn',s.trend>0?'Leaning buy':'Leaning sell',lean(s.trend)+' '+nx);
@@ -818,7 +819,9 @@ $('verdict').addEventListener('click',e=>{
   const a=ana[pair],o=a&&!a.err?pick(a,ruleOf(pair)).open:null,dg=PAIRS[pair].dg;if(!o)return;
   $('entry').value=o.e.toFixed(dg);$('stop').value=o.st.toFixed(dg);$('tgt').value=o.tg.toFixed(dg);size();showView('tools');
 });
-function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);renderTabs();loadWidgets();render();renderCal();size();if(typeof mtf!=='undefined'&&mtf[k]&&Date.now()-mtf[k].at>60000)refreshAll()}
+// The top-down rule enters on 5-minute candles, so the countdown follows the 5-minute close while it is in use.
+function tdClock(){if(ruleOf(pair)==='td')$('cdSel').value='5';else $('cdSel').value=String(store.get('cd',TFM[$('tf').value]))}
+function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);tdClock();renderTabs();loadWidgets();render();renderCal();size();if(typeof mtf!=='undefined'&&mtf[k]&&Date.now()-mtf[k].at>60000)refreshAll()}
 
 /* ---------- alerts ---------- */
 let alertsOn=store.get('alerts',false),audio=null;const lastSig={},nearSent={};
@@ -897,6 +900,8 @@ function drawMap(){
   if(!W)return;cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
   const probe=document.getElementById('mapProbe')||Object.assign(document.body.appendChild(document.createElement('span')),{id:'mapProbe',hidden:true}),col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color||'#888'},ink=col('--ink'),mute=col('--mute'),go=col('--go'),red=col('--red'),line=col('--line');
   const mode=ruleOf(pair),S=pick(a,mode),dg=PAIRS[pair].dg;
+  const isTD=mode==='td'&&a.TD&&mtf[pair]&&mtf[pair].m5;$('mapLegend').classList.toggle('td',!!isTD);
+  if(isTD)return drawTD(cv,g,W,H,{ink,mute,go,red,line,bg:col('--bg')},a,S,dg);
   const lv=S.open?{e:S.open.e,st:S.open.st,tg:S.open.tg,live:1}:(setupsFor(pair).find(x=>x.kind!=='rsi'&&x.kind!=='info')||null);
   let hi=-Infinity,lo=Infinity;for(const x of B){hi=Math.max(hi,x.h);lo=Math.min(lo,x.l)}
   if(lv)for(const v of [lv.e,lv.st,lv.tg]){hi=Math.max(hi,v);lo=Math.min(lo,v)}
@@ -925,6 +930,37 @@ function drawMap(){
   // live price
   const px=livePx(pair);if(px!=null){g.fillStyle=ink;g.fillRect(W-R,y(px)-9,R,18);g.fillStyle=col('--bg');g.fillText(px.toFixed(dg),W-R+4,y(px)+4)}
   $('mapNote').textContent=`${PAIRS[pair].name}, last ${N} ${$('tf').value} candles. Structure is ${a.struct.ms>0?'bullish':a.struct.ms<0?'bearish':'not set yet'}${a.adx<20?'; the dashed box is the quiet-breakout range':''}.`;
+}
+// Top-down map: the 5-minute chart (where entries happen), with the 1-hour range and its midpoint from the structure read.
+function drawTD(cv,g,W,H,K,a,S,dg){
+  const T=a.TD,B=mtf[pair].m5.slice(-120),N=B.length;
+  const lv=S.open?{e:S.open.e,st:S.open.st,tg:S.open.tg,live:1}:T.trend&&T.setup&&isFinite(T.trig)?{e:T.trig,st:T.st,tg:T.tg}:null;
+  const hr=mtf[pair].h1,hi1=lastClosedIdx(hr,3600000,Date.now());
+  let hi=-Infinity,lo=Infinity;for(const x of B){hi=Math.max(hi,x.h);lo=Math.min(lo,x.l)}
+  const span=hi-lo;
+  const inView=v=>isFinite(v)&&v<hi+span&&v>lo-span;
+  if(lv)for(const v of [lv.e,lv.st,lv.tg])if(inView(v)){hi=Math.max(hi,v);lo=Math.min(lo,v)}
+  if(inView(T.eq)){hi=Math.max(hi,T.eq);lo=Math.min(lo,T.eq)}
+  const pad=(hi-lo)*0.05;hi+=pad;lo-=pad;
+  const R=64,cw=(W-R)/N,y=v=>H-18-(v-lo)/(hi-lo)*(H-28),x=i=>i*cw+cw/2;
+  g.clearRect(0,0,W,H);g.font='12px "Instrument Sans",sans-serif';
+  g.strokeStyle=K.line;g.fillStyle=K.mute;g.lineWidth=1;
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g.beginPath();g.moveTo(0,y(v));g.lineTo(W-R,y(v));g.stroke();g.fillText(v.toFixed(dg),W-R+4,y(v)+4)}
+  // 1-hour range: shaded discount half (buys) or premium half (sells), dashed midpoint
+  if(hi1>=0&&isFinite(T.eq)){
+    if(T.trend){g.fillStyle=T.trend>0?'rgba(46,160,90,.12)':'rgba(213,70,58,.12)';const a1=T.trend>0?T.eq:hi,a2=T.trend>0?lo:T.eq;g.fillRect(0,y(Math.min(a1,hi)),W-R,y(Math.max(a2,lo))-y(Math.min(a1,hi)))}
+    if(T.eq<hi&&T.eq>lo){g.setLineDash([6,4]);g.strokeStyle=K.mute;g.lineWidth=1.5;g.beginPath();g.moveTo(0,y(T.eq));g.lineTo(W-R,y(T.eq));g.stroke();g.setLineDash([]);g.fillStyle=K.mute;g.fillText('1H midpoint '+T.eq.toFixed(dg),4,y(T.eq)-4)}
+  }
+  for(let i=0;i<N;i++){const b=B[i],upC=b.c>=b.o;g.strokeStyle=g.fillStyle=upC?K.go:K.red;g.lineWidth=1;g.beginPath();g.moveTo(x(i),y(b.h));g.lineTo(x(i),y(b.l));g.stroke();
+    const t=y(Math.max(b.o,b.c)),bh=Math.max(1,Math.abs(y(b.o)-y(b.c)));g.fillRect(x(i)-Math.max(1,cw*0.35),t,Math.max(2,cw*0.7),bh)}
+  // 5-minute swing highs and lows (5-candle swings, as the rule uses)
+  for(let i=2;i<N-2;i++){const b=B[i];
+    if(b.h>=Math.max(B[i-1].h,B[i-2].h,B[i+1].h,B[i+2].h)){g.fillStyle=K.red;const yy=y(b.h)-8;g.beginPath();g.moveTo(x(i)-4,yy-4);g.lineTo(x(i)+4,yy-4);g.lineTo(x(i),yy+2);g.fill()}
+    if(b.l<=Math.min(B[i-1].l,B[i-2].l,B[i+1].l,B[i+2].l)){g.fillStyle=K.go;const yy=y(b.l)+8;g.beginPath();g.moveTo(x(i)-4,yy+4);g.lineTo(x(i)+4,yy+4);g.lineTo(x(i),yy-2);g.fill()}}
+  g.font='bold 11px "Instrument Sans",sans-serif';
+  if(lv){for(const [v,c,t] of [[lv.e,'#c9a227',lv.live?'Entry':'5m entry trigger'],[lv.st,K.red,'Stop'],[lv.tg,K.go,'Target']]){if(!inView(v))continue;g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.moveTo(x(N-40),y(v));g.lineTo(W-R,y(v));g.stroke();g.fillStyle=c;g.fillText(t+' '+v.toFixed(dg),x(N-40),y(v)-4)}}
+  const px=livePx(pair);if(px!=null){g.fillStyle=K.ink;g.fillRect(W-R,y(px)-9,R,18);g.fillStyle=K.bg;g.fillText(px.toFixed(dg),W-R+4,y(px)+4)}
+  $('mapNote').textContent=`${PAIRS[pair].name}, last ${N} 5-minute candles (the entry timeframe). The 1-hour chart is used only for structure: the dashed line is the 1-hour range midpoint${T.trend>0?'; buys are looked for in the shaded lower half':T.trend<0?'; sells are looked for in the shaded upper half':''}. Triangles mark 5-minute swing highs and lows.${lv?'':' Entry, stop and target lines appear once the 15-minute setup is ready.'}`;
 }
 window.addEventListener('resize',()=>drawMap());
 
@@ -980,10 +1016,10 @@ $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)c
 $('tf').addEventListener('change',()=>{store.set('tf',$('tf').value);for(const k in ana)delete ana[k];for(const k in lastSig)delete lastSig[k];for(const k in bars)delete bars[k];loadWidgets();render();refreshAll()});
 $('win').addEventListener('change',()=>{store.set('win',+$('win').value);renderCal();render()});
 $('watchSel').addEventListener('change',()=>store.set('watch',$('watchSel').value));
-$('ruleSel').addEventListener('change',()=>{store.set('rule.'+pair,$('ruleSel').value);delete lastSig[pair];vHtml='';render();alertTick()});
+$('ruleSel').addEventListener('change',()=>{store.set('rule.'+pair,$('ruleSel').value);tdClock();liveLine();delete lastSig[pair];vHtml='';render();alertTick()});
 for(const id of ['bal','risk','entry','stop','tgt'])$(id).addEventListener('input',size);
 $('tf').value=store.get('tf','1h');$('cdSel').value=String(store.get('cd',TFM[$('tf').value]));
-$('cdSel').addEventListener('change',()=>{store.set('cd',+$('cdSel').value);liveLine()});$('win').value=String(store.get('win',30));$('watchSel').value=store.get('watch','current');
+$('cdSel').addEventListener('change',()=>{if(ruleOf(pair)!=='td')store.set('cd',+$('cdSel').value);liveLine()});$('win').value=String(store.get('win',30));$('watchSel').value=store.get('watch','current');
 $('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',0.5);
 $('sessSel').value=useSessOn()?'1':'0';
 $('sessSel').addEventListener('change',()=>{store.set('sessOnly',$('sessSel').value==='1');for(const k in bars){try{ana[k]=analyze(bars[k],k)}catch(e){}}render()});

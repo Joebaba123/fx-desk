@@ -394,7 +394,26 @@ function engine(raw,k){
   return {k,b,c,n,A,L,sig:{ma,rsi:rs,fvg:fv,qb},entry:{qb:qbE},sess,adx:X[L],qbLv:{hh:QL.hh,ll:QL.ll},ahead,swings,breaks,e50,e200,
     trend:{ma:up(L)?1:dn(L)?-1:0,rsi:c[L]>e200[L]&&e50[L]>e200[L]?1:c[L]<e200[L]&&e50[L]<e200[L]?-1:0,fvg:ms,qb:QL.quiet?QL.d:0},
     struct:{ms,sh,sl,shPrev,slPrev,gap},rsi:R[L],ma:{10:e10[L],50:e50[L],100:e100[L],200:e200[L]},slope10:e10[L]-e10[L-3],
-    recent:b.slice(-3).map(x=>Math.sign(x.c-x.o)),cur:Math.sign(c[L]-b[L].o),atr:A[L],last:c[L],time:b[L].t};
+    recent:b.slice(-3).map(x=>Math.sign(x.c-x.o)),cur:Math.sign(c[L]-b[L].o),atr:A[L],last:c[L],time:b[L].t,candle:readCandle(b,L-1)};
+}
+// Names the last closed candle, using TA-Lib-style sizes: "small" and "big" are relative to the previous 10 candles.
+// Patterns that need price gaps (stars, abandoned baby, kicker) are left out: 24-hour forex almost never gaps.
+// "test" is what the 2-year lab found on EUR/USD and GBP/USD (1.5×ATR stop, 2R target, after costs).
+function readCandle(b,i){
+  if(i<12)return null;
+  const x=b[i],p=b[i-1],body=y=>Math.abs(y.c-y.o),rg=y=>y.h-y.l||1e-12;
+  let ab=0,ar=0;for(let q=i-10;q<i;q++){ab+=body(b[q]);ar+=rg(b[q])}ab/=10;ar/=10;
+  const top=Math.max(x.o,x.c),bot=Math.min(x.o,x.c),up=x.c>x.o,lw=bot-x.l,uw=x.h-top,r=rg(x);
+  const pu=p.c>p.o,pTop=Math.max(p.o,p.c),pBot=Math.min(p.o,p.c);
+  const noEdge='On 1-hour EUR/USD and GBP/USD it lost money in the 2-year test when traded on its own.';
+  if(body(x)>ab&&up!==pu&&top>=pTop&&bot<=pBot)return {d:up?1:-1,name:`${up?'Bullish':'Bearish'} engulfing`,mean:`A big ${up?'green':'red'} body swallowed the previous candle's body: ${up?'buyers':'sellers'} took control.`,test:'Traded alone on 4-hour candles it was slightly positive on both pairs in the 2-year test (+0.08 to +0.10R per trade), but not proven; on 1-hour candles it lost money.'};
+  if(lw>=r*2/3&&bot>=x.l+r*2/3)return {d:1,name:'Bullish pin bar (hammer shape)',mean:'A long lower wick: price was pushed down and rejected, closing near the high. Buyers defended this low.',test:noEdge+' Treat the wick low as a level to watch, not a signal.'};
+  if(uw>=r*2/3&&top<=x.h-r*2/3)return {d:-1,name:'Bearish pin bar (shooting-star shape)',mean:'A long upper wick: price was pushed up and rejected, closing near the low. Sellers defended this high.',test:noEdge+' Treat the wick high as a level to watch, not a signal.'};
+  if(body(x)<=0.1*ar)return {d:0,name:lw>2*uw&&lw>0.3*r?'Dragonfly doji':uw>2*lw&&uw>0.3*r?'Gravestone doji':'Doji',mean:'Open and close almost equal: buyers and sellers were balanced. Indecision; the next candle decides.',test:'No tested edge either way: read it as "wait".'};
+  if(x.h<=p.h&&x.l>=p.l)return {d:0,name:'Inside bar',mean:'This candle stayed inside the previous one: the market is pausing and coiling.',test:'Trading the breakout of inside bars lost money on 1-hour EUR/USD and GBP/USD in the 2-year test.'};
+  if(body(x)>=0.9*r&&body(x)>ab)return {d:up?1:-1,name:`${up?'Bullish':'Bearish'} marubozu`,mean:`A full ${up?'green':'red'} body with almost no wicks: strong one-way ${up?'buying':'selling'} for the whole candle.`,test:'Shows momentum; not tested as a stand-alone signal here.'};
+  if(body(x)<0.5*ab&&uw>body(x)&&lw>body(x))return {d:0,name:'Spinning top',mean:'Small body with wicks both sides: neither side won. Indecision, often in a pause.',test:'No tested edge: read it as "wait".'};
+  return {d:up?1:-1,name:`Ordinary ${up?'green':'red'} candle`,mean:`${body(x)>ab?'Bigger':'Smaller'} than the recent average body, closed ${up?'up':'down'}.`,test:''};
 }
 // One trade at a time: stop 1.5× ATR, target 2× the risk, exit after 48 candles; stop checked before target inside a candle.
 // ep: entry prices for early-entry rules (stop orders filled inside the candle); a stop-out inside that same
@@ -428,7 +447,7 @@ function analyze(raw,k){
   const RL={};for(const r of RULES)RL[r]=st(simE(E,E.sig[r],{useSess:useSessOn(),ex:EXIT[r],ep:E.entry[r]||null}),E.trend[r],!!E.entry[r]);
   // Setups ahead only for rules not already in a trade, and only inside the chosen trading hours.
   const ahead=E.ahead.filter(x=>!RL[x.rule].open);
-  return {n:E.n,RL,last:E.last,time:E.time,from:E.b[210].t,rsi:E.rsi,struct:E.struct,ma:E.ma,slope10:E.slope10,recent:E.recent,cur:E.cur,atr:E.atr,adx:E.adx,qbLv:E.qbLv,
+  return {n:E.n,RL,last:E.last,time:E.time,from:E.b[210].t,rsi:E.rsi,struct:E.struct,ma:E.ma,slope10:E.slope10,recent:E.recent,cur:E.cur,atr:E.atr,adx:E.adx,qbLv:E.qbLv,candle:E.candle,
     ahead,chart:{b:E.b.slice(-120),off:E.n-120,swings:E.swings.filter(s=>s.i>=E.n-120),breaks:E.breaks.filter(x=>x.i>=E.n-120),e50:Array.from(E.e50.slice(-120)),e200:Array.from(E.e200.slice(-120))}};
 }
 
@@ -547,6 +566,7 @@ function render(){
     [a.struct.ms,'Market structure',a.struct.ms>0?'bullish: last break was above a swing high':a.struct.ms<0?'bearish: last break was below a swing low':'no break yet'],
     [a.struct.sh&&a.struct.shPrev?Math.sign(a.struct.sh.p-a.struct.shPrev.p):0,'Swing highs',a.struct.sh?`last ${a.struct.sh.p.toFixed(dg)}`+(a.struct.shPrev?` (${a.struct.sh.p>a.struct.shPrev.p?'higher':'lower'} than ${a.struct.shPrev.p.toFixed(dg)})`:''):'none yet'],
     [a.struct.sl&&a.struct.slPrev?Math.sign(a.struct.sl.p-a.struct.slPrev.p):0,'Swing lows',a.struct.sl?`last ${a.struct.sl.p.toFixed(dg)}`+(a.struct.slPrev?` (${a.struct.sl.p>a.struct.slPrev.p?'higher':'lower'} than ${a.struct.slPrev.p.toFixed(dg)})`:''):'none yet'],
+    ...(a.candle?[[a.candle.d,'Last closed candle: '+a.candle.name,a.candle.mean+(a.candle.test?' '+a.candle.test:'')]]:[]),
     [0,'Trend strength (ADX)',`${a.adx.toFixed(1)}: ${a.adx<20?'quiet market: the quiet-breakout rule is watching the last 20 candles\' high and low':'trending or volatile: no quiet-breakout setup'}`],
     [G?G.d:0,'Fair value gap',G?`${G.d>0?'bullish':'bearish'} gap ${G.bot.toFixed(dg)}–${G.top.toFixed(dg)}, waiting for price to return`:'no open gap in the trend direction']
   ];

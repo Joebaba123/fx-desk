@@ -40,6 +40,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 @keyframes pulse{50%{opacity:.25}}@keyframes flash{from{background:#fff5}}
 @media(prefers-reduced-motion:reduce){.liveline i,.liveline .flash{animation:none}}
 .verdict .btn{border-color:#fff;color:#fff;margin-top:8px}
+.tdt{width:100%;margin-top:12px;border-top:1px solid #fff4;font-size:14px}.tdt th,.tdt td{color:#fff;border-bottom:1px solid #fff3;padding:6px 4px}.tdt th{width:4.5em;font-weight:600;color:#fffc}.tdt b{display:inline-block;width:1.1em}
 .verdict .side{font-size:14px;margin-top:12px;padding-top:10px;border-top:1px solid #fff4}
 .rulepick label{color:#fffc;margin-top:12px}.rulepick select{background:transparent;color:#fff;border:1px solid #fff8}.rulepick option{color:#111}
 .ta{height:440px}
@@ -112,7 +113,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
     <div class="hero">
       <div class="chart" id="chart"></div>
       <div class="side-col">
-        <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="fvg">FVG + market structure</option><option value="qb">Quiet breakout (best on gold)</option><option value="both">2 or more rules agree</option></select></div></div>
+        <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><label for="ruleSel">Prediction rule for this pair</label><select id="ruleSel"><option value="td">Top-down: 1D + 1H structure, 15m setup, 5m entry</option><option value="ma">Moving averages (10/50/100/200)</option><option value="rsi">RSI pullback</option><option value="fvg">FVG + market structure</option><option value="qb">Quiet breakout (best on gold)</option><option value="both">2 or more rules agree</option></select></div></div>
         <section class="card" id="aheadCard">
           <h2 class="h3">Setups ahead</h2>
           <p class="note" style="margin-top:0">Where each rule will enter next, before it happens. Levels update with every price tick.</p>
@@ -223,7 +224,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
         <select id="win"><option>15</option><option selected>30</option><option>60</option></select>
         <label for="sessSel">Trading hours</label>
         <select id="sessSel"><option value="1">London and New York hours only (08:00–17:00 local)</option><option value="0">Any time the market is open</option></select>
-        <p class="note">Live prices come from Kraken's public feed, no account needed. Gold uses PAXG, a token backed by physical gold that tracks spot within about 1%, so levels can differ slightly from the OANDA chart.</p>
+        <p class="note">Live prices need no account. EUR/USD and GBP/USD stream from Kraken, whose market sits a few pips off the interbank price, so every minute the site measures that gap against Coinbase's reference rate and corrects for it. Levels should then be within 1–2 pips of OANDA. Gold comes from Bybit's XAUUSDT contract, which tracks spot gold (OKX if Bybit is blocked in your country). Daily candles close at 00:00 UTC, while OANDA's close at 17:00 New York, so daily highs and lows can differ slightly.</p>
       </section>
       <section class="card">
         <h2 class="h3">TradingView's gauge</h2>
@@ -302,14 +303,51 @@ function candleLeft(min,now){
   return min*60-since%(min*60);
 }
 const fmtLeft=s=>{const h=Math.floor(s/3600),m=Math.floor(s/60)%60,ss=s%60;return (h?h+':'+String(m).padStart(2,'0'):String(m))+':'+String(ss).padStart(2,'0')};
-async function candles(k){
-  const r=await fetch(`https://api.kraken.com/0/public/OHLC?pair=${PAIRS[k].kr}&interval=${TFM[$('tf').value]}`);
+// Price sources, no keys needed:
+//  EUR/USD, GBP/USD: Kraken's spot market (within about a pip of OANDA).
+//  Gold: Bybit's XAUUSDT contract, which tracks spot gold (OKX's XAU-USDT contract if Bybit is blocked where you are,
+//  and Kraken's PAXG gold token only as a last resort: PAXG trades roughly $20–90 below spot).
+let goldSrc='bybit';
+const SRC_NAME={bybit:'Bybit XAUUSDT (tracks spot gold)',okx:'OKX XAU-USDT (tracks spot gold)',kraken:'Kraken PAXG (gold token, can sit $20–90 below spot)'};
+const BYBIT_IV={5:'5',15:'15',60:'60',240:'240',1440:'D'},OKX_IV={5:'5m',15:'15m',60:'1H',240:'4H',1440:'1Dutc'};
+async function fetchBars(k,min){
+  // Spot FX and gold close Friday 17:00 to Sunday 17:00 New York: weekend candles are dropped so averages match OANDA/TradingView.
+  const keep=x=>!fxClosed(x.t);
+  if(k==='XAUUSD'&&goldSrc!=='kraken'){
+    try{
+      if(goldSrc==='bybit'){const j=await (await fetch(`https://api.bybit.com/v5/market/kline?category=linear&symbol=XAUUSDT&interval=${BYBIT_IV[min]}&limit=1000`)).json();
+        if(j.retCode!==0||!j.result||!j.result.list.length)throw new Error('bybit');return j.result.list.map(x=>({t:new Date(+x[0]),o:+x[1],h:+x[2],l:+x[3],c:+x[4]})).reverse().filter(keep)}
+      const j=await (await fetch(`https://www.okx.com/api/v5/market/candles?instId=XAU-USDT-SWAP&bar=${OKX_IV[min]}&limit=300`)).json();
+      if(j.code!=='0'||!j.data.length)throw new Error('okx');return j.data.map(x=>({t:new Date(+x[0]),o:+x[1],h:+x[2],l:+x[3],c:+x[4]})).reverse().filter(keep);
+    }catch(e){goldSrc=goldSrc==='bybit'?'okx':'kraken';connectGold();return fetchBars(k,min)}
+  }
+  const r=await fetch(`https://api.kraken.com/0/public/OHLC?pair=${PAIRS[k].kr}&interval=${min}`);
   const j=await r.json();
   if(j.error&&j.error.length)throw new Error('Price feed: '+j.error.join(', '));
   const key=Object.keys(j.result).find(x=>x!=='last');
-  // Kraken trades through the weekend; drop candles from the FX weekend close (Fri 17:00 to Sun 17:00 New York) so averages match OANDA/TradingView.
-  return j.result[key].map(x=>({t:new Date(x[0]*1000),o:+x[1],h:+x[2],l:+x[3],c:+x[4]})).filter(x=>!fxClosed(x.t));
+  const z=basis[k]||0;
+  return j.result[key].map(x=>({t:new Date(x[0]*1000),o:+x[1]+z,h:+x[2]+z,l:+x[3]+z,c:+x[4]+z})).filter(keep);
 }
+const candles=k=>fetchBars(k,TFM[$('tf').value]);
+// Kraken's EUR/USD and GBP/USD markets drift a few pips away from the interbank price (measured 6–8 pips below OANDA).
+// Coinbase's reference rate tracks the interbank market, so every minute the gap is measured and added to every Kraken
+// candle and tick. The median of the last 10 readings is used so one odd quote can't move the levels.
+const basis={EURUSD:0,GBPUSD:0},basisLog={EURUSD:[],GBPUSD:[]};let basisAt=0;
+async function updateBasis(){
+  if(Date.now()-basisAt<60000)return;basisAt=Date.now();
+  try{
+    const [cb,kr]=await Promise.all([fetch('https://api.coinbase.com/v2/exchange-rates?currency=USD').then(r=>r.json()),fetch('https://api.kraken.com/0/public/Ticker?pair=EURUSD,GBPUSD').then(r=>r.json())]);
+    const ref={EURUSD:1/+cb.data.rates.EUR,GBPUSD:1/+cb.data.rates.GBP};
+    for(const k of ['EURUSD','GBPUSD']){
+      const t=Object.entries(kr.result).find(([n])=>n.replace(/^X|Z(?=USD)/g,'').includes(k.slice(0,3)))?.[1];if(!t||!(ref[k]>0))continue;
+      const mid=(+t.a[0]+ +t.b[0])/2,d=ref[k]-mid;if(Math.abs(d)>0.005)continue; // ignore anything over 50 pips: a bad reading, not a gap
+      const L=basisLog[k];L.push(d);if(L.length>10)L.shift();basis[k]=[...L].sort((a,b)=>a-b)[L.length>>1];
+    }
+  }catch(e){}
+}
+// The four timeframes of the top-down read: daily and 1-hour structure, 15-minute setup, 5-minute entry.
+const MTF_MIN={d:1440,h1:60,m15:15,m5:5},mtf={};
+async function fetchMTF(k){const o={};for(const [n,m] of Object.entries(MTF_MIN))o[n]=await fetchBars(k,m);mtf[k]=o}
 // ADX(14), Wilder smoothing: trend strength. Under 20 means a quiet, range-bound market.
 function adxS(b,n=14){const N=b.length,o=new Array(N).fill(25);let tr=0,pd=0,md=0,ad=0;
   for(let i=1;i<N;i++){const up=b[i].h-b[i-1].h,dn=b[i-1].l-b[i].l,t=Math.max(b[i].h-b[i].l,Math.abs(b[i].h-b[i-1].c),Math.abs(b[i].l-b[i-1].c));
@@ -415,6 +453,65 @@ function readCandle(b,i){
   if(body(x)<0.5*ab&&uw>body(x)&&lw>body(x))return {d:0,name:'Spinning top',mean:'Small body with wicks both sides: neither side won. Indecision, often in a pause.',test:'No tested edge: read it as "wait".'};
   return {d:up?1:-1,name:`Ordinary ${up?'green':'red'} candle`,mean:`${body(x)>ab?'Bigger':'Smaller'} than the recent average body, closed ${up?'up':'down'}.`,test:''};
 }
+/* ---------- top-down read: Daily structure -> 1H structure -> 15m setup -> 5m entry ---------- */
+// Structure from 5-candle swings (a swing is confirmed 2 candles later). Structure is bullish after a close above the last
+// swing high and bearish after a close below the last swing low. The dealing range for a bullish structure runs from the
+// last swing low to the highest high since; its midpoint (equilibrium) splits discount (below) from premium (above).
+function structTD(b){
+  const n=b.length,ms=new Int8Array(n),lo=new Float64Array(n).fill(NaN),hi=new Float64Array(n).fill(NaN),hh=new Int8Array(n),swH=new Float64Array(n).fill(NaN),swL=new Float64Array(n).fill(NaN);
+  let sh=null,sl=null,shP=null,slP=null,m=0;
+  for(let j=0;j<n;j++){
+    const q=j-2;
+    if(q>=2&&b[q].h>=Math.max(b[q-1].h,b[q-2].h,b[j-1].h,b[j].h)){shP=sh;sh={p:b[q].h,i:q}}
+    if(q>=2&&b[q].l<=Math.min(b[q-1].l,b[q-2].l,b[j-1].l,b[j].l)){slP=sl;sl={p:b[q].l,i:q}}
+    if(sh&&b[j].c>sh.p)m=1;else if(sl&&b[j].c<sl.p)m=-1;
+    ms[j]=m;swH[j]=sh?sh.p:NaN;swL[j]=sl?sl.p:NaN;
+    if(m>0&&sl){let h=-Infinity;for(let k=sl.i;k<=j;k++)h=Math.max(h,b[k].h);lo[j]=sl.p;hi[j]=h}
+    else if(m<0&&sh){let l=Infinity;for(let k=sh.i;k<=j;k++)l=Math.min(l,b[k].l);hi[j]=sh.p;lo[j]=l}
+    hh[j]=sh&&shP&&sl&&slP?(sh.p>shP.p&&sl.p>slP.p?1:sh.p<shP.p&&sl.p<slP.p?-1:0):0;
+  }
+  return {ms,lo,hi,hh,swH,swL};
+}
+const lastClosedIdx=(arr,lenMs,T)=>{let lo=0,hi=arr.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(+arr[m].t+lenMs<=T){r=m;lo=m+1}else hi=m-1}return r};
+// 60-day test of exactly these rules on Yahoo 5-minute data (Sep 18 to Dec 8 2026), after costs.
+const TD_TEST={EURUSD:'64 trades, 41% won, −0.04R per trade (−2.6R in total): about break-even',GBPUSD:'65 trades, 31% won, −0.41R per trade (−26R in total): lost money',XAUUSD:'not tested on gold'};
+function topDown(M,k){
+  const D=structTD(M.d),H=structTD(M.h1),Q=structTD(M.m15),F=structTD(M.m5),b5=M.m5,n=b5.length,A5=atrS(b5),cost=COST[k];
+  const ctx=T=>{const di=lastClosedIdx(M.d,86400000,T),hi=lastClosedIdx(M.h1,3600000,T),mi=lastClosedIdx(M.m15,900000,T);return {di,hi,mi}};
+  // Trades: a 5-minute close that flips 5m structure in the bias direction, while daily and 1H structure agree and a closed
+  // 15m candle in the last 3 hours reached the discount (buys) or premium (sells) half of the 1H range.
+  // Stop just beyond the pullback extreme of the last 3 hours (at least 1× the 5m ATR), target 2× the risk, exit after a day.
+  const setupAt=(c,bias)=>{const eq=(H.lo[c.hi]+H.hi[c.hi])/2;if(!isFinite(eq))return null;for(let q=Math.max(0,c.mi-11);q<=c.mi;q++)if(bias>0?M.m15[q].l<=eq:M.m15[q].h>=eq)return eq;return null};
+  const stopFor=(i,bias,e)=>{let x=bias>0?Infinity:-Infinity;for(let q=Math.max(0,i-36);q<=i;q++)x=bias>0?Math.min(x,b5[q].l):Math.max(x,b5[q].h);let st=x-bias*0.1*A5[i];if(Math.abs(e-st)<A5[i])st=e-bias*A5[i];return st};
+  let i=Math.min(300,n-1),tr=0,w=0,tot=0,open=null;const rs=[],hist=[],L=n-1;
+  while(i<=L){
+    const flip=F.ms[i]&&F.ms[i]!==F.ms[i-1]?F.ms[i]:0;if(!flip){i++;continue}
+    const c=ctx(+b5[i].t+300000);if(c.di<5||c.hi<5||c.mi<12){i++;continue}
+    const bias=D.ms[c.di];if(!bias||flip!==bias||H.ms[c.hi]!==bias||setupAt(c,bias)==null){i++;continue}
+    const e=b5[i].c,st=stopFor(i,bias,e),risk=Math.abs(e-st),tg=e+bias*2*risk;let r=null,j=i+1,x=null;
+    for(;j<=L&&j<=i+288;j++){if(bias>0?b5[j].l<=st:b5[j].h>=st){r=-1;x=st;break}if(bias>0?b5[j].h>=tg:b5[j].l<=tg){r=2;x=tg;break}}
+    if(r===null){if(i+288<=L){j=i+288;x=b5[j].c;r=(x-e)*bias/risk}else{open={d:bias,e,st,tg,i,t:b5[i].t,risk};break}}
+    r-=cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:b5[i].t,te:b5[j].t,d:bias,r,e,x,st,tg});i=j+1;
+  }
+  // The read right now, timeframe by timeframe (closed candles only, plus the live price).
+  const now=Date.now(),c=ctx(now),di=c.di,hi=c.hi,dB=di>=0?D.ms[di]:0,hB=hi>=0?H.ms[hi]:0,bias=dB&&dB===hB?dB:0;
+  const eq=hi>=0?(H.lo[hi]+H.hi[hi])/2:NaN,px=b5[L].c,eqOk=bias?setupAt(c,bias):null,fi=L-1;
+  const trig=bias>0?F.swH[fi]:bias<0?F.swL[fi]:NaN,st5=bias&&isFinite(trig)?stopFor(L,bias,trig):NaN,tg5=bias&&isFinite(trig)?trig+bias*2*Math.abs(trig-st5):NaN;
+  const word=d=>d>0?'Bullish':d<0?'Bearish':'No structure yet';
+  const rows=[
+    {tf:'Daily',d:dB,txt:`${word(dB)} structure${D.hh[di]>0?' (higher highs and higher lows)':D.hh[di]<0?' (lower highs and lower lows)':''}. Last daily swing high ${fmtP(k,D.swH[di])}, swing low ${fmtP(k,D.swL[di])}.`},
+    {tf:'1 hour',d:hB,txt:`${word(hB)} structure${dB&&hB&&dB!==hB?': disagrees with the daily, so no trade':dB&&hB?': agrees with the daily':''}. 1H range ${fmtP(k,H.lo[hi])}–${fmtP(k,H.hi[hi])}, midpoint ${fmtP(k,eq)}.`},
+    {tf:'15 min',d:eqOk!=null?bias:0,txt:!bias?'Waiting for daily and 1H to agree.':eqOk!=null?`Setup ready: price pulled back into the ${bias>0?'discount (lower half)':'premium (upper half)'} of the 1H range.`:`Waiting for a pullback ${bias>0?'below':'above'} the 1H midpoint ${fmtP(k,eq)} (price ${fmtP(k,px)}).`},
+    {tf:'5 min',d:F.ms[fi]===bias&&bias?bias:0,txt:!bias||eqOk==null?`5m structure ${word(F.ms[fi]).toLowerCase()}.`:`Entry when a 5-minute candle closes ${bias>0?'above':'below'} ${fmtP(k,trig)} (the last 5m swing ${bias>0?'high':'low'}).`}
+  ];
+  const ahead=[];
+  if(bias&&!open&&isFinite(trig)){
+    if(eqOk!=null)ahead.push({rule:'td',d:bias,kind:'trigger',e:trig,st:st5,tg:tg5,txt:`${bias>0?'Buy':'Sell'} setup is ready on the 15-minute chart. Entry when a 5-minute candle closes ${bias>0?'above':'below'} this level; stop beyond the pullback ${bias>0?'low':'high'}.`});
+    else if(isFinite(eq))ahead.push({rule:'td',d:bias,kind:'info',e:eq,txt:`Daily and 1H are both ${bias>0?'bullish':'bearish'}. Waiting for price to pull back ${bias>0?'below':'above'} the 1H midpoint before looking for a 5-minute entry. Stop and target are set when the entry triggers.`});
+  }
+  return {S:{tr,w,tot,rs,open,hist},trend:bias,rows,ahead,dB,hB,setup:eqOk!=null,trig,st:st5,tg:tg5,eq};
+}
+const fmtP=(k,v)=>isFinite(v)?(+v).toFixed(PAIRS[k].dg):'–';
 // One trade at a time: stop 1.5× ATR, target 2× the risk, exit after 48 candles; stop checked before target inside a candle.
 // ep: entry prices for early-entry rules (stop orders filled inside the candle); a stop-out inside that same
 // candle is counted as a loss, because the order of moves inside a candle can't be seen.
@@ -446,9 +543,11 @@ function analyze(raw,k){
   const E=engine(raw,k),L=E.L,st=(S,trend,early)=>({...S,trend,early,prov:!early&&!!S.open&&S.open.i===L,ago:S.open?L-S.open.i:0,unreal:S.open?(E.c[L]-S.open.e)*S.open.d/S.open.risk:0});
   const RL={};for(const r of RULES)RL[r]=st(simE(E,E.sig[r],{useSess:useSessOn(),ex:EXIT[r],ep:E.entry[r]||null}),E.trend[r],!!E.entry[r]);
   // Setups ahead only for rules not already in a trade, and only inside the chosen trading hours.
-  const ahead=E.ahead.filter(x=>!RL[x.rule].open);
+  // Top-down rule (needs all four timeframes). Its trade on the live 5m candle is "forming" until that candle closes.
+  let TD=null;if(mtf[k]&&mtf[k].m5&&mtf[k].m5.length>320){try{TD=topDown(mtf[k],k);const o=TD.S.open;RL.td={...TD.S,trend:TD.trend,early:false,prov:!!o&&o.i===mtf[k].m5.length-1,ago:o?mtf[k].m5.length-1-o.i:0,unreal:o?(mtf[k].m5[mtf[k].m5.length-1].c-o.e)*o.d/o.risk:0,tfLabel:'5m'}}catch(e){TD=null}}
+  const ahead=[...(TD?TD.ahead:[]),...E.ahead].filter(x=>!RL[x.rule]||!RL[x.rule].open);
   return {n:E.n,RL,last:E.last,time:E.time,from:E.b[210].t,rsi:E.rsi,struct:E.struct,ma:E.ma,slope10:E.slope10,recent:E.recent,cur:E.cur,atr:E.atr,adx:E.adx,qbLv:E.qbLv,candle:E.candle,
-    ahead,chart:{b:E.b.slice(-120),off:E.n-120,swings:E.swings.filter(s=>s.i>=E.n-120),breaks:E.breaks.filter(x=>x.i>=E.n-120),e50:Array.from(E.e50.slice(-120)),e200:Array.from(E.e200.slice(-120))}};
+    ahead,TD,chart:{b:E.b.slice(-120),off:E.n-120,swings:E.swings.filter(s=>s.i>=E.n-120),breaks:E.breaks.filter(x=>x.i>=E.n-120),e50:Array.from(E.e50.slice(-120)),e200:Array.from(E.e200.slice(-120))}};
 }
 
 /* ---------- multi-year history (Yahoo Finance hourly candles, refreshed daily by the site's GitHub workflow) ---------- */
@@ -484,11 +583,14 @@ async function historyStats(k){
 }
 const pct=x=>Math.round(100*x)+'%';
 function verdictOf(s){if(!s||s.n<30)return ['Too few trades','']; if(s.mlo>0)return ['Positive edge','ok']; if(s.mhi<0)return ['Loses money','bad']; return ['No proven edge',''];}
-const RULE_NAMES={ma:'Moving averages',rsi:'RSI pullback',fvg:'FVG + structure',qb:'Quiet breakout',both:'2 or more agree'};
+const RULE_NAMES={td:'Top-down 1D·1H·15m·5m',ma:'Moving averages',rsi:'RSI pullback',fvg:'FVG + structure',qb:'Quiet breakout',both:'2 or more agree'};
 // Gold defaults to the quiet breakout, the only rule that held up in the 2-year lab; a pair's saved choice always wins.
-const ruleOf=k=>{const r=store.get('rule.'+k,k==='XAUUSD'?'qb':'ma');return RULE_NAMES[r]?r:'ma'};
+// Forex pairs default to the top-down read (switched over once, even if another rule was saved); gold keeps the quiet breakout.
+if(!store.get('tdDefault',false)){store.set('tdDefault',true);for(const k of ['EURUSD','GBPUSD'])store.set('rule.'+k,'td')}
+const ruleOf=k=>{const r=store.get('rule.'+k,k==='XAUUSD'?'qb':'td');return RULE_NAMES[r]?r:'ma'};
 // The state that drives the prediction for the chosen rule. "both" shows a trade only when at least two rules hold one the same way.
 function pick(a,mode){
+  if(mode==='td'&&!a.RL.td)return {open:null,trend:0,mode,loading:1};
   if(mode!=='both')return {...a.RL[mode],mode};
   const all=RULES.map(r=>a.RL[r]);
   for(const d of [1,-1]){
@@ -529,9 +631,11 @@ function render(){
   const hi=newsHold(pair,now),nextHi=relevant().filter(e=>e.impact==='High'&&e.t>now).sort((x,y)=>x.t-y.t)[0];
   const nx=nextHi?`Next big news: ${nextHi.country} ${nextHi.title} in ${fmtIn(nextHi.t-now)}.`:'';
   const v=$('verdict'),mode=ruleOf(pair),s=a&&!a.err?pick(a,mode):null;
-  const both=s?`<p class="side">${RULES.map(r=>`${esc(RULE_NAMES[r])}: <strong>${esc(r==='qb'&&!a.RL.qb.open&&!a.RL.qb.trend?'Not quiet':stateWord(a.RL[r]))}</strong>`).join(' · ')}</p>`:'';
+  const both=s?`<p class="side">${(a.RL.td?['td',...RULES]:RULES).map(r=>`${esc(RULE_NAMES[r])}: <strong>${esc(r==='qb'&&!a.RL.qb.open&&!a.RL.qb.trend?'Not quiet':stateWord(a.RL[r]))}</strong>`).join(' · ')}</p>`:'';
   const G=a&&!a.err?a.struct.gap:null,gapTxt=G?` Open gap ${G.bot.toFixed(dg)}–${G.top.toFixed(dg)}.`:' No open gap yet.';
-  const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction · ${esc(RULE_NAMES[mode])}</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}${both}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};
+  // Top-down: the four-timeframe checklist shows under the verdict.
+  const TDv=mode==='td'&&a&&!a.err?a.TD:null,tdTab=TDv?`<table class="tdt">${TDv.rows.map(r=>`<tr><th>${esc(r.tf)}</th><td><b>${r.d>0?'▲':r.d<0?'▼':'–'}</b> ${esc(r.txt)}</td></tr>`).join('')}</table>`:'';
+  const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction · ${esc(RULE_NAMES[mode])}</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}${tdTab}${both}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};
   const lean=d=>mode==='ma'?(d>0?`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it.`:`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it.`)
     :mode==='rsi'?(d>0?`Uptrend (price and the 50 above the 200). A Buy fires when RSI dips below 40 and turns back up (RSI now ${a.rsi.toFixed(0)}).`:`Downtrend (price and the 50 below the 200). A Sell fires when RSI rises above 60 and turns back down (RSI now ${a.rsi.toFixed(0)}).`)
     :mode==='fvg'?(d>0?`Structure is bullish (last break was above a swing high). A Buy fires when price dips into a bullish fair value gap and a candle closes green back above it.`:`Structure is bearish (last break was below a swing low). A Sell fires when price rises into a bearish fair value gap and a candle closes red back below it.`)+gapTxt
@@ -541,9 +645,16 @@ function render(){
   else if(a.err)set('','No data',a.err+' Retrying every minute.');
   else if(ss.closed)set('','Market closed','Spot FX and gold reopen Sunday 17:00 New York time. Weekend gaps can jump past stops.');
   else if(hi)set('stop','Stand aside',`${hi.country} ${hi.title} ${hi.t>now?'in '+fmtIn(hi.t-now):'just released'}. Predictions pause around big news: it overrules the chart.`);
+  else if(mode==='td'&&s.loading)set('','Loading…','Fetching daily, 1-hour, 15-minute and 5-minute candles.');
+  else if(mode==='td'&&!s.open&&TDv){
+    const T=TDv,B=T.trend>0?'Buy':'Sell';
+    if(!T.trend)set('','No trade',(T.dB&&T.hB?`Daily structure is ${T.dB>0?'bullish':'bearish'} but 1-hour is ${T.hB>0?'bullish':'bearish'}: they disagree, so neither a buy nor a sell setup is valid. `:'Daily or 1-hour structure has no clear direction yet. ')+nx);
+    else if(T.setup)set(T.trend>0?'lean-up':'lean-dn',B+' setup',`Daily and 1H are both ${T.trend>0?'bullish':'bearish'} and the 15-minute pullback is in place. Entry when a 5-minute candle closes ${T.trend>0?'above':'below'} ${fmtP(pair,T.trig)}. Stop ${fmtP(pair,T.st)}, target ${fmtP(pair,T.tg)} (they move as the pullback develops). ${nx}`);
+    else set(T.trend>0?'lean-up':'lean-dn',B+' bias: wait',`Daily and 1H are both ${T.trend>0?'bullish':'bearish'}, so only ${B.toLowerCase()}s are allowed. Wait for price to pull back ${T.trend>0?'below':'above'} the 1H midpoint ${fmtP(pair,T.eq)} before a 5-minute entry. ${nx}`);
+  }
   else if(s.open&&s.prov){
     const o=s.open;
-    set(o.d>0?'lean-up':'lean-dn',(o.d>0?'Buy':'Sell')+' forming',`The live candle meets the ${o.d>0?'Buy':'Sell'} conditions right now. It becomes a signal only if they still hold when this candle closes (see the countdown above). ${nx}`);
+    set(o.d>0?'lean-up':'lean-dn',(o.d>0?'Buy':'Sell')+' forming',`The live ${mode==='td'?'5-minute ':''}candle meets the ${o.d>0?'Buy':'Sell'} conditions right now. It becomes a signal only if they still hold when this candle closes (see the countdown above). ${nx}`);
   }
   else if(s.open){
     const o=s.open;
@@ -570,16 +681,16 @@ function render(){
     [0,'Trend strength (ADX)',`${a.adx.toFixed(1)}: ${a.adx<20?'quiet market: the quiet-breakout rule is watching the last 20 candles\' high and low':'trending or volatile: no quiet-breakout setup'}`],
     [G?G.d:0,'Fair value gap',G?`${G.d>0?'bullish':'bearish'} gap ${G.bot.toFixed(dg)}–${G.top.toFixed(dg)}, waiting for price to return`:'no open gap in the trend direction']
   ];
-  const desc={ma:'<strong>Moving averages.</strong> Trend from the 50, 100 and 200-candle averages stacked in order; entry when a candle dips to the 10-candle average and the present candle closes back beyond it in the trend\'s colour.',
+  const desc={td:'<strong>Top-down 1D·1H·15m·5m.</strong> Daily structure sets the direction and 1-hour structure must agree (both bullish = buys only, both bearish = sells only). The 15-minute chart then has to pull back into the discount half of the 1-hour range for buys (premium half for sells). The entry is a 5-minute candle closing beyond the last 5-minute swing, which shows the pullback has ended.',ma:'<strong>Moving averages.</strong> Trend from the 50, 100 and 200-candle averages stacked in order; entry when a candle dips to the 10-candle average and the present candle closes back beyond it in the trend\'s colour.',
     rsi:'<strong>RSI pullback.</strong> Trend when price and the 50-candle average are on the same side of the 200; entry when RSI turns back from a dip against the trend.',
     fvg:'<strong>FVG + structure.</strong> Structure turns bullish when a candle closes above the last swing high (bearish below the last swing low). After that, the rule waits for a fair value gap in the same direction, then enters when price returns into the gap and the present candle closes back out of it in the trend\'s colour.',
     qb:'<strong>Quiet breakout.</strong> When the market has been calm (ADX under 20), a buy-stop waits at the last 20 candles\' high (if price is above the 200-candle average) or a sell-stop at their low (if below). The trade starts the moment price touches the level, so the entry is known before it happens. This is the only rule that held up in the 2-year lab on gold: it made money in 2024, 2025 and 2026, on Buys and Sells. It found nothing reliable on EUR/USD or GBP/USD.',
     both:'<strong>2 or more agree.</strong> A Buy or Sell shows only when at least two of the four rules are in the same trade direction at once.'};
-  why.innerHTML=`<p style="margin:0 0 8px">${desc[mode]} Stop ${(EXIT[mode]||EXIT.ma).s}× the average candle range (now ${esc(((EXIT[mode]||EXIT.ma).s*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles.</p><ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
+  why.innerHTML=`<p style="margin:0 0 8px">${desc[mode]} ${mode==='td'?'Stop just beyond the pullback\'s extreme of the last 3 hours (at least one average 5-minute candle range away), target twice the risk, exit after one day.':`Stop ${(EXIT[mode]||EXIT.ma).s}× the average candle range (now ${esc(((EXIT[mode]||EXIT.ma).s*a.atr).toFixed(dg))}), target twice the risk, exit after 48 candles.`}</p><ul class="checks">${rows.map(([x,t,d])=>`<li><b class="${x>0?'ok':x<0?'bad':''}">${x>0?'▲':x<0?'▼':'–'}</b><span><strong>${esc(t)}</strong> ${esc(d)}</span></li>`).join('')}</ul>`;
   const df=d=>d.toLocaleDateString([], {day:'numeric',month:'short'}),row=(key,S)=>{const m=summary(S.rs);return `<tr${key===mode?' style="font-weight:600"':''}><td>${esc(RULE_NAMES[key])}${key===mode?' (in use)':''}</td><td class="n">${S.tr}</td><td class="n">${S.tr?`${pct(m.p)} <small>(${pct(m.lo)}–${pct(m.hi)})</small>`:'–'}</td><td class="n ${S.tot>0?'ok':'bad'}">${S.tr?fmtR(S.tot):'–'}</td><td class="n">${S.tr?fmtR(S.tot/S.tr):'–'}</td><td>${esc(stateWord(S))}</td></tr>`};
   const last=(S)=>S.hist.slice(-8).map(h=>`<span class="${h.r>0?'ok':'bad'}">${h.d>0?'B':'S'} ${fmtR(h.r)}</span>`).join(', ')||'none yet';
-  const K=RULES;
-  tb.innerHTML=`<p style="margin:0">All four rules on ${esc(p.name)} ${esc($('tf').value)} candles since ${esc(df(a.from))}, after ${esc(COST_TXT[pair])} spread and slippage per trade${useSessOn()?', London and New York hours only':''}. The range in brackets is where the true win rate probably lies (95%):</p>
+  const K=a.RL.td?['td',...RULES]:RULES;
+  tb.innerHTML=`<p style="margin:0">Every rule on ${esc(p.name)} (top-down on 5-minute candles, the others on ${esc($('tf').value)} candles) since ${esc(df(a.from))}, after ${esc(COST_TXT[pair])} spread and slippage per trade${useSessOn()?', London and New York hours only':''}. The range in brackets is where the true win rate probably lies (95%):</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Signals</th><th>Won</th><th>Total</th><th>Per signal</th><th>Right now</th></tr></thead><tbody>${K.map(r=>row(r,a.RL[r])).join('')}</tbody></table></div>
   ${K.map(r=>`<p style="margin:6px 0 0">Last results, ${esc(RULE_NAMES[r])}: ${last(a.RL[r])}.</p>`).join('')}
   <p style="margin:8px 0 0">${Math.min(...K.map(r=>a.RL[r].tr))<15?'Under 15 signals is far too few to judge. ':''}Which rule leads can swap from month to month. 1R is the amount risked per trade. For the real answer, see the 2-year test.</p>`;
@@ -605,7 +716,7 @@ async function renderLong(){
   const yRows=K.map(r=>`<tr><td>${esc(RULE_NAMES[r])}</td>${yrs.map(y=>{const s=(H.rules[r].years.find(x=>x[0]===y)||[])[1];return `<td class="n ${s&&s.tot>0?'ok':'bad'}">${s?fmtR(s.tot)+` <small>${s.n} tr</small>`:'–'}</td>`}).join('')}<td class="n ${H.rules[r].last90.tot>0?'ok':'bad'}">${H.rules[r].last90.n?fmtR(H.rules[r].last90.tot):'–'}</td></tr>`).join('');
   const sRows=K.map(r=>{const R=H.rules[r];return `<tr><td>${esc(RULE_NAMES[r])}</td><td class="n">${R.on.n} · ${wr(R.on)} · ${ar(R.on)}</td><td class="n">${R.off.n} · ${wr(R.off)} · ${ar(R.off)}</td></tr>`}).join('');
   const best=K.filter(r=>verdictOf(H.rules[r].all)[0]==='Positive edge');
-  el.innerHTML=`<p style="margin:0">Each rule run on ${esc(p.name)} ${esc($('tf').value)} candles from ${esc(dg(H.from))} to ${esc(dg(H.to))}, one trade at a time, after ${esc(COST_TXT[k])} spread and slippage per trade${useSessOn()?', London and New York hours only':''}. Nothing was tuned on this data. Brackets show the 95% range: where the true figure probably lies.</p>
+  el.innerHTML=(mode==='td'?`<p style="margin:0 0 10px;padding:10px;border-left:4px solid var(--red)"><strong>Top-down 1D·1H·15m·5m</strong> needs 5-minute history, and the free source keeps only 60 days, so it can't run in this 2-year table. On exactly these rules from Sep 18 to Dec 8 2026, after costs: EUR/USD ${esc(TD_TEST.EURUSD)}; GBP/USD ${esc(TD_TEST.GBPUSD)}. Requiring the daily and 1H to agree cut losses a lot compared with taking every 5-minute signal (EUR/USD −17R, GBP/USD −77R), but it hasn't shown a profit yet. Its live record builds up under Track record below.</p>`:'')+`<p style="margin:0">Each rule run on ${esc(p.name)} ${esc($('tf').value)} candles from ${esc(dg(H.from))} to ${esc(dg(H.to))}, one trade at a time, after ${esc(COST_TXT[k])} spread and slippage per trade${useSessOn()?', London and New York hours only':''}. Nothing was tuned on this data. Brackets show the 95% range: where the true figure probably lies.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Rule</th><th>Trades</th><th>Win rate</th><th>Average per trade</th><th>Total</th><th>Verdict</th></tr></thead><tbody>${rows}</tbody></table></div>
   <p style="margin:8px 0"><strong>${best.length?`${best.map(r=>esc(RULE_NAMES[r])).join(' and ')} made money with the whole 95% range above zero.`:'No rule shows a proven edge on this pair:'}</strong> ${best.length?'That is the best evidence this desk can give, but about 1 in 20 tests passes by luck alone, and the quiet breakout was picked from about 13,000 rule, filter and exit combinations tried in the lab. It earned its place by also making money in every year, on Buys and Sells, and beating random entries, but only live trading from here on can fully confirm it. Check that it made money in most years below, and an edge can still fade.':'the range for every rule includes zero or below, so any profit shown could be luck.'} A rule needs over about 35% wins to profit with this 2-to-1 target.</p>
   <details><summary>By year, and the last 90 days</summary><div class="scroll"><table class="stack"><thead><tr><th>Rule</th>${yrs.map(y=>`<th>${y}</th>`).join('')}<th>Last 90 days</th></tr></thead><tbody>${yRows}</tbody></table></div><p style="margin:4px 0 0">A rule that works should make money in most years, not just one.</p></details>
@@ -627,10 +738,14 @@ function reloadCal(){const s=document.createElement('script');s.src='calendar.js
 
 async function refreshAll(){
   clearTimeout(timer);
-  await Promise.all(Object.keys(PAIRS).map(async k=>{
-    try{const b=await candles(k);bars[k]=b;ana[k]=analyze(b,k)}
+  await updateBasis();
+  // One pair after another (Kraken limits bursts). The pair on screen refreshes its four timeframes every time, the others every 5 minutes.
+  for(const k of [pair,...Object.keys(PAIRS).filter(x=>x!==pair)]){
+    try{
+      if(k===pair||!mtf[k]||Date.now()-(mtf[k].at||0)>5*60000){await fetchMTF(k);mtf[k].at=Date.now()}
+      const tf=$('tf').value,b=tf==='15m'?mtf[k].m15.slice():tf==='1h'?mtf[k].h1.slice():await candles(k);bars[k]=b;ana[k]=analyze(b,k)}
     catch(e){if(!bars[k])ana[k]={err:e.message==='Failed to fetch'?'Could not reach the price feed.':e.message}}
-  }));
+  }
   render();alertTick();
   timer=setTimeout(refreshAll,wsLive?5*60000:60000);
 }
@@ -645,18 +760,38 @@ function connectWS(){
     let m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.channel!=='ticker'||!Array.isArray(m.data))return;
     wsLive=true;
-    for(const d of m.data){const k=WSSYM[d.symbol];if(!k)continue;const px=+d.bid&&+d.ask?(+d.bid + +d.ask)/2:+d.last;if(px>0)onTick(k,px)}
+    for(const d of m.data){const k=WSSYM[d.symbol];if(!k||(k==='XAUUSD'&&goldSrc!=='kraken'))continue;const px=(+d.bid&&+d.ask?(+d.bid + +d.ask)/2:+d.last)+(basis[k]||0);if(px>0)onTick(k,px)}
   };
   ws.onclose=()=>{wsLive=false;setTimeout(connectWS,Math.min(30000,2000*2**wsTry++))};
+}
+// Live gold: Bybit's public stream (bid/ask mid), or polling OKX every 2 seconds if Bybit is unavailable.
+let gws=null,gPoll=null,gPing=null;
+function connectGold(){
+  try{gws&&gws.close()}catch(e){}clearInterval(gPoll);clearInterval(gPing);gws=null;
+  if(goldSrc==='bybit'){
+    try{gws=new WebSocket('wss://stream.bybit.com/v5/public/linear')}catch(e){return}
+    const g=gws,q={};
+    g.onopen=()=>{g.send(JSON.stringify({op:'subscribe',args:['tickers.XAUUSDT']}));gPing=setInterval(()=>{try{g.send('{"op":"ping"}')}catch(e){}},20000)};
+    g.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}if(!m.data||m.topic!=='tickers.XAUUSDT')return;Object.assign(q,m.data);
+      const px=+q.bid1Price&&+q.ask1Price?(+q.bid1Price + +q.ask1Price)/2:+q.lastPrice;if(px>0)onTick('XAUUSD',px)};
+    g.onclose=()=>{clearInterval(gPing);if(gws===g&&goldSrc==='bybit')setTimeout(connectGold,5000)};
+  }else if(goldSrc==='okx'){
+    gPoll=setInterval(async()=>{try{const j=await (await fetch('https://www.okx.com/api/v5/market/ticker?instId=XAU-USDT-SWAP')).json(),d=j.data[0],px=(+d.bidPx + +d.askPx)/2;if(px>0)onTick('XAUUSD',px)}catch(e){}},2000);
+  }
+}
+// Every price change updates the forming candle of the main chart and of all four top-down timeframes.
+function addTick(b,min,now,px){
+  if(!b||!b.length)return;const ms=min*60000,last=b[b.length-1],start=+last.t;
+  if(now>=start+ms){b.push({t:new Date(start+ms*Math.floor((now-start)/ms)),o:px,h:px,l:px,c:px});if(b.length>1200)b.shift()}
+  else{last.c=px;if(px>last.h)last.h=px;if(px<last.l)last.l=px}
 }
 function onTick(k,px){
   const now=Date.now(),prev=tick[k];
   tick[k]={px,t:now,dir:prev&&px!==prev.px?Math.sign(px-prev.px):prev?prev.dir:0,changed:!prev||px!==prev.px};
   const tr=trail[k]=(trail[k]||[]).filter(x=>now-x[0]<5*60000);tr.push([now,px]);
-  const b=bars[k];if(!b||!b.length||fxClosed(new Date(now)))return;
-  const ms=TFM[$('tf').value]*60000,last=b[b.length-1],start=+last.t;
-  if(now>=start+ms){b.push({t:new Date(start+ms*Math.floor((now-start)/ms)),o:px,h:px,l:px,c:px});if(b.length>800)b.shift()}
-  else{last.c=px;if(px>last.h)last.h=px;if(px<last.l)last.l=px}
+  if(!bars[k]||!bars[k].length||fxClosed(new Date(now)))return;
+  addTick(bars[k],TFM[$('tf').value],now,px);
+  if(mtf[k])for(const [n,m] of Object.entries(MTF_MIN))addTick(mtf[k][n],m,now,px);
   dirty[k]=1;
 }
 function liveLine(){
@@ -683,7 +818,7 @@ $('verdict').addEventListener('click',e=>{
   const a=ana[pair],o=a&&!a.err?pick(a,ruleOf(pair)).open:null,dg=PAIRS[pair].dg;if(!o)return;
   $('entry').value=o.e.toFixed(dg);$('stop').value=o.st.toFixed(dg);$('tgt').value=o.tg.toFixed(dg);size();showView('tools');
 });
-function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);renderTabs();loadWidgets();render();renderCal();size()}
+function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);renderTabs();loadWidgets();render();renderCal();size();if(typeof mtf!=='undefined'&&mtf[k]&&Date.now()-mtf[k].at>60000)refreshAll()}
 
 /* ---------- alerts ---------- */
 let alertsOn=store.get('alerts',false),audio=null;const lastSig={},nearSent={};
@@ -707,7 +842,7 @@ function alertTick(){
       notify(`${PAIRS[k].name}: new ${o.d>0?'Buy':'Sell'} signal (${RULE_NAMES[ruleOf(k)]})`,`Entry ${o.e.toFixed(PAIRS[k].dg)}, stop ${o.st.toFixed(PAIRS[k].dg)}, target ${o.tg.toFixed(PAIRS[k].dg)}. Size it so a loss is affordable.`);
     lastSig[k]=id;
     // Get-ready alert: price within 0.3× the average candle range of the next entry level of the chosen rule.
-    if(alertsOn&&watched&&a&&!a.err&&!newsHold(k,now)&&!sessions(now).closed){const px=livePx(k);for(const s of setupsFor(k)){if(s.kind==='rsi'||(ruleOf(k)!=='both'&&s.rule!==ruleOf(k))||px==null)continue;const key=k+s.rule+s.e.toFixed(PAIRS[k].dg);if(Math.abs(px-s.e)<0.3*a.atr&&!nearSent[key]){nearSent[key]=1;notify(`Get ready: ${PAIRS[k].name} ${s.d>0?'Buy':'Sell'} near ${s.e.toFixed(PAIRS[k].dg)}`,`${RULE_NAMES[s.rule]}: price is ${distTxt(k,px-s.e)} away. Stop ${s.st.toFixed(PAIRS[k].dg)}, target ${s.tg.toFixed(PAIRS[k].dg)}.${s.kind==='zone'?' Wait for the candle to close to confirm.':''}`)}}}
+    if(alertsOn&&watched&&a&&!a.err&&!newsHold(k,now)&&!sessions(now).closed){const px=livePx(k);for(const s of setupsFor(k)){if(s.kind==='rsi'||s.kind==='info'||(ruleOf(k)!=='both'&&s.rule!==ruleOf(k))||px==null)continue;const key=k+s.rule+s.e.toFixed(PAIRS[k].dg);if(Math.abs(px-s.e)<0.3*a.atr&&!nearSent[key]){nearSent[key]=1;notify(`Get ready: ${PAIRS[k].name} ${s.d>0?'Buy':'Sell'} near ${s.e.toFixed(PAIRS[k].dg)}`,`${RULE_NAMES[s.rule]}: price is ${distTxt(k,px-s.e)} away. Stop ${s.st.toFixed(PAIRS[k].dg)}, target ${s.tg.toFixed(PAIRS[k].dg)}.${s.kind==='zone'?' Wait for the candle to close to confirm.':''}`)}}}
   }
   if(!alertsOn)return;
   const sent=store.get('sentNews',{});
@@ -743,9 +878,9 @@ function renderAhead(){
   if(!list.length){el.innerHTML=`<p style="margin:0">No setups building right now. ${a.RL[mode]&&a.RL[mode].open?'The chosen rule is already in a trade (see above).':'The rules are waiting for a trend, a quiet market or a fresh gap.'}</p>`;return}
   el.innerHTML=list.map(s=>{
     const dir=s.d>0?'Buy':'Sell',inUse=s.rule===mode||mode==='both';
-    if(s.kind==='rsi')return `<div class="setup ${s.d>0?'up':'dn'}"><h4>${esc(RULE_NAMES[s.rule])}: ${dir} setup${inUse?'<span class="tag">in use</span>':''}</h4><span>${esc(s.txt)}</span></div>`;
+    if(s.kind==='rsi'||s.kind==='info')return `<div class="setup ${s.d>0?'up':'dn'}"><h4>${esc(RULE_NAMES[s.rule])}: ${dir} setup${inUse?'<span class="tag">in use</span>':''}</h4><span>${esc(s.txt)}</span></div>`;
     const dx=px!=null?s.e-px:0,near=px!=null&&Math.abs(dx)<0.3*a.atr,away=px!=null?(Math.abs(dx)<p.pip/2?'price is at the level':`${distTxt(pair,dx)} ${dx>0?'above':'below'} price`):'';
-    return `<div class="setup ${s.d>0?'up':'dn'}${near?' near':''}"><h4>${esc(RULE_NAMES[s.rule])}: ${s.kind==='order'?dir+(s.d>0?' above ':' below ')+s.e.toFixed(dg):dir+' zone near '+s.e.toFixed(dg)}${inUse?'<span class="tag">in use</span>':''}${near?'<span class="tag">close</span>':''}</h4>
+    return `<div class="setup ${s.d>0?'up':'dn'}${near?' near':''}"><h4>${esc(RULE_NAMES[s.rule])}: ${s.kind==='order'?dir+(s.d>0?' above ':' below ')+s.e.toFixed(dg):s.kind==='trigger'?dir+' on a 5m close '+(s.d>0?'above ':'below ')+s.e.toFixed(dg):dir+' zone near '+s.e.toFixed(dg)}${inUse?'<span class="tag">in use</span>':''}${near?'<span class="tag">close</span>':''}</h4>
       <span class="lv">Entry ${s.e.toFixed(dg)} · Stop ${s.st.toFixed(dg)} · Target ${s.tg.toFixed(dg)}</span><br><span>${esc(away)}. ${esc(s.txt)}</span>
       <br><button type="button" class="mini" data-lv="${s.rule}">Put in position size</button></div>`;
   }).join('')+`<p style="margin:6px 0 0"><small>${mode==='qb'||mode==='both'?'The quiet breakout\'s early entry was tested on 2 years of prices. ':''}"Zone" setups still need the candle to close to confirm; acting before that is a guess the tests didn't cover.</small></p>`;
@@ -762,7 +897,7 @@ function drawMap(){
   if(!W)return;cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
   const probe=document.getElementById('mapProbe')||Object.assign(document.body.appendChild(document.createElement('span')),{id:'mapProbe',hidden:true}),col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color||'#888'},ink=col('--ink'),mute=col('--mute'),go=col('--go'),red=col('--red'),line=col('--line');
   const mode=ruleOf(pair),S=pick(a,mode),dg=PAIRS[pair].dg;
-  const lv=S.open?{e:S.open.e,st:S.open.st,tg:S.open.tg,live:1}:(setupsFor(pair).find(x=>x.kind!=='rsi')||null);
+  const lv=S.open?{e:S.open.e,st:S.open.st,tg:S.open.tg,live:1}:(setupsFor(pair).find(x=>x.kind!=='rsi'&&x.kind!=='info')||null);
   let hi=-Infinity,lo=Infinity;for(const x of B){hi=Math.max(hi,x.h);lo=Math.min(lo,x.l)}
   if(lv)for(const v of [lv.e,lv.st,lv.tg]){hi=Math.max(hi,v);lo=Math.min(lo,v)}
   const pad=(hi-lo)*0.05;hi+=pad;lo-=pad;
@@ -801,7 +936,7 @@ const riskUsd=()=>(+$('bal').value||0)*(+$('risk').value||0)/100;
 function renderBoard(){
   const a=ana[pair],p=PAIRS[pair],dg=p.dg,start=dayStart(),px=livePx(pair),ru=riskUsd(),rows=[],log=[];
   $('boardNote').textContent=`${p.name} only, since 17:00 New York (the forex day). Each rule trades every signal automatically, risking ${(+$('risk').value||0)}% of $${(+$('bal').value||0).toLocaleString()} (= $${ru.toFixed(2)}) per trade; change this under Tools. Switch pair with the buttons at the top.`;
-  if(a&&!a.err)for(const r of RULES){
+  if(a&&!a.err)for(const r of (a.RL.td?['td',...RULES]:RULES)){
     const S=a.RL[r],cl=S.hist.filter(h=>h.te>=start),open=S.open&&!S.prov?S.open:null,unr=open&&px!=null?(px-open.e)*open.d/open.risk:0;
     const closed=cl.reduce((s,h)=>s+h.r,0);
     rows.push({name:RULE_NAMES[r],bot:1,n:cl.length+(open?1:0),w:cl.filter(h=>h.r>0).length,l:cl.filter(h=>h.r<=0).length,closed:closed*ru,open:open?unr*ru:null,total:(closed+unr)*ru});
@@ -852,7 +987,7 @@ $('cdSel').addEventListener('change',()=>{store.set('cd',+$('cdSel').value);live
 $('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',0.5);
 $('sessSel').value=useSessOn()?'1':'0';
 $('sessSel').addEventListener('change',()=>{store.set('sessOnly',$('sessSel').value==='1');for(const k in bars){try{ana[k]=analyze(bars[k],k)}catch(e){}}render()});
-showView(view);choose(pair);renderMine();alertState();refreshAll();connectWS();
+showView(view);choose(pair);renderMine();alertState();refreshAll();connectWS();connectGold();
 setInterval(render,30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
 }
 </script>

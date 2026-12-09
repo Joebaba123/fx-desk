@@ -115,7 +115,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
   <header class="top">
     <div>
       <h1>FX decision desk</h1>
-      <p class="note">Buy and sell reads for EUR/USD, GBP/USD and gold: daily and 1-hour structure, 15-minute setup, 5-minute entry. Every win rate on this page comes from a test after costs, never a guess. No prediction is certain: size every trade so being wrong is affordable.</p>
+      <p class="note">Buy and sell reads for EUR/USD, GBP/USD, USD/JPY and NZD/USD: recent 15-minute FVGs by type, confirmed by closed 5-minute candles, buys and sells alike. Every win rate on this page comes from a test after costs, never a guess. No prediction is certain: size every trade so being wrong is affordable.</p>
     </div>
     <div class="tabs" id="tabs" role="group" aria-label="Instrument"></div>
   </header>
@@ -218,7 +218,7 @@ a{color:inherit}ol{padding-left:18px;margin:0}
       <section class="card">
         <h2 class="h3">Market sessions</h2>
         <div class="sess" id="sess"></div>
-        <p class="note">EUR/USD and GBP/USD move most in the London–New York overlap. Spot FX and gold close from Friday 17:00 to Sunday 17:00 New York time.</p>
+        <p class="note">EUR/USD and GBP/USD move most in the London–New York overlap. Spot FX closes from Friday 17:00 to Sunday 17:00 New York time.</p>
       </section>
     </div>
   </div>
@@ -1256,7 +1256,7 @@ function alertState(){
   $('alertBtn').textContent=alertsOn?'Turn off alerts':'Turn on alerts';
   $('alertState').textContent=!alertsOn?'Alerts are off.':perm==='granted'?'On: notifications and sound.':'On: sound and an on-page banner (this browser did not allow pop-up notifications).';
   $('pingBtn').textContent=alertsOn?'🔔 Pinging you: all 4 pairs (tap to stop)':'🔔 Ping me on entries: all 4 pairs';$('pingBtn').parentNode.classList.toggle('on',alertsOn);
-  $('pingState').textContent=!alertsOn?'Off. Turn on to get a ping when any of the three has an entry.':(perm==='granted'?'On, with pop-up notifications.':'On, sound and banner only: allow notifications for this site to get pop-ups.')+' Keep this page open (another tab is fine).';
+  $('pingState').textContent=!alertsOn?'Off. Turn on to get a ping when any of the four pairs has an entry.':(perm==='granted'?'On, with pop-up notifications.':'On, sound and banner only: allow notifications for this site to get pop-ups.')+' Keep this page open (another tab is fine).';
 }
 function alertTick(){
   const now=new Date();if(!alertsOn)return;
@@ -1282,7 +1282,7 @@ function alertTick(){
   for(const e of events()){
     if(e.impact!=='High'||!['USD','EUR','GBP','JPY','NZD'].includes(e.country))continue;
     const d=e.t-now,id=e.date+'|'+e.country+'|'+e.title;
-    if(d>0&&d<=30*60000&&!sent[id]){sent[id]=1;notify(`High-impact news in ${Math.round(d/60000)} min`,`${e.country} ${e.title}. Avoid opening ${e.country==='USD'?'any of the three':e.country} trades around it.`)}
+    if(d>0&&d<=30*60000&&!sent[id]){sent[id]=1;notify(`High-impact news in ${Math.round(d/60000)} min`,`${e.country} ${e.title}. Avoid opening ${e.country==='USD'?'any USD pair':e.country} trades around it.`)}
   }
   store.set('sentNews',sent);
 }

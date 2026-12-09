@@ -1,12 +1,17 @@
 name: Phone pings
 
-# Keeps the site running in background mode so entry pings reach the ntfy app on the phone even when the site is closed.
+# Keeps the site running in background mode so entry pings reach Discord (DISCORD_WEBHOOK secret) even when the site is closed.
 # Each run lasts just under 6 hours. A run is queued every hour; because of the concurrency group only one runs at a time
 # and the queued one starts as soon as the current one ends, so there is no gap. Saturday is skipped (market closed).
 on:
   schedule:
     - cron: '7 * * * 0-5'
   workflow_dispatch:
+    inputs:
+      test:
+        description: 'Send a test message to Discord when it starts'
+        type: boolean
+        default: false
 
 permissions:
   contents: write  # publishes USD/JPY and NZD/USD candles to the "data" branch
@@ -32,6 +37,8 @@ jobs:
       - name: Watch the market and ping
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          PING_TEST: ${{ inputs.test }}
           GH_TOKEN: ${{ github.token }}
         run: node .github/pinger.js
       # Hand over to a fresh run so pings never stop. It waits in the queue (same concurrency group) until this run ends.

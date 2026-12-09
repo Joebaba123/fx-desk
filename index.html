@@ -1247,6 +1247,7 @@ let alertsOn=BOT||store.get('alerts',false),audio=null;const lastSig={},nearSent
 function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}}
 function notify(title,body,k,loud){
   if(!botReady)return;
+  if(BOT&&window.fxPing)try{window.fxPing(title,body,!!loud)}catch(e){} // the pinger sends it to Discord (webhook kept in a GitHub secret)
   if(NTFY)try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:NTFY,title,message:body,priority:loud?5:3,tags:[loud?'rotating_light':'eyes'],click:'https://joebaba123.github.io/fx-desk/'})}).catch(()=>{})}catch(e){}
   if(BOT)return;
   const b=$('banner');b.hidden=false;b.innerHTML=`<strong>${esc(title)}</strong><br>${esc(body)} <span class="note">(${esc(new Date().toLocaleTimeString())})</span>`;

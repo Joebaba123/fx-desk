@@ -1,16 +1,38 @@
-// Keeps the FX desk open in a headless browser in background mode (?bot=1), so it sends each ping to the ntfy app
-// even when nobody has the site open. The topic comes from the NTFY_TOPIC repository secret and is never printed.
+// Keeps the FX desk open in a headless browser in background mode (?bot=1), so it sends each ping even when nobody has the
+// site open. Pings go to a Discord channel through the DISCORD_WEBHOOK repository secret (preferred), or to the ntfy app through
+// NTFY_TOPIC if no webhook is set. Neither secret is ever printed.
 // Runs for just under 6 hours (the job limit); the workflow starts the next run right after.
 const puppeteer = require('puppeteer-core');
 
 const topic = process.env.NTFY_TOPIC || '';
-if (!/^[A-Za-z0-9_-]{8,64}$/.test(topic)) {
-  console.log('NTFY_TOPIC secret is missing or invalid: add it under Settings > Secrets and variables > Actions.');
+const hook = (process.env.DISCORD_WEBHOOK || '').trim();
+const hookOk = /^https:\/\/(?:(?:canary|ptb)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(hook);
+const ntfyOk = !hookOk && /^[A-Za-z0-9_-]{8,64}$/.test(topic);
+if (hook && !hookOk) console.log('DISCORD_WEBHOOK secret is not a Discord webhook URL (it should start with https://discord.com/api/webhooks/).');
+if (!hookOk && !ntfyOk) {
+  console.log('No ping target: add the DISCORD_WEBHOOK secret under Settings > Secrets and variables > Actions.');
   process.exit(0);
 }
-const URL = 'https://joebaba123.github.io/fx-desk/?bot=1#ntfy=' + topic;
+console.log('Pings go to', hookOk ? 'Discord' : 'ntfy');
+const URL = 'https://joebaba123.github.io/fx-desk/?bot=1' + (ntfyOk ? '#ntfy=' + topic : '');
 const END = Date.now() + 345 * 60000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// One Discord message per ping: green for buys, red for sells, grey for heads-ups and news. Retries once if Discord rate-limits.
+async function discord(title, body, loud) {
+  if (!hookOk) return;
+  const t = String(title), color = /\bBUY\b|\bBuy\b/.test(t) ? 0x2ea05a : /\bSELL\b|\bSell\b/.test(t) ? 0xd5463a : 0x8a8f98;
+  const payload = { username: 'FX desk', embeds: [{ title: t.slice(0, 256), description: String(body).slice(0, 4000), color,
+    url: 'https://joebaba123.github.io/fx-desk/', timestamp: new Date().toISOString(), footer: { text: loud ? 'Entry ping' : 'Heads-up' } }] };
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      if (r.status === 429) { const j = await r.json().catch(() => ({})); await sleep(Math.min(10000, ((j.retry_after || 1) * 1000) + 250)); continue; }
+      if (!r.ok) console.log('Discord refused the ping: HTTP', r.status);
+      return;
+    } catch (e) { console.log('Discord ping failed:', e.message); await sleep(2000); }
+  }
+}
 
 // Candles for pairs that have no free feed a browser can read (USD/JPY, NZD/USD): every 5 minutes they are downloaded
 // from Yahoo Finance and published to the repository's "data" branch (one commit, replaced each time), where the site
@@ -61,10 +83,13 @@ async function publishData() {
     if (page) { try { await page.close(); } catch (e) {} }
     page = await browser.newPage();
     page.on('pageerror', e => console.log('page error:', e.message));
+    // The site calls window.fxPing(title, body, loud) for every ping; it is sent to Discord from here, so the webhook never reaches the page.
+    await page.exposeFunction('fxPing', (title, body, loud) => { discord(title, body, loud); });
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
     openedAt = Date.now();
     console.log(new Date().toISOString(), 'site opened in background mode');
   };
+  if (hookOk && process.env.PING_TEST === 'true') await discord('FX desk: test ping', 'Discord pings are connected. Entry pings (buy in green, sell in red) will arrive in this channel.', false);
   await publishData();
   await open();
   let lastPub = Math.floor(Date.now() / 300000);

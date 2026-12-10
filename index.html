@@ -182,6 +182,16 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
 #pingCard{color-scheme:dark;position:fixed;left:0;top:0;width:760px;padding:18px 20px 12px;background:var(--card);color:var(--ink);z-index:99999;font-size:15px}
 .pchead{display:flex;gap:10px;align-items:center;font-size:20px;margin-bottom:4px}.pctag{color:var(--mute);font-size:14px}.pctime{margin-left:auto;color:var(--mute);font-size:13px}
 .menu{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.menu::-webkit-scrollbar{display:none}.menu button{flex:none;white-space:nowrap}
+.layers{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 6px}.layers .note{margin:0 4px 0 0;font-size:13px}
+.layers .chip{min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--mute);font:500 13px "Instrument Sans",sans-serif;cursor:pointer;transition:all .2s var(--ease)}
+.layers .chip[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 18%,var(--card2));border-color:color-mix(in srgb,var(--acc) 60%,var(--line));color:var(--ink)}
+.layers .chip[aria-pressed=true]::before{content:'✓ ';color:var(--acc)}
+#tvLayers{margin-top:16px}
+.nowstrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin:0 0 18px}
+.nowc{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);border-left:4px solid var(--mute);box-shadow:var(--shadow);animation:fadeUp .35s var(--ease) both}
+.nowc b{font-size:15px}.nowh{font-weight:700;font-size:13px;letter-spacing:.04em}.nowt{font-size:13px;color:var(--mute);line-height:1.4}
+.nowc.buy{border-left-color:var(--go)}.nowc.buy .nowh{color:var(--go)}.nowc.sell{border-left-color:var(--red)}.nowc.sell .nowh{color:var(--red)}
+.nowc.wait{border-left-color:var(--warn)}.nowc.wait .nowh{color:var(--warn)}.nowc.watch{border-left-color:var(--acc)}.nowc.watch .nowh{color:var(--acc)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -206,6 +216,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
 
   <!-- PREDICT -->
   <div class="view" data-view="predict">
+    <div class="nowstrip" id="nowStrip" aria-live="polite"></div>
     <div class="hero">
       <div class="main-col">
       <section class="card" id="mapCard">
@@ -214,8 +225,10 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
         <div class="tabs maptf" id="mapTf" role="group" aria-label="Chart timeframe" hidden><button type="button" data-tf="d">Daily</button><button type="button" data-tf="h1">1 hour</button><button type="button" data-tf="m15">15 min</button><button type="button" data-tf="m5">5 min</button></div>
         <div class="zoomrow" id="mapZoom"><button type="button" class="mini" data-z="out" aria-label="Zoom out">−</button><button type="button" class="mini" data-z="in" aria-label="Zoom in">+</button><button type="button" class="mini" data-z="back">◀ Back</button><button type="button" class="mini" data-z="reset">Latest ▶</button><span class="note">Drag or swipe to scroll back, pinch or mouse wheel to zoom, double-tap for the latest candles.</span></div>
         <canvas id="map" height="380" aria-label="Chart of recent candles with swing points, structure breaks, the open fair value gap and the next entry levels"></canvas>
+        <div class="layers" id="mapLayers" role="group" aria-label="Map layers"></div>
         <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(120,140,210,.55)"></i>Recent FVG (15m; dashed line = 50%)</span><span class="onlytd"><i style="background:rgba(46,160,90,.45)"></i>Buy zone in use</span><span class="onlytd"><i style="background:rgba(213,70,58,.45)"></i>Sell zone in use</span><span class="onlytd"><i style="background:#a98bff;opacity:.6"></i>Asia</span><span class="onlytd"><i style="background:#4fc3f7;opacity:.6"></i>London</span><span class="onlytd"><i style="background:#ff7eb6;opacity:.6"></i>New York session (box, high and low)</span><span class="onlytd"><b style="color:#ffd166">⚡</b>Liquidity sweep (wick through a level, closed back)</span><span class="onlytd"><i style="background:#ffd166;height:2px"></i>Previous day high/low</span><span class="onlytd"><i style="background:#f2a33a;height:2px"></i>VWAP</span><span class="onlytd"><i style="background:#4fc3f7;height:2px"></i>EMA9</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>TP1 / TP2 / TP3</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
       </section>
+      <div class="layers" id="tvLayers" role="group" aria-label="Chart indicators"></div>
       <div class="chart" id="chart"></div>
       </div>
       <div class="side-col">
@@ -400,8 +413,8 @@ function widget(el,src,cfg){
 // Widgets load only on the screen that shows them (a hidden widget can't size itself), and reload when pair or candle size changes.
 const wKey={chart:'',ta:''};
 function loadWidgets(){
-  const p=PAIRS[pair],th=dark()?'dark':'light',iv={'15m':'15','1h':'60','4h':'240'}[$('tf').value],key=pair+$('tf').value+th;
-  if(view==='predict'&&wKey.chart!==key){wKey.chart=key;widget($('chart'),'embed-widget-advanced-chart.js',{autosize:true,symbol:p.tv,interval:iv,timezone:'exchange',theme:th,style:'1',locale:'en',allow_symbol_change:false,studies:[10,50,100,200].map(n=>({id:'MAExp@tv-basicstudies',inputs:{length:n}}))})}
+  const p=PAIRS[pair],th=dark()?'dark':'light',iv={'15m':'15','1h':'60','4h':'240'}[$('tf').value],key=pair+$('tf').value+th+JSON.stringify(TVI);
+  if(view==='predict'&&wKey.chart!==key){wKey.chart=key;widget($('chart'),'embed-widget-advanced-chart.js',{autosize:true,symbol:p.tv,interval:iv,timezone:'exchange',theme:th,style:'1',locale:'en',allow_symbol_change:false,studies:tvStudies()})}
   if(view==='tools'&&wKey.ta!==key){wKey.ta=key;widget($('ta'),'embed-widget-technical-analysis.js',{interval:$('tf').value,width:'100%',height:'100%',isTransparent:true,symbol:p.tv,showIntervalTabs:true,displayMode:'single',locale:'en',colorTheme:th})}
 }
 /* ---------- main menu ---------- */
@@ -1091,7 +1104,20 @@ function size(){
   $('sizeNote').textContent=`Risking $${amt.toFixed(2)} over ${dist.toFixed(p.pip<1?1:2)} ${p.unit} to the stop, in ${p.lot}. Reward-to-risk ${rr?rr.toFixed(2)+' : 1':'n/a'}.`+(lots<0.01?' Below the usual 0.01-lot minimum: trade smaller or skip.':'');
 }
 
-function render(){try{render0()}catch(e){showErr('prediction board',e)}if(view==='rewind'&&!RW.play)try{renderRewind()}catch(e){showErr('rewind',e)}}
+// "Right now" strip: for every pair, what the desk is doing this minute and the exact price/time that would make an entry.
+function renderNow(){const el=$('nowStrip');if(!el)return;const now=new Date(),x=ny(now),hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const open2=(()=>{const t0=Math.ceil(now/300000)*300000;for(let i=0;i<300;i++){const d=new Date(t0+i*300000),q=ny(d);if(q.h===2&&q.m===0)return d}return null})();
+  el.innerHTML=Object.keys(PAIRS).map(k=>{const p=PAIRS[k],a=ana[k],T=a&&!a.err&&a.TD,f=v=>fmtP(k,v);let cls='idle',head='Loading…',txt='';
+    if(T){const o=T.S.open,P=T.pending,W=T.waitC,RC=ruleCfg(k),px=livePx(k)??(mtf[k]&&mtf[k].m5?mtf[k].m5[mtf[k].m5.length-1].c:NaN);
+      if(o){cls=o.d>0?'buy':'sell';head=`IN TRADE · ${o.d>0?'BUY':'SELL'}`;txt=`Entry ${f(o.e)} · stop ${f(o.done>0?o.e:o.st0??o.st)} · ${o.e1?'target':'TP1'} ${f(o.tps[0])}`}
+      else if(P){cls=P.d>0?'buy':'sell';head=`PLACE ${P.d>0?'BUY':'SELL'} LIMIT`;txt=`At ${f(P.e)} · stop ${f(P.st)} · TP1 ${f(P.tps[0])} · cancel ${hm(P.exp)}`}
+      else if(W){cls='wait';head=`WAIT · ${W.d>0?'buy':'sell'}?`;txt=`Needs the next 5-min candle (closes ${hm(Math.ceil(Date.now()/300000)*300000)}) to close ${W.d>0?'green':'red'} without wicking past ${f(W.far)}`}
+      else{const ok=!RC.sess||(x.h>=2&&x.h<12);const L=(T.fl||[]).filter(z=>RC.e1?(z.ft===1||z.ft===2):RC.t1&&z.ft===1);const z=L.sort((p,q)=>Math.abs((p.d>0?p.top:p.bot)-px)-Math.abs((q.d>0?q.top:q.bot)-px))[0];
+        if(z){const edge=RC.e1?(z.d>0?z.top:z.bot):z.mid;cls='watch';head=`WATCHING · ${z.d>0?'buy':'sell'} side`;txt=`${zn(z)} ${f(z.bot)}–${f(z.top)}. Entry if a closed 5-min candle touches ${RC.e1?'':'its 50% line '}${f(edge)} and closes back ${z.d>0?'above':'below'} it${RC.e1?'':', then the next candle confirms'}`+(isFinite(px)?` (price ${f(px)}, ${(Math.abs(px-edge)/p.pip).toFixed(1)} pips away)`:'')}
+        else{head='NO SETUP';txt='No fresh 15-minute FVG near price. The desk keeps scanning every 5 minutes'}
+        if(RC.sess&&!ok){txt+=`. Edge-retest entries only 02:00–12:00 New York${open2?' (next window opens '+hm(open2)+' your time)':''}`}}}
+    return `<div class="nowc ${cls}"><b>${p.name}</b><span class="nowh">${head}</span><span class="nowt">${esc(txt)}</span></div>`}).join('');}
+function render(){try{render0()}catch(e){showErr('prediction board',e)}try{renderNow()}catch(e){showErr('right now',e)}if(view==='rewind'&&!RW.play)try{renderRewind()}catch(e){showErr('rewind',e)}}
 function render0(){
   const now=new Date(),p=PAIRS[pair],ss=sessions(now),a=ana[pair],dg=p.dg;
   $('sess').innerHTML=ss.list.map(s=>`<span class="${s.on?'on':''}">${s.n} ${s.on?'open':'closed'}</span>`).join('')+(ss.overlap?'<span class="on">London–NY overlap</span>':'');
@@ -1152,7 +1178,7 @@ function render0(){
       set(P.d>0?'go':'sell',(P.d>0?'Buy':'Sell')+' limit '+fmtP(pair,P.e),`Entry analysed and confirmed. Place a ${P.d>0?'BUY':'SELL'} LIMIT at ${fmtP(pair,P.e)} (${P.t1?'50% of the FVG':'the zone edge'}), stop ${fmtP(pair,P.st)}, TP1 ${fmtP(pair,P.tps[0])}, TP2 ${fmtP(pair,P.tps[1])}, TP3 ${fmtP(pair,P.tps[2])}. Cancel it if it hasn't filled by ${hmP(P.exp)}.${pxP!=null?' Price now '+fmtP(pair,pxP)+', '+distTxt(pair,P.e-pxP)+' away.':''} ${nx}`)}
     else if(T.waitC){const W_=T.waitC,Bw=W_.d>0?'Buy':'Sell',hmW=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});set(W_.d>0?'lean-up':'lean-dn',Bw+'? Waiting for the 2nd candle',`The 5-minute candle that closed at ${hmW(W_.t+300000)} touched ${fmtP(pair,W_.lv)} and closed back ${W_.d>0?'above':'below'} it. That is NOT an entry. The ${Bw.toLowerCase()} is confirmed only if the candle closing at ${hmW(W_.t+600000)} also closes ${W_.d>0?'green (up)':'red (down)'} and its wick stays ${W_.d>0?'above':'below'} ${fmtP(pair,W_.far)}. Don't enter before it has closed. ${nx}`)}
     else if(T.zone&&T.zone.sw){const Z_=T.zone,Bs=Z_.d>0?'Buy':'Sell';set(Z_.d>0?'lean-up':'lean-dn',Bs+' after a sweep: '+(T.inZone?'wait for the close':'watching'),`The ${Z_.sw.name} (${fmtP(pair,Z_.sw.ex)} wick) was swept and price left a 15-minute FVG ${fmtP(pair,Z_.showBot)}–${fmtP(pair,Z_.showTop)} the other way right after. This setup is traded in both directions, whatever the daily says. When a 5-minute candle touches ${fmtP(pair,Z_.d>0?Z_.showTop:Z_.showBot)} and closes back ${Z_.d>0?'above':'below'} it, AND the next candle confirms (closes ${Z_.d>0?'green':'red'} with its wick inside the zone), a limit order there appears, with the stop beyond the sweep wick. ${nx}`)}
-    else if(T.rc&&T.rc.f3)set('','No entry yet',T.rc.t1?`Watching the recent 15-minute FVGs listed below, buys and sells alike. An entry appears only after an FVG passes the whole test: type 1 (its 3rd candle closed inside the big candle's wick); a CLOSED 5-minute candle touches 50% of the gap and closes back out; the NEXT candle confirms (closes the same way, wick inside the gap); and no untouched liquidity sits just past the stop. Entry at that second candle's close. Never on a running candle. Also watching for a liquidity sweep followed by a retest of a strong (type 2) FVG, confirmed by the next candle, with the daily. ${nx}`:`Watching both directions for ${T.rc.sweep?'a liquidity sweep followed by a 15-minute FVG the other way, or ':''}a liquidity sweep followed by a retest of a strong (type 2) FVG with the daily agreeing. Either one needs the NEXT closed candle to confirm before any entry. The recent FVGs and their types are listed below. ${nx}`);
+    else if(T.rc&&T.rc.f3)set('','No entry yet',T.rc.t1?`Watching the recent 15-minute FVGs listed below, buys and sells alike.${T.rc.e1?` Main setup (most trades): the FVG edge retest. A CLOSED 5-minute candle touches the near edge of a type 1 or 2 FVG and closes back out, between 02:00 and 12:00 New York time and outside the usual news minutes; entry at that close, one target at 1× the risk. Also:`:``} An entry appears only after an FVG passes the whole test: type 1 (its 3rd candle closed inside the big candle's wick); a CLOSED 5-minute candle touches 50% of the gap and closes back out; the NEXT candle confirms (closes the same way, wick inside the gap); and no untouched liquidity sits just past the stop. Entry at that second candle's close. Never on a running candle. Also watching for a liquidity sweep followed by a retest of a strong (type 2) FVG, confirmed by the next candle, with the daily. ${nx}`:`Watching both directions for ${T.rc.sweep?'a liquidity sweep followed by a 15-minute FVG the other way, or ':''}a liquidity sweep followed by a retest of a strong (type 2) FVG with the daily agreeing. Either one needs the NEXT closed candle to confirm before any entry. The recent FVGs and their types are listed below. ${nx}`);
     else if(!T.trend)set('','No trade',`Daily structure has no clear direction yet, so there is no side to trade. ${nx}`);
     else if(T.inZone)set(T.trend>0?'lean-up':'lean-dn',B+': wait for the close',`Price is inside the 15-minute ${B.toLowerCase()} ${zn(T.zone)} ${zr} right now. Not an entry yet. If this 5-minute candle CLOSES back ${side} ${edge}, the entry is confirmed and a limit order at ${edge} appears here. If it closes ${T.trend>0?'below':'above'} ${fmtP(pair,T.trend>0?T.zone.showBot:T.zone.showTop)}, the zone has failed: no trade. Don't enter before the candle closes. ${nx}`);
     else if(T.zone&&isFinite(T.tg))set(T.trend>0?'lean-up':'lean-dn',B+' setup: watching',`${dTxt(T)} and there is an untouched 15-minute ${zn(T.zone)} at ${zr}. Nothing to do yet. When a 5-minute candle touches ${edge} and closes back ${side} it, the entry is confirmed: ${T.rc&&T.rc.entry==='close'?'entry at that close':'a limit order back at '+edge+' (no chasing)'}${T.rc&&T.rc.filt==='vwcand'?' (only if the candle is a pin bar, engulfing or strong close and VWAP/EMA9 agrees)':T.rc&&T.rc.filt==='cand'?' (only if the candle is a pin bar, engulfing or strong close)':''} with its stop and targets, which appear here and stay fixed. ${nx}`);
@@ -1441,6 +1467,16 @@ $('aheadBody').addEventListener('click',e=>{
 });
 
 /* ---------- structure map: candles, swings, breaks of structure, gap and next entry ---------- */
+// On/off switches (saved in this browser): layers of the structure map, and the indicators on the TradingView chart.
+const LAYER_DEF=[['fvg','FVGs'],['liq','Liquidity + sweeps ⚡'],['kz','Sessions'],['swings','Swing highs/lows'],['bos','BOS / CHoCH'],['range','1-hour range'],['flip','Flip levels'],['vwap','VWAP + EMA9'],['levels','Entry / stop / TP']];
+const LY=Object.assign({fvg:1,liq:1,kz:1,swings:1,bos:1,range:1,flip:1,vwap:0,levels:1},store.get('layers',{}));
+const TV_DEF=[['ema10','EMA 10'],['ema50','EMA 50'],['ema100','EMA 100'],['ema200','EMA 200'],['vwap','VWAP'],['bb','Bollinger'],['rsi','RSI'],['macd','MACD'],['vol','Volume']];
+const TVI=Object.assign({ema10:1,ema50:1,ema100:1,ema200:1},store.get('tvInd',{}));
+function tvStudies(){const s=[];for(const n of [10,50,100,200])if(TVI['ema'+n])s.push({id:'MAExp@tv-basicstudies',inputs:{length:n}});
+  for(const [k,id] of [['vwap','VWAP@tv-basicstudies'],['bb','BB@tv-basicstudies'],['rsi','RSI@tv-basicstudies'],['macd','MACD@tv-basicstudies'],['vol','Volume@tv-basicstudies']])if(TVI[k])s.push({id});return s}
+function renderLayerBtns(){for(const [id,def,st,lab] of [['mapLayers',LAYER_DEF,LY,'Show on map'],['tvLayers',TV_DEF,TVI,'Chart indicators']]){const el=$(id);if(el)el.innerHTML=`<span class="note">${lab}:</span>`+def.map(([k,n])=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${!!st[k]}">${n}</button>`).join('')}}
+document.addEventListener('click',e=>{const b=e.target.closest('#mapLayers .chip,#tvLayers .chip');if(!b)return;const map=!!b.closest('#mapLayers'),st=map?LY:TVI,k=b.dataset.k;st[k]=st[k]?0:1;b.setAttribute('aria-pressed',!!st[k]);
+  if(map){store.set('layers',LY);drawMap()}else{store.set('tvInd',TVI);wKey.chart=null;loadWidgets()}});
 function drawMap(){
   const cv=$('map'),a=ana[pair];if(!cv||!a||a.err||view!=='predict')return;
   const C=a.chart,B=C.b,N=B.length,dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientWidth<600?360:400;
@@ -1506,7 +1542,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   const used=[],put=(t,x0,yy,c)=>{const w=g.measureText(t).width;let y1=yy,k=0;while(k<12&&used.some(u=>x0<u.x1&&x0+w>u.x0&&Math.abs(u.y-y1)<13)){k++;y1=yy+(k%2?-1:1)*13*Math.ceil(k/2)}used.push({x0,x1:x0+w,y:y1});g.fillStyle=c;g.fillText(t,x0,y1)};
   const hline=(v,c,label,dash,wd,lab)=>{if(!vis(v))return;g.setLineDash(dash||[]);g.strokeStyle=c;g.lineWidth=wd||1;g.beginPath();g.moveTo(0,y(v));g.lineTo(W-R,y(v));g.stroke();g.setLineDash([]);if(label)put(label,lab==null?4:Math.max(4,lab),y(v)-4,c)};
   // 1-hour range (on 1H and lower): shaded half where entries are looked for, dashed midpoint
-  if(tf!=='d'&&isFinite(T.eq)){
+  if(LY.range&&tf!=='d'&&isFinite(T.eq)){
     if(T.trend){const a1=Math.min(T.trend>0?T.eq:(vis(rHi)?rHi:hi),hi),a2=Math.max(T.trend>0?(vis(rLo)?rLo:lo):T.eq,lo);if(a1>a2){g.fillStyle=T.trend>0?'rgba(46,160,90,.13)':'rgba(213,70,58,.13)';g.fillRect(0,y(a1),W-R,y(a2)-y(a1))}}
     hline(T.eq,K.mute,'1H midpoint '+T.eq.toFixed(dg),[6,4],1.5);
     hline(rHi,K.mute,'1H range high '+fmtP(pair,rHi),[2,4]);hline(rLo,K.mute,'1H range low '+fmtP(pair,rLo),[2,4]);
@@ -1515,7 +1551,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   for(let i=0;i<N;i++){const b=B[i],upC=b.c>=b.o;g.strokeStyle=g.fillStyle=upC?K.go:K.red;g.lineWidth=1;g.beginPath();g.moveTo(x(i),y(b.h));g.lineTo(x(i),y(b.l));g.stroke();
     const t=y(Math.max(b.o,b.c)),bh=Math.max(1,Math.abs(y(b.o)-y(b.c)));g.fillRect(x(i)-Math.max(1,cw*0.35),t,Math.max(2,cw*0.7),bh)}
   // 15-minute IFVGs (5m, 15m and 1H views): live ones run to the right edge; used or dead ones stop where they ended
-  if(tf!=='d'&&T.zones){const t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],tz=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a2=0,z=N-1;while(a2<z){const m=(a2+z+1)>>1;if(+B[m].t<=t)a2=m;else z=m-1}return x(a2)};
+  if(LY.fvg&&tf!=='d'&&T.zones){const t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],tz=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a2=0,z=N-1;while(a2<z){const m=(a2+z+1)>>1;if(+B[m].t<=t)a2=m;else z=m-1}return x(a2)};
     g.font='bold 10px "Instrument Sans",sans-serif';
     const f3=T.rc&&T.rc.f3,ZL=f3?[...new Set([...(T.fl||[]),...(T.act||[]),T.S.open&&T.S.open.zone,T.pending&&T.pending.zone].filter(Boolean))]:T.zones;
     for(const z of ZL){const isFl=f3&&(T.fl||[]).includes(z),end=isFl||z.state==='wait'?Infinity:z.tEnd||Infinity;if(end<t0||z.tInv>tE)continue;if(z.top<lo||z.bot>hi)continue;const inTrade=(T.S.open&&T.S.open.zone===z)||(T.pending&&T.pending.zone===z);if(!f3&&(!(z.state==='wait'||inTrade)||(z.d!==T.trend&&!z.sw)))continue;const neutral=isFl&&!z.sw&&!inTrade; // only live zones (and the one in a trade): used or failed ones are removed
@@ -1530,21 +1566,22 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   // ICT killzones (5m, 15m and 1H views): session boxes, and each session's high and low until price trades through it
   if(tf!=='d'){const kz=killzones(M.m5),t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],tx=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a=0,z=N-1;while(a<z){const m=(a+z+1)>>1;if(+B[m].t<=t)a=m;else z=m-1}return x(a)};
     g.font='10px "Instrument Sans",sans-serif';
-    for(const s of kz){if(s.end<t0)continue;const x0=tx(s.start),x1=tx(s.end);
+    if(LY.kz)for(const s of kz){if(s.end<t0)continue;const x0=tx(s.start),x1=tx(s.end);
       if(vis(s.hi)||vis(s.lo)){g.globalAlpha=.12;g.fillStyle=s.z.col;g.fillRect(x0,y(Math.min(s.hi,hi)),Math.max(2,x1-x0),y(Math.max(s.lo,lo))-y(Math.min(s.hi,hi)));g.globalAlpha=1}
       if(s.live)continue;
       for(const [v,T,lab] of [[s.hi,s.hiT,'H'],[s.lo,s.loT,'L']]){if(!vis(v))continue;const xe=T?tx(T):W-R;if(xe<=x1)continue;
         g.strokeStyle=s.z.col;g.lineWidth=1;g.setLineDash(T?[2,3]:[]);g.beginPath();g.moveTo(x1,y(v));g.lineTo(xe,y(v));g.stroke();g.setLineDash([]);
         if(!T&&!narrow)put(s.z.name+' '+lab+' '+v.toFixed(dg),Math.max(4,W-R-120),y(v)+(lab==='H'?-3:11),s.z.col)}}
     // liquidity: untouched previous-day high/low, and every sweep (wick through an untouched level, close back inside) marked with ⚡
-    const Q=liqSweeps(pair);if(Q){g.font='bold 10px "Instrument Sans",sans-serif';
+    const Q=LY.liq?liqSweeps(pair):null;if(Q){g.font='bold 10px "Instrument Sans",sans-serif';
       for(const x of [...Q.above,...Q.below])if(x.sh==='PDH'||x.sh==='PDL'){if(!vis(x.p))continue;g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([5,3]);g.beginPath();g.moveTo(0,y(x.p));g.lineTo(W-R,y(x.p));g.stroke();g.setLineDash([]);put(x.name+' '+x.p.toFixed(dg),4,y(x.p)+(x.s>0?-4:11),'#ffd166')}
       const vs=Q.sw.filter(w=>w.t>=t0&&vis(w.p));for(const [wi,w] of vs.entries()){const lab=wi>=vs.length-(narrow?2:5),xs=tx(w.t),xl=Math.max(0,xs-6*cw);if(lab){g.strokeStyle='#ffd166';g.lineWidth=1.5;g.beginPath();g.moveTo(xl,y(w.p));g.lineTo(xs+cw/2,y(w.p));g.stroke()}
         g.fillStyle='#ffd166';g.beginPath();g.arc(xs,y(w.ext),3,0,7);g.fill();if(lab)put('⚡'+w.sh,Math.min(Math.max(2,xs-14),W-R-60),w.d<0?y(w.ext)-8:y(w.ext)+16,'#ffd166')}}
     g.font='12px "Instrument Sans",sans-serif'}
-  // VWAP (session, OHLC4) and EMA9 of this timeframe  {const VW=vwapS(full),E9=ema9(full);for(const [arr,c] of [[VW,'#f2a33a'],[E9,'#4fc3f7']]){g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();let st=false;for(let i=0;i<N;i++){const v=arr[off+i];if(!vis(v)){st=false;continue}if(st)g.lineTo(x(i),y(v));else{g.moveTo(x(i),y(v));st=true}}g.stroke()}}
+  // VWAP (session, OHLC4) and EMA9 of this timeframe
+  if(LY.vwap){const VW=vwapS(full),E9=ema9(full);for(const [arr,c] of [[VW,'#f2a33a'],[E9,'#4fc3f7']]){g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();let st=false;for(let i=0;i<N;i++){const v=arr[off+i];if(!vis(v)){st=false;continue}if(st)g.lineTo(x(i),y(v));else{g.moveTo(x(i),y(v));st=true}}g.stroke()}}
   // swing highs and lows of this timeframe (5-candle swings, as the rule uses)
-  for(let i=2;i<N;i++){const j=off+i;if(j+2>last)break;const b=full[j];
+  if(LY.swings)for(let i=2;i<N;i++){const j=off+i;if(j+2>last)break;const b=full[j];
     if(b.h>=Math.max(full[j-1].h,full[j-2].h,full[j+1].h,full[j+2].h)){g.fillStyle=K.red;const yy=y(b.h)-8;g.beginPath();g.moveTo(x(i)-4,yy-4);g.lineTo(x(i)+4,yy-4);g.lineTo(x(i),yy+2);g.fill()}
     if(b.l<=Math.min(full[j-1].l,full[j-2].l,full[j+1].l,full[j+2].l)){g.fillStyle=K.go;const yy=y(b.l)+8;g.beginPath();g.moveTo(x(i)-4,yy+4);g.lineTo(x(i)+4,yy+4);g.lineTo(x(i),yy-2);g.fill()}}
   // breaks of structure: a close beyond the last swing. CHoCH = the break that turned the structure around, BOS = a break that continued it.
@@ -1552,15 +1589,15 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   const brks=[];for(let i=1;i<N;i++){const j=off+i;if(j<1)continue;
     for(const d of [1,-1]){const lvx=d>0?ST.swH[j-1]:ST.swL[j-1];if(!isFinite(lvx))continue;
       if(d>0?full[j].c>lvx&&full[j-1].c<=lvx:full[j].c<lvx&&full[j-1].c>=lvx)brks.push({i,d,lvx,ch:ST.ms[j-1]!==d})}}
-  for(const k of brks.slice(narrow?-3:-6)){g.strokeStyle=K.ink;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x(Math.max(0,k.i-8)),y(k.lvx));g.lineTo(x(k.i),y(k.lvx));g.stroke();g.setLineDash([]);put(k.ch?'CHoCH':'BOS',Math.min(x(k.i)+3,W-R-40),y(k.lvx)+(k.d>0?-4:12),K.ink)}
+  if(LY.bos)for(const k of brks.slice(narrow?-3:-6)){g.strokeStyle=K.ink;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x(Math.max(0,k.i-8)),y(k.lvx));g.lineTo(x(k.i),y(k.lvx));g.stroke();g.setLineDash([]);put(k.ch?'CHoCH':'BOS',Math.min(x(k.i)+3,W-R-40),y(k.lvx)+(k.d>0?-4:12),K.ink)}
   g.font='12px "Instrument Sans",sans-serif';
   // the levels that would flip this timeframe's structure
   const ms=ST.ms[last];
-  if(ms>=0)hline(swLo,K.red,`${TF_NAME[tf]} swing low ${fmtP(pair,swLo)}`,[8,3],1,W-R-150);
-  if(ms<=0)hline(swHi,K.go,`${TF_NAME[tf]} swing high ${fmtP(pair,swHi)}`,[8,3],1,W-R-150);
+  if(LY.flip&&ms>=0)hline(swLo,K.red,`${TF_NAME[tf]} swing low ${fmtP(pair,swLo)}`,[8,3],1,W-R-150);
+  if(LY.flip&&ms<=0)hline(swHi,K.go,`${TF_NAME[tf]} swing high ${fmtP(pair,swHi)}`,[8,3],1,W-R-150);
   // entry, stop, target: the same levels on every timeframe
   g.font='bold 11px "Instrument Sans",sans-serif';
-  if(lv){const from=tf==='m5'?N-40:N-25;for(const [v,c,t] of [[lv.e,'#c9a227','Entry'],[lv.st,K.red,'Stop'],...(lv.tps?lv.tps.map((v,i)=>[v,K.go,'TP'+(i+1)]):[[lv.tg,K.go,'Target']])]){if(!vis(v))continue;g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.moveTo(x(from),y(v));g.lineTo(W-R,y(v));g.stroke();put(t+' '+v.toFixed(dg),x(from),y(v)-4,c)}}
+  if(LY.levels&&lv){const from=tf==='m5'?N-40:N-25;for(const [v,c,t] of [[lv.e,'#c9a227','Entry'],[lv.st,K.red,'Stop'],...(lv.tps?lv.tps.map((v,i)=>[v,K.go,'TP'+(i+1)]):[[lv.tg,K.go,'Target']])]){if(!vis(v))continue;g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.moveTo(x(from),y(v));g.lineTo(W-R,y(v));g.stroke();put(t+' '+v.toFixed(dg),x(from),y(v)-4,c)}}
   const px=livePx(pair);if(px!=null&&vis(px)){g.fillStyle=K.ink;g.fillRect(W-R,y(px)-9,R,18);g.fillStyle=K.bg;g.fillText(px.toFixed(dg),W-R+4,y(px)+4)}
   // what this timeframe is for, and what it says right now
   const sw=ms>0?'bullish':ms<0?'bearish':'not set yet',flip=ms>0?`A close below the swing low ${fmtP(pair,swLo)} would turn it bearish.`:ms<0?`A close above the swing high ${fmtP(pair,swHi)} would turn it bullish.`:'';
@@ -1739,7 +1776,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-rw],[dat
   else if(t.dataset.open){RW.open=RW.open===t.dataset.open?null:t.dataset.open;RW.step=null;clearInterval(RW.play);RW.play=null}
   else if(t.dataset.play){if(RW.play){clearInterval(RW.play);RW.play=null}else{const sl=$('rwStep');if(+sl.value>=+sl.max)sl.value=1;RW.play=setInterval(()=>{const s=$('rwStep');if(!s||+s.value>=+s.max){clearInterval(RW.play);RW.play=null;const b=document.querySelector('[data-play]');if(b)b.textContent='▶ Replay';return}s.value=+s.value+1;s.oninput()},180)}t.textContent=RW.play?'⏸ Pause':'▶ Replay';return}
   renderRewind()});
-setInterval(pollOanda,3000);scan5();setInterval(render,30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
+renderLayerBtns();setInterval(pollOanda,3000);scan5();setInterval(render,30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
 }
 </script>
 </body>

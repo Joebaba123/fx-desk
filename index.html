@@ -190,7 +190,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
   <header class="top">
     <div>
       <h1>FX decision desk</h1>
-      <p class="note">Buy and sell reads for EUR/USD, GBP/USD, USD/JPY and NZD/USD: recent 15-minute FVGs by type, confirmed by closed 5-minute candles, buys and sells alike. Every win rate on this page comes from a test after costs, never a guess. No prediction is certain: size every trade so being wrong is affordable.</p>
+      <p class="note">Buy and sell reads for EUR/USD, GBP/USD and USD/JPY: recent 15-minute FVGs by type, confirmed by closed 5-minute candles, buys and sells alike. Every win rate on this page comes from a test after costs, never a guess. No prediction is certain: size every trade so being wrong is affordable.</p>
     </div>
     <div class="tabs" id="tabs" role="group" aria-label="Instrument"></div>
   </header>
@@ -219,7 +219,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
       <div class="chart" id="chart"></div>
       </div>
       <div class="side-col">
-        <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: all 4 pairs</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">Each pair has its own tested rule. Every entry needs a recent 15-minute FVG, a closed 5-minute candle at the zone and a 2nd candle confirming it, buys and sells alike. Session levels and liquidity sweeps are marked on the map.</p></div></div>
+        <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: all 3 pairs</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">Each pair has its own tested rule. Every entry needs a recent 15-minute FVG, a closed 5-minute candle at the zone and a 2nd candle confirming it, buys and sells alike. Session levels and liquidity sweeps are marked on the map.</p></div></div>
         <section class="card" id="kzCard">
           <h2 class="h3">Session highs and lows</h2>
           <p class="note" style="margin-top:0">ICT killzones, New York time: Asia 20:00–00:00, London 02:00–05:00, New York 09:30–11:00. Latest session of each.</p>
@@ -254,7 +254,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
         <h2 class="h3">Log your own trade</h2>
         <p class="note" style="margin-top:0">Your trades join the leaderboard as "You". Stored on this device only.</p>
         <form id="myForm" class="form7">
-          <div><label for="mPair">Pair</label><select id="mPair"><option value="EURUSD">EUR/USD</option><option value="GBPUSD">GBP/USD</option><option value="USDJPY">USD/JPY</option><option value="NZDUSD">NZD/USD</option></select></div>
+          <div><label for="mPair">Pair</label><select id="mPair"><option value="EURUSD">EUR/USD</option><option value="GBPUSD">GBP/USD</option><option value="USDJPY">USD/JPY</option></select></div>
           <div><label for="mDir">Direction</label><select id="mDir"><option>Buy</option><option>Sell</option></select></div>
           <div><label for="mEntry">Entry</label><input id="mEntry" type="number" step="any" required></div>
           <div><label for="mExit">Exit (blank if still open)</label><input id="mExit" type="number" step="any"></div>
@@ -330,7 +330,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
         <button type="button" class="btn" id="alertBtn">Turn on alerts</button>
         <p class="note" id="alertState"></p>
         <label for="watchSel">Watch for signals on</label>
-        <select id="watchSel"><option value="current">The pair on screen</option><option value="all">All 4 pairs</option></select>
+        <select id="watchSel"><option value="current">The pair on screen</option><option value="all">All 3 pairs</option></select>
       </section>
       <section class="card">
         <h2 class="h3">Settings</h2>
@@ -371,8 +371,7 @@ const PAIRS={
   EURUSD:{name:'EUR/USD',tv:'OANDA:EURUSD',kr:'EURUSD',cur:['EUR','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 EUR)',dg:5,spread:0.00014},
   GBPUSD:{name:'GBP/USD',tv:'OANDA:GBPUSD',kr:'GBPUSD',cur:['GBP','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 GBP)',dg:5,spread:0.0002},
   // No free feed a browser can read for these two: the GitHub pinger publishes their candles every 5 minutes (gh:1).
-  USDJPY:{name:'USD/JPY',tv:'OANDA:USDJPY',gh:1,cur:['USD','JPY'],pip:0.01,unit:'pips',get per(){try{return 1000/(livePx('USDJPY')||155)}catch(e){return 6.4}},lot:'standard lots (100,000 USD)',dg:3,spread:0.014},
-  NZDUSD:{name:'NZD/USD',tv:'OANDA:NZDUSD',gh:1,cur:['NZD','USD'],pip:0.0001,unit:'pips',per:10,lot:'standard lots (100,000 NZD)',dg:5,spread:0.0002}
+  USDJPY:{name:'USD/JPY',tv:'OANDA:USDJPY',gh:1,cur:['USD','JPY'],pip:0.01,unit:'pips',get per(){try{return 1000/(livePx('USDJPY')||155)}catch(e){return 6.4}},lot:'standard lots (100,000 USD)',dg:3,spread:0.014}
 };
 const TFM={'15m':15,'1h':60,'4h':240};
 const $=id=>document.getElementById(id);
@@ -1365,8 +1364,8 @@ function alertState(){
   const perm=window.Notification?Notification.permission:'unsupported';
   $('alertBtn').textContent=alertsOn?'Turn off alerts':'Turn on alerts';
   $('alertState').textContent=!alertsOn?'Alerts are off.':perm==='granted'?'On: notifications and sound.':'On: sound and an on-page banner (this browser did not allow pop-up notifications).';
-  $('pingBtn').textContent=alertsOn?'🔔 Pinging you: all 4 pairs (tap to stop)':'🔔 Ping me on entries: all 4 pairs';$('pingBtn').parentNode.classList.toggle('on',alertsOn);
-  $('pingState').textContent=!alertsOn?'Off. Turn on to get a ping when any of the four pairs has an entry.':(perm==='granted'?'On, with pop-up notifications.':'On, sound and banner only: allow notifications for this site to get pop-ups.')+' Keep this page open (another tab is fine).';
+  $('pingBtn').textContent=alertsOn?'🔔 Pinging you: all 3 pairs (tap to stop)':'🔔 Ping me on entries: all 3 pairs';$('pingBtn').parentNode.classList.toggle('on',alertsOn);
+  $('pingState').textContent=!alertsOn?'Off. Turn on to get a ping when any of the three pairs has an entry.':(perm==='granted'?'On, with pop-up notifications.':'On, sound and banner only: allow notifications for this site to get pop-ups.')+' Keep this page open (another tab is fine).';
 }
 function alertTick(){
   const now=new Date();if(!alertsOn)return;
@@ -1393,7 +1392,7 @@ function alertTick(){
   if(ch){for(const id in sentSig)if(Date.now()-sentSig[id]>3*86400000)delete sentSig[id];store.set('sentSig',sentSig)}  if(!alertsOn)return;
   const sent=store.get('sentNews',{});
   for(const e of events()){
-    if(e.impact!=='High'||!['USD','EUR','GBP','JPY','NZD'].includes(e.country))continue;
+    if(e.impact!=='High'||!['USD','EUR','GBP','JPY'].includes(e.country))continue;
     const d=e.t-now,id=e.date+'|'+e.country+'|'+e.title;
     if(d>0&&d<=30*60000&&!sent[id]){sent[id]=1;notify(`High-impact news in ${Math.round(d/60000)} min`,`${e.country} ${e.title}. Avoid opening ${e.country==='USD'?'any USD pair':e.country} trades around it.`)}
   }
@@ -1694,7 +1693,7 @@ function rwEquity(L){const S=[...L].sort((p,q)=>p.t-q.t);if(S.length<2)return ''
   const d=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
   return `<svg class="rwsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total in R"><line x1="8" x2="${W-8}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><path d="${d} L${X(pts.length-1)} ${Y(0)} L${X(0)} ${Y(0)} Z" fill="var(--go)" opacity=".12"/><path d="${d}" fill="none" stroke="var(--go)" stroke-width="2.2" stroke-linejoin="round"/><text x="12" y="20" fill="var(--mute)" font-size="12">Running total, in R (1R = the risk of one trade)</text></svg>`}
 function renderRewind(){const box=$('rwBody');if(!box)return;const all=rwTrades();
-  if(!Object.keys(PAIRS).some(k=>ana[k]&&ana[k].TD)){box.innerHTML='<p class="note">Loading the four pairs… (about half a minute)</p>';return}
+  if(!Object.keys(PAIRS).some(k=>ana[k]&&ana[k].TD)){box.innerHTML='<p class="note">Loading the three pairs… (about half a minute)</p>';return}
   const L=all.filter(x=>RW.pair==='all'||x.k===RW.pair),D=L.filter(x=>x.state==='done'),st=rwStats(D),hm=t=>new Date(t).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   const f2=v=>(v>0?'+':'')+v.toFixed(2)+'R',days=D.length?Math.max(1,(Date.now()-Math.min(...D.map(x=>x.t)))/86400000*5/7):1;
   const tile=(lab,val,cls)=>`<div class="rwtile ${cls||''}"><span>${lab}</span><b>${val}</b></div>`;

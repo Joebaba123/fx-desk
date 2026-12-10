@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 $dir = Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'history'
 New-Item -ItemType Directory -Force $dir | Out-Null
-$pairs = [ordered]@{ EURUSD = @('EURUSD=X', 5); GBPUSD = @('GBPUSD=X', 5); USDJPY = @('USDJPY=X', 3); NZDUSD = @('NZDUSD=X', 5) }
+$pairs = [ordered]@{ EURUSD = @('EURUSD=X', 5); GBPUSD = @('GBPUSD=X', 5); USDJPY = @('USDJPY=X', 3) }
 
 foreach ($k in $pairs.Keys) {
   $sym, $dg = $pairs[$k]

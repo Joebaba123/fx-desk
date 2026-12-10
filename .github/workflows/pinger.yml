@@ -14,7 +14,7 @@ on:
         default: false
 
 permissions:
-  contents: write  # publishes USD/JPY and NZD/USD candles to the "data" branch
+  contents: write  # publishes USD/JPY candles to the "data" branch
   actions: write   # lets each run start the next one (GitHub's timer is too unreliable on its own)
 
 concurrency:

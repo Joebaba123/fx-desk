@@ -44,12 +44,12 @@ async function discord(title, body, loud, card, png) {
   }
 }
 
-// Candles for pairs that have no free feed a browser can read (USD/JPY, NZD/USD): every 5 minutes they are downloaded
+// Candles for pairs that have no free feed a browser can read (USD/JPY): every 5 minutes they are downloaded
 // from Yahoo Finance and published to the repository's "data" branch (one commit, replaced each time), where the site
 // reads them from raw.githubusercontent.com.
 const { execSync } = require('child_process');
 const fs = require('fs');
-const DATA_PAIRS = { USDJPY: 'USDJPY=X', NZDUSD: 'NZDUSD=X' };
+const DATA_PAIRS = { USDJPY: 'USDJPY=X' };
 const IV = [['5m', '5d'], ['15m', '5d'], ['60m', '1mo'], ['1d', '2y']];
 const DIR = '/tmp/fxdata';
 const sh = c => execSync(c, { cwd: DIR, stdio: 'pipe' });

@@ -66,3 +66,20 @@ jobs:
       - id: deployment3
         if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+      # Same files to the Vercel copy (fx-desk-virid.vercel.app), once a VERCEL_TOKEN repository secret exists.
+      # Every push, and every 2 hours for the calendar (Vercel's free plan limits deploys per day).
+      - name: Also publish to Vercel (needs the VERCEL_TOKEN secret)
+        if: always()
+        continue-on-error: true
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_PROJECT: ${{ vars.VERCEL_PROJECT || 'fx-desk' }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then echo "No VERCEL_TOKEN secret: skipping Vercel"; exit 0; fi
+          h=$((10#$(date -u +%H))); m=$((10#$(date -u +%M)))
+          if [ "$EVENT" = schedule ] && { [ $((h % 2)) -ne 0 ] || [ $m -ge 30 ]; }; then echo "Vercel is refreshed every 2 hours only"; exit 0; fi
+          rm -rf .git .github
+          npx --yes vercel@latest link --yes --project "$VERCEL_PROJECT" --token "$VERCEL_TOKEN"
+          npx --yes vercel@latest deploy --prod --yes --token "$VERCEL_TOKEN"

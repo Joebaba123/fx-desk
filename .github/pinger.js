@@ -19,14 +19,24 @@ const END = Date.now() + 345 * 60000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // One Discord message per ping: green for buys, red for sells, grey for heads-ups and news. Retries once if Discord rate-limits.
-async function discord(title, body, loud) {
+// With a card (entries and results), the message also carries a picture of the 5-minute candles with the entry, stop and TP
+// lines (drawn by the site, screenshotted here) and the levels as embed fields.
+async function discord(title, body, loud, card, png) {
   if (!hookOk) return;
-  const t = String(title), color = /\bBUY\b|\bBuy\b/.test(t) ? 0x2ea05a : /\bSELL\b|\bSell\b/.test(t) ? 0xd5463a : 0x8a8f98;
-  const payload = { username: 'FX desk', embeds: [{ title: t.slice(0, 256), description: String(body).slice(0, 4000), color,
-    url: 'https://joebaba123.github.io/fx-desk/', timestamp: new Date().toISOString(), footer: { text: loud ? 'Entry ping' : 'Heads-up' } }] };
+  const t = String(title), color = /\bBUY\b|\bBuy\b|\bbuy\b/.test(t) ? 0x2ea05a : /\bSELL\b|\bSell\b|\bsell\b/.test(t) ? 0xd5463a : 0x8a8f98;
+  const res = card && card.r != null ? (card.r > 0 ? 0x2ea05a : 0xd5463a) : color;
+  const embed = { title: t.slice(0, 256), description: String(body).slice(0, 4000), color: res,
+    url: 'https://joebaba123.github.io/fx-desk/' + (card && card.tag === 'Result' ? '#rewind' : ''), timestamp: new Date().toISOString(),
+    footer: { text: card && card.tag === 'Result' ? 'Trade result' : loud ? 'Entry ping' : 'Heads-up' } };
+  if (card && Array.isArray(card.fields)) embed.fields = card.fields.slice(0, 10).map(([n, v]) => ({ name: String(n).slice(0, 256), value: String(v).slice(0, 1024), inline: true }));
+  if (png) embed.image = { url: 'attachment://chart.png' };
+  const payload = { username: 'FX desk', embeds: [embed] };
   for (let i = 0; i < 2; i++) {
     try {
-      const r = await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      let req;
+      if (png) { const fd = new FormData(); fd.append('payload_json', JSON.stringify(payload)); fd.append('files[0]', new Blob([png], { type: 'image/png' }), 'chart.png'); req = { method: 'POST', body: fd }; }
+      else req = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) };
+      const r = await fetch(hook, req);
       if (r.status === 429) { const j = await r.json().catch(() => ({})); await sleep(Math.min(10000, ((j.retry_after || 1) * 1000) + 250)); continue; }
       if (!r.ok) console.log('Discord refused the ping: HTTP', r.status);
       return;
@@ -84,14 +94,34 @@ async function publishData() {
     page = await browser.newPage();
     page.on('pageerror', e => console.log('page error:', e.message));
     // The site calls window.fxPing(title, body, loud) for every ping; it is sent to Discord from here, so the webhook never reaches the page.
-    await page.exposeFunction('fxPing', (title, body, loud) => { discord(title, body, loud); });
+    await page.exposeFunction('fxPing', async (title, body, loud, cardJson) => {
+      let card = null, png = null;
+      try { card = cardJson ? JSON.parse(cardJson) : null; } catch (e) {}
+      if (card) {
+        try {
+          await page.evaluate(c => window.drawPingCard && window.drawPingCard(c), cardJson);
+          const el = await page.$('#pingCard');
+          if (el) png = Buffer.from(await el.screenshot({ type: 'png' }));
+          await page.evaluate(() => { const e = document.getElementById('pingCard'); if (e) e.remove(); });
+        } catch (e) { console.log('card picture failed:', e.message); }
+      }
+      await discord(title, body, loud, card, png);
+    });
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
     openedAt = Date.now();
     console.log(new Date().toISOString(), 'site opened in background mode');
   };
-  if (hookOk && process.env.PING_TEST === 'true') await discord('FX desk: test ping', 'Discord pings are connected. Entry pings (buy in green, sell in red) will arrive in this channel.', false);
   await publishData();
   await open();
+  // Test message: a card for the latest finished trade on the site (or plain text if none is loaded yet), so the picture can be checked.
+  if (hookOk && process.env.PING_TEST === 'true') {
+    let cj = '';
+    for (let i = 0; i < 12 && !cj; i++) {
+      await sleep(10000);
+      try { cj = await page.evaluate(() => window.fxLastCard ? window.fxLastCard() : ''); } catch (e) {}
+    }
+    await page.evaluate((c) => window.fxPing('FX desk: test ping', 'Discord pings are connected. Entries (buy in green, sell in red) and trade results arrive here with a chart like this one' + (c ? ' (the latest finished trade).' : '.'), false, c), cj || '');
+  }
   let lastPub = Math.floor(Date.now() / 300000);
   while (Date.now() < END) {
     await sleep(60000);

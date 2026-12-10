@@ -151,6 +151,37 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
 @media(max-width:980px){.hero .side-col{order:-1}}
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 @media(max-width:600px){#board th:nth-child(4),#board td:nth-child(4),#board th:nth-child(5),#board td:nth-child(5),#board th:nth-child(6),#board td:nth-child(6){display:none}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+/* Rewind */
+.rwchips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.rwchips button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--mute);font:inherit;font-size:14px;cursor:pointer;transition:all .2s var(--ease)}
+.rwchips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rwtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin-bottom:14px}
+.rwtile{background:var(--card2);border:1px solid var(--line);border-radius:var(--r2);padding:10px 12px;display:flex;flex-direction:column;gap:2px;animation:fadeUp .35s var(--ease) both}
+.rwtile span{font-size:12px;color:var(--mute)}.rwtile b{font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.rwtile.good b{color:var(--go)}.rwtile.bad b{color:var(--red)}
+.rwsvg{width:100%;height:auto;display:block;background:var(--card2);border:1px solid var(--line);border-radius:var(--r2);margin:6px 0 14px}
+.rwgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:18px 28px;margin-bottom:8px}.rwgrid>div:first-child{grid-column:1/-1}.rwgrid>div{min-width:0;overflow-x:auto}
+.rwt th,.rwt td{text-transform:none;letter-spacing:0;font-size:14px;white-space:nowrap}
+.rwt{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.rwt th,.rwt td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}.rwt th{text-align:left;font-weight:600;color:var(--ink)}.rwt tr:first-child td{color:var(--mute);font-size:12px}
+.rwhours{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;height:110px;align-items:stretch}
+.rwhours div{display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}
+.rwhours i{display:flex;flex-direction:column;justify-content:flex-end;width:100%;background:var(--line);border-radius:3px 3px 0 0;min-height:2px;overflow:hidden}.rwhours em{display:block;background:var(--go);width:100%}
+.rwhours span{font-size:10px;color:var(--mute);height:14px}
+.rwday{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:20px 0 8px}
+.rwrow{border:1px solid var(--line);border-radius:var(--r2);background:var(--card2);margin-bottom:8px;overflow:hidden;border-left:4px solid var(--mute);transition:box-shadow .2s var(--ease)}
+.rwrow.win{border-left-color:var(--go)}.rwrow.loss{border-left-color:var(--red)}.rwrow.live{border-left-color:var(--acc)}.rwrow.open{box-shadow:var(--shadow)}
+.rwhead{all:unset;box-sizing:border-box;display:grid;grid-template-columns:auto auto auto 1fr auto;gap:10px;align-items:center;width:100%;padding:10px 12px;cursor:pointer;font-size:15px;color:var(--ink)}
+.rwhead:focus-visible{outline:2px solid var(--acc)}
+.rwdir{font-weight:700;font-size:12px;padding:3px 8px;border-radius:999px}.rwdir.buy{background:color-mix(in srgb,var(--go) 18%,transparent);color:var(--go)}.rwdir.sell{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+.rwpair{font-weight:600}.rwtime{color:var(--mute);font-variant-numeric:tabular-nums}.rwkind{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rwres{font-weight:700;font-variant-numeric:tabular-nums}.win .rwres{color:var(--go)}.loss .rwres{color:var(--red)}.live .rwres{color:var(--acc)}
+.rwbody{padding:0 12px 12px;animation:fadeUp .3s var(--ease) both}
+.rwctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rwctl button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}.rwctl input{flex:1;min-width:140px;accent-color:var(--acc)}
+.rwlv{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin:10px 0}.rwlv div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;display:flex;flex-direction:column}.rwlv span{font-size:12px;color:var(--mute)}.rwlv b{font-variant-numeric:tabular-nums}
+@media(max-width:700px){.rwhead{grid-template-columns:auto auto 1fr auto;font-size:14px}.rwkind{display:none}}
+#pingCard{color-scheme:dark;position:fixed;left:0;top:0;width:760px;padding:18px 20px 12px;background:var(--card);color:var(--ink);z-index:99999;font-size:15px}
+.pchead{display:flex;gap:10px;align-items:center;font-size:20px;margin-bottom:4px}.pctag{color:var(--mute);font-size:14px}.pctime{margin-left:auto;color:var(--mute);font-size:13px}
+.menu{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.menu::-webkit-scrollbar{display:none}.menu button{flex:none;white-space:nowrap}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -166,6 +197,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
 
   <nav class="menu" id="menu" aria-label="Main menu">
     <button type="button" data-view="predict">Predict</button>
+    <button type="button" data-view="rewind">Rewind</button>
     <button type="button" data-view="board">Leaderboard</button>
     <button type="button" data-view="tests">Tests</button>
     <button type="button" data-view="news">News</button>
@@ -232,6 +264,17 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
         </form>
         <p class="note" id="myErr"></p>
         <div class="scroll"><table class="stack" id="myTrades"><thead><tr><th>Logged</th><th>Trade</th><th>Entry → exit</th><th>Lots</th><th>Result ($)</th><th></th></tr></thead><tbody></tbody></table></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- REWIND -->
+  <div class="view" data-view="rewind" hidden>
+    <div class="cards">
+      <section class="card wide">
+        <h2 class="h3">Rewind: every trade the desk took, and what happened</h2>
+        <p class="note" style="margin-top:0">Check what happened while you were away. Each trade is rebuilt from the closed 5-minute candles by the same rules that send the pings, results after costs. Tap a trade to see its chart, then press Replay to watch it play out candle by candle.</p>
+        <div id="rwBody" class="note">Loading…</div>
       </section>
     </div>
   </div>
@@ -363,7 +406,7 @@ function loadWidgets(){
   if(view==='tools'&&wKey.ta!==key){wKey.ta=key;widget($('ta'),'embed-widget-technical-analysis.js',{interval:$('tf').value,width:'100%',height:'100%',isTransparent:true,symbol:p.tv,showIntervalTabs:true,displayMode:'single',locale:'en',colorTheme:th})}
 }
 /* ---------- main menu ---------- */
-const VIEWS=['predict','board','tests','news','tools'];
+const VIEWS=['predict','rewind','board','tests','news','tools'];
 let view=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'predict';
 function showView(v){
   view=v;for(const el of document.querySelectorAll('.view'))el.hidden=el.dataset.view!==v;
@@ -710,7 +753,13 @@ const TD_TEST2={EURUSD:'45 trades, 58% won, +0.30R per trade (+13.4R in total)',
 // Final version (both modes, VWAP confirmation, limit entry at the broken level), 60 days of 5-minute prices after costs.
 // IFVG rule (lab15: daily direction, 15m IFVG, closed 5m candle touching it and closing back out, stop past the far edge
 // +0.5 ATR15, target the nearest untouched liquidity). Picked from 108 settings as the one that made money in both halves on EUR/USD and gold.
-const TD_TEST={EURUSD:'type 1 FVGs (15-minute gap at least 1/4 of an average candle). Within 1 hour a CLOSED 5-minute candle touches its 50% line and closes back out, then the NEXT candle must close the same way with its wick inside the gap; entry at that close; no trade when untouched liquidity sits just past the stop; TPs at 0.75×, 1.25× and 1.75× the risk. 6 trades, 5 ended in profit, TP1 hit in all 6, +0.48R per trade; positive in both halves; 3 buys (+0.61R) and 3 sells (+0.36R). Far too few trades to prove anything. Plus the sweep → strong FVG setup (a liquidity sweep, then a type 2 FVG retested at its edge, the NEXT candle confirming, the daily agreeing; entry at that close; TPs at liquidity, at most 1.5R / 2.5R / 3.5R): over all four pairs 19 trades, 63% ended in profit, +0.60R per trade, positive in both halves, 10 buys and 9 sells; picked from 708 combinations, so expect less; on EUR/USD 4 trades, 3 won, +1.40R each',GBPUSD:'sweep → FVG in both directions, the NEXT candle after the touch must confirm, then a limit at the zone edge; TPs at the next liquidity but at most 1.5×, 2.5× and 3.5× the risk. 7 trades, 4 ended in profit, +0.42R per trade, positive in both halves. Without the 2nd candle and with the same close TPs: 26 trades, 62% won, +0.37R (buys +0.47R, sells +0.31R). Plus the sweep → strong FVG setup (a liquidity sweep, then a type 2 FVG retested at its edge, the NEXT candle confirming, the daily agreeing; entry at that close; TPs at liquidity, at most 1.5R / 2.5R / 3.5R): over all four pairs 19 trades, 63% ended in profit, +0.60R per trade, positive in both halves, 10 buys and 9 sells; picked from 708 combinations, so expect less; on GBP/USD 8 trades, 5 won, +0.71R each',USDJPY:'type 1 FVGs with the same 2nd-candle confirmation as EUR/USD, the stop past nearby liquidity, TPs at the next liquidity but at most 1.5×, 2.5× and 3.5× the risk: 11 trades, 73% ended in profit, +0.63R per trade; +0.79R and +0.50R in the two halves; 2 buys, 9 sells. Plus the sweep → strong FVG setup (a liquidity sweep, then a type 2 FVG retested at its edge, the NEXT candle confirming, the daily agreeing; entry at that close; TPs at liquidity, at most 1.5R / 2.5R / 3.5R): over all four pairs 19 trades, 63% ended in profit, +0.60R per trade, positive in both halves, 10 buys and 9 sells; picked from 708 combinations, so expect less; on USD/JPY 7 trades, 4 won, about break-even (0.00R)',NZDUSD:'only the sweep → strong FVG setup (a liquidity sweep, then a type 2 FVG retested at its edge, the NEXT candle confirming, the daily agreeing; TPs at liquidity, at most 1.5R / 2.5R / 3.5R). Over all four pairs 19 trades, 63% won, +0.60R per trade; on NZD/USD only 5 trades, 3 won, +0.11R each. Every other rule lost on this pair'};
+// lab35 (Dec 2026): the EXACT live code replayed on the last 60 days of 5-minute candles (not a separate lab model, which had
+// given rosier numbers). USD/JPY's sweep → strong FVG setup lost in both halves (12 trades, −0.38R each) and was switched off.
+// Allowing overlapping trades added none (the trades never overlapped); adding every setup to every pair added trades but lowered results.
+const TD_TEST={EURUSD:'replaying this exact rule on the last 60 days of 5-minute candles: 2 trades, both won, +1.04R per trade (TP1 at 0.75× the risk, then 1.25× and 1.75×). Only 2 trades: that proves nothing yet. Setup: a type 1 FVG (15-minute gap at least 1/4 of an average candle); within 1 hour a CLOSED 5-minute candle touches its 50% line and closes back out, the NEXT candle closes the same way with its wick inside the gap; entry at that close; no trade when untouched liquidity sits just past the stop',
+ GBPUSD:'replaying this exact rule on the last 60 days: 5 trades, 2 won, +0.23R per trade. Sweep → strong FVG: 3 trades, 2 won, +1.15R each; sweep → FVG retest: 2 trades, both lost. Far too few trades to prove anything',
+ USDJPY:'replaying this exact rule on the last 60 days: 4 trades, 2 won, +0.60R per trade (type 1 FVG, 2nd-candle confirmation, stop past nearby liquidity, TPs at liquidity capped at 1.5R / 2.5R / 3.5R). The sweep → strong FVG setup lost in both halves on this pair (12 trades, 42% won, −0.38R each), so it is switched off here',
+ NZDUSD:'replaying this exact rule on the last 60 days: 1 trade, lost (−1.44R). Every rule tested on this pair has lost or had almost no trades: treat NZD/USD signals as watch-only'};
 // Liquidity pools on CLOSED 5-minute candles: previous forex-day high/low, completed Asia/London/New York session highs/lows,
 // 15-minute swings (live 24h) and 1-hour swings (live 48h). taken = the first 5m candle that traded beyond it (-1 if none yet).
 function liqPools(M){
@@ -785,13 +834,13 @@ function lockGet(k,id,val){if(k==='XAUUSD'&&!goldBasisOk&&goldSrc!=='kraken')ret
 const PAIR_RULE={
   EURUSD:{f3:true,t1:true,t2s:true,cf:1,t1ent:'close',tp:'fx2',liq:'skip',name:'EUR/USD rule: type 1 FVG · closed candle tests 50% · NEXT candle confirms · close TPs (0.75R / 1.25R / 1.75R) · no trade next to liquidity · + sweep → strong FVG'},
   GBPUSD:{f3:true,sweep:true,t2s:true,cf:1,tp:'near',name:'GBP/USD rule: sweep → FVG, both directions · NEXT candle confirms · close TPs (at most 1.5R / 2.5R / 3.5R) · + sweep → strong FVG'},
-  USDJPY:{f3:true,t1:true,t2s:true,cf:1,t1ent:'close',tp:'near',liq:'beyond',name:'USD/JPY rule: type 1 FVG · closed candle tests 50% · NEXT candle confirms · close TPs (at most 1.5R / 2.5R / 3.5R) · stop past liquidity · + sweep → strong FVG'},
+  USDJPY:{f3:true,t1:true,t2s:false,cf:1,t1ent:'close',tp:'near',liq:'beyond',name:'USD/JPY rule: type 1 FVG · closed candle tests 50% · NEXT candle confirms · close TPs (at most 1.5R / 2.5R / 3.5R) · stop past liquidity'},
   NZDUSD:{f3:true,t2s:true,name:'NZD/USD rule: sweep → strong FVG · NEXT candle confirms · with the daily · close TPs (at most 1.5R / 2.5R / 3.5R)'}};
 const ruleCfg=k=>Object.assign({zones:'both',entry:'limit',filt:'none',dir:'daily',exit:'tp3'},PAIR_RULE[k]||{});
 // lab28: rules that made money in BOTH halves of the 60 days. GBP/USD had 1 such setting out of 450 and USD/JPY 3 out of 433, so
 // they were picked after seeing all the data and may be luck; NZD/USD had none, so it gives no entries.
-const PAIR_WARN={GBPUSD:'GBP/USD: only 7 test trades in 60 days passed the 2nd-candle confirmation. A small sample: risk very little.',
-  USDJPY:'USD/JPY: only 11 test trades in 60 days passed the 2nd-candle confirmation. A small sample: risk very little.',EURUSD:'EUR/USD: only 6 test trades in 60 days passed the 2nd-candle confirmation. A very small sample: risk very little.',NZDUSD:'NZD/USD: only 5 test trades in 60 days, and every other rule lost on this pair. Risk very little.'};
+const PAIR_WARN={GBPUSD:'GBP/USD: replaying the exact rule on 60 days gave only 5 trades (2 won). A tiny sample: risk very little.',
+  USDJPY:'USD/JPY: replaying the exact rule on 60 days gave only 4 trades (2 won). A tiny sample: risk very little.',EURUSD:'EUR/USD: replaying the exact rule on 60 days gave only 2 trades (both won). Far too few to trust: risk very little.',NZDUSD:'NZD/USD: the only trade in 60 days lost, and every other rule lost on this pair. Watch-only: risk very little or none.'};
 function topDown(M,k){
   const RC=ruleCfg(k),sgn=RC.dir==='counter'?-1:1;
   const D=structTD(M.d),H=structTD(M.h1),Q=structTD(M.m15),F=structTD(M.m5),b5=M.m5,n=b5.length,A5=atrS(b5),cost=COST[k],L=n-1;
@@ -860,14 +909,14 @@ function topDown(M,k){
     let fj=ent==='close'?j:-1,cancel=false;if(fj<0)for(let q=j+1;q<=L&&q<=j+W;q++){const tq=b5[q].oa||q===L?0:OA_TOL[k];if(d>0?b5[q].l<=e-tq:b5[q].h>=e+tq){fj=q;break}if(d<0?b5[q].c>far(z):b5[q].c<far(z)){cancel=true;break}}
     if(fj<0){if(!cancel&&j+W>L){if(skip.has(+b5[j].t))continue;pending={d,lv:e,e,st,tg:tps[0],tps,tpNames:P3.names,t:+b5[j].t,exp:+b5[j].t+(W+1)*300000,zone:z,risk,...info};busy=L}
       else missed={d,lv:e,t:+b5[j].t,why:cancel?'a 5-minute candle closed through the zone before price came back to the limit':'price did not come back to the limit within '+W*5+' minutes'};continue}
-    let stp=st,done=0,res=0,q=fj+1,x=null,q1=-1;
+    let stp=st,done=0,res=0,q=fj+1,x=null,q1=-1,nt=0;
     if(ent!=='close'&&(d>0?b5[fj].l<=stp:b5[fj].h>=stp)){res=-1;x=stp;done=3;q=fj}
     if(done<3)for(;q<=L&&q<=fj+288;q++){
       if(d>0?b5[q].l<=stp:b5[q].h>=stp){res+=(3-done)/3*(stp-e)*d/risk;x=stp;done=3;break}
-      while(done<3&&(d>0?b5[q].h>=tps[done]:b5[q].l<=tps[done])){res+=(tps[done]-e)*d/risk/3;done++;if(done===1){stp=e;if(q1<0)q1=q}}
+      while(done<3&&(d>0?b5[q].h>=tps[done]:b5[q].l<=tps[done])){res+=(tps[done]-e)*d/risk/3;done++;nt++;if(done===1){stp=e;if(q1<0)q1=q}}
       if(done>=3){x=tps[2];break}}
     if(done<3){if(fj+288<=L){q=fj+288;x=b5[q].c;res+=(3-done)/3*(x-e)*d/risk}else{const tr0={d,e,st:stp,st0:st,tg:tps[0],tps,tpNames:P3.names,done,i:fj,t:+b5[j].t,tFill:+b5[fj].t,risk,zone:z,...info};if(done>=1){runner=tr0;busy=q1;continue}if(skip.has(tr0.t)){busy=fj;continue}open=tr0;busy=L;continue}}
-    const r=res-0.6*cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:+b5[j].t,te:+b5[Math.min(q,L)].t,d,r,e,x,st,tg:tps[0],tps});busy=q1>=0?q1:q;
+    const r=res-0.6*cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:+b5[j].t,tf:+b5[fj].t,te:+b5[Math.min(q,L)].t,d,r,e,x,st,tg:tps[0],tps,kind:info.kind,t1,t2s,sw:!!sw,done:nt});busy=RC.multi?j:(q1>=0?q1:q);
   }
   if(open){const lk=lockGet(k,'L'+open.t,{e:open.e,st0:open.st0,tps:open.tps,names:open.tpNames});open.e=lk.e;open.st0=lk.st0;open.tps=lk.tps;open.tpNames=lk.names;open.tg=lk.tps[0];open.st=open.done>0?lk.e:lk.st0;open.risk=Math.abs(lk.e-lk.st0)}
   if(pending){const lk=lockGet(k,'L'+pending.t,{e:pending.e,st0:pending.st,tps:pending.tps,names:pending.tpNames});pending.e=pending.lv=lk.e;pending.st=lk.st0;pending.tps=lk.tps;pending.tpNames=lk.names;pending.tg=lk.tps[0];pending.risk=Math.abs(lk.e-lk.st0)}
@@ -1031,7 +1080,7 @@ function size(){
   $('sizeNote').textContent=`Risking $${amt.toFixed(2)} over ${dist.toFixed(p.pip<1?1:2)} ${p.unit} to the stop, in ${p.lot}. Reward-to-risk ${rr?rr.toFixed(2)+' : 1':'n/a'}.`+(lots<0.01?' Below the usual 0.01-lot minimum: trade smaller or skip.':'');
 }
 
-function render(){try{render0()}catch(e){showErr('prediction board',e)}}
+function render(){try{render0()}catch(e){showErr('prediction board',e)}if(view==='rewind'&&!RW.play)try{renderRewind()}catch(e){showErr('rewind',e)}}
 function render0(){
   const now=new Date(),p=PAIRS[pair],ss=sessions(now),a=ana[pair],dg=p.dg;
   $('sess').innerHTML=ss.list.map(s=>`<span class="${s.on?'on':''}">${s.n} ${s.on?'open':'closed'}</span>`).join('')+(ss.overlap?'<span class="on">London–NY overlap</span>':'');
@@ -1289,9 +1338,9 @@ function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);tdClo
 const BOT=/[?&]bot=1/.test(location.search),NTFY=(location.hash.match(/ntfy=([A-Za-z0-9_-]{8,64})/)||[])[1]||'';let botReady=!BOT;if(BOT)setTimeout(()=>botReady=true,180000);
 let alertsOn=BOT||store.get('alerts',false),audio=null;const lastSig={},nearSent={};
 function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}}
-function notify(title,body,k,loud){
+function notify(title,body,k,loud,card){
   if(!botReady)return;
-  if(BOT&&window.fxPing)try{window.fxPing(title,body,!!loud)}catch(e){} // the pinger sends it to Discord (webhook kept in a GitHub secret)
+  if(BOT&&window.fxPing)try{window.fxPing(title,body,!!loud,card?JSON.stringify(card):"")}catch(e){} // the pinger sends it to Discord (webhook kept in a GitHub secret)
   if(NTFY)try{fetch('https://ntfy.sh/',{method:'POST',body:JSON.stringify({topic:NTFY,title,message:body,priority:loud?5:3,tags:[loud?'rotating_light':'eyes'],click:'https://joebaba123.github.io/fx-desk/'})}).catch(()=>{})}catch(e){}
   if(BOT)return;
   const b=$('banner');b.hidden=false;b.innerHTML=`<strong>${esc(title)}</strong><br>${esc(body)} <span class="note">(${esc(new Date().toLocaleTimeString())} · tap to close)</span>`;clearTimeout(b._t);b._t=setTimeout(()=>b.hidden=true,loud?90000:20000);b.onclick=()=>b.hidden=true;
@@ -1317,9 +1366,12 @@ function alertTick(){
     // ENTRY CONFIRMED: a 5-minute candle closed after touching the IFVG and closing back out (only while it is fresh: 2 candles)
     // LIMIT ORDER: the entry is confirmed; the order waits at the zone edge for 30 minutes
     const P=T.pending;if(P){const id=k+'|L|'+P.t;if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
-      notify(`${p.name}: PLACE ${P.d>0?'BUY':'SELL'} LIMIT ${f(P.e)}`,`Entry confirmed (${P.kind}). Don't chase the candle: ${P.d>0?'buy':'sell'} limit at ${f(P.e)}, stop ${f(P.st)}, TP1 ${f(P.tps[0])}, TP2 ${f(P.tps[1])}, TP3 ${f(P.tps[2])}. Cancel if not filled by ${new Date(P.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}. ${P.t1?'Type 1 FVG: the limit sits at 50% of the gap.':'Signal candle: '+P.candle+'. VWAP/EMA9 '+(P.vwOk?'agrees':'does not agree')+'.'}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true)}}
+      notify(`${p.name}: PLACE ${P.d>0?'BUY':'SELL'} LIMIT ${f(P.e)}`,`Entry confirmed (${P.kind}). Don't chase the candle: ${P.d>0?'buy':'sell'} limit at ${f(P.e)}, stop ${f(P.st)}, TP1 ${f(P.tps[0])}, TP2 ${f(P.tps[1])}, TP3 ${f(P.tps[2])}. Cancel if not filled by ${new Date(P.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}. ${P.t1?'Type 1 FVG: the limit sits at 50% of the gap.':'Signal candle: '+P.candle+'. VWAP/EMA9 '+(P.vwOk?'agrees':'does not agree')+'.'}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:P.d,e:P.e,st:P.st,tps:P.tps,t:P.t,tag:'Limit order'}))}}
     if(o&&o.tps&&n5-o.i<=2){const id=k+'|'+o.t;if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
-      notify(o.ent==='close'?`${p.name}: ${o.d>0?'BUY':'SELL'} NOW (confirmed by 2 closed candles)`:`${p.name}: ${o.d>0?'BUY':'SELL'} LIMIT FILLED (${o.kind||'IFVG'})`,(o.ent==='close'?(o.t2s?`Sweep → ${o.kind}: the ${o.t2sw?o.t2sw.name:'liquidity'} was swept, a closed candle retested the FVG edge and the next candle confirmed, with the daily.`:`${o.kind}: a closed candle tested 50% and the next candle confirmed.`)+` Enter now near ${f(o.e)} (only if price is still within a pip or two of it).`:`Price came back to the zone edge at ${new Date(+(o.tFill||o.t)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`)+` Entry ${f(o.e)}, stop ${f(o.st)}, TP1 ${f(o.tps[0])}, TP2 ${f(o.tps[1])}, TP3 ${f(o.tps[2])}. Close ⅓ at each TP, stop to entry after TP1.${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true)}}
+      notify(o.ent==='close'?`${p.name}: ${o.d>0?'BUY':'SELL'} NOW (confirmed by 2 closed candles)`:`${p.name}: ${o.d>0?'BUY':'SELL'} LIMIT FILLED (${o.kind||'IFVG'})`,(o.ent==='close'?(o.t2s?`Sweep → ${o.kind}: the ${o.t2sw?o.t2sw.name:'liquidity'} was swept, a closed candle retested the FVG edge and the next candle confirmed, with the daily.`:`${o.kind}: a closed candle tested 50% and the next candle confirmed.`)+` Enter now near ${f(o.e)} (only if price is still within a pip or two of it).`:`Price came back to the zone edge at ${new Date(+(o.tFill||o.t)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`)+` Entry ${f(o.e)}, stop ${f(o.st)}, TP1 ${f(o.tps[0])}, TP2 ${f(o.tps[1])}, TP3 ${f(o.tps[2])}. Close ⅓ at each TP, stop to entry after TP1.${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:o.d,e:o.e,st:o.st0??o.st,tps:o.tps,t:o.t,tf:o.tFill||o.t,tag:'Entry'}))}}
+    // RESULT: a trade the desk took has finished (shown in Rewind too).
+    for(const h of T.S.hist)if(Date.now()-h.te<45*60000){const id='R|'+k+'|'+h.t;if(!sentSig[id]){sentSig[id]=Date.now();ch=true;const x={...h,k};
+      notify(`${p.name} ${h.d>0?'buy':'sell'} closed: ${rwOutcome(x)}, ${h.r>0?'+':''}${h.r.toFixed(2)}R`,`Entry ${f(h.e)}, exit ${f(h.x)} (${((h.x-h.e)*h.d/p.pip).toFixed(1)} pips). Result after costs ${h.r>0?'+':''}${h.r.toFixed(2)}R. Replay it in the Rewind tab.`,k,false,pingCard(k,{...h,tag:'Result'}))}}
     // GET READY: live price has reached the IFVG; the entry confirms only if this 5-minute candle closes back out
     const px=livePx(k);
     for(const z of (T.act||[]))if(!o&&z&&px!=null&&isFinite(z.showBot)){const inZ=z.d<0?px>=z.showBot:px<=z.showTop,id='z|'+k+'|'+z.tInv;
@@ -1592,6 +1644,90 @@ $('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',0.5);
 $('sessSel').value=useSessOn()?'1':'0';
 $('sessSel').addEventListener('change',()=>{store.set('sessOnly',$('sessSel').value==='1');for(const k in bars){try{ana[k]=analyze(bars[k],k)}catch(e){}}render()});
 showView(view);choose(pair);renderMine();alertState();refreshAll();connectWS();
+/* ---------- Rewind: every trade the live rules took on the loaded candles, replayable candle by candle ---------- */
+// The same code that gives the live entries rebuilds each past trade from the closed 5-minute candles (about the last 60 days), so
+// what you see here is exactly what the desk would have told you, with the result after costs.
+const RW={pair:'all',open:null,step:null,play:null};
+const rwPip=k=>PAIRS[k].pip;
+function rwIdx(b,t){let lo=0,hi=b.length-1,r=b.length-1;while(lo<=hi){const m=(lo+hi)>>1;if(+b[m].t>=t){r=m;hi=m-1}else lo=m+1}return r}
+function rwTrades(){const out=[];
+  for(const k of Object.keys(PAIRS)){const a=ana[k],T=a&&!a.err&&a.TD;if(!T)continue;
+    for(const h of T.S.hist)out.push({k,...h,state:'done'});
+    const o=T.S.open;if(o)out.push({k,t:o.t,tf:o.tFill||o.t,te:null,d:o.d,e:o.e,st:o.st0??o.st,tps:o.tps,r:null,state:'open',kind:o.kind,done:o.done});
+    const ru=T.runner;if(ru)out.push({k,t:ru.t,tf:ru.tFill||ru.t,te:null,d:ru.d,e:ru.e,st:ru.st0??ru.st,tps:ru.tps,r:null,state:'runner',kind:ru.kind,done:ru.done})}
+  return out.sort((p,q)=>q.t-p.t)}
+// A candle chart of one trade: 20 candles before the signal to 12 after the exit (or now). 'upto' = how many candles to show (replay).
+function rwSvg(x,upto){const b=mtf[x.k]&&mtf[x.k].m5;if(!b)return '';const i0=Math.max(0,rwIdx(b,x.t)-20),ie=x.te?rwIdx(b,x.te):b.length-1,i1=Math.min(b.length-1,ie+12),
+  n=i1-i0+1,show=upto==null?n:Math.max(1,Math.min(n,upto)),W=720,H=260,padL=8,padR=64,cw=(W-padL-padR)/n;
+  let lo=Infinity,hi=-Infinity;for(let i=i0;i<=i1;i++){lo=Math.min(lo,b[i].l);hi=Math.max(hi,b[i].h)}
+  const lv=[x.e,x.st,...(x.tps||[])].filter(isFinite);for(const v of lv){lo=Math.min(lo,v);hi=Math.max(hi,v)}const pd=(hi-lo)*0.06;lo-=pd;hi+=pd;
+  const y=v=>((hi-v)/(hi-lo)*(H-16)+8).toFixed(1),dg=PAIRS[x.k].dg,ix=rwIdx(b,x.tf||x.t)-i0,iex=x.te?ie-i0:-1;
+  let s=`<svg class="rwsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="5-minute candles around the trade">`;
+  for(let q=0;q<show;q++){const c=b[i0+q],xm=padL+cw*(q+0.5),up=c.c>=c.o,col=up?'var(--go)':'var(--red)',bw=Math.max(1.5,cw*0.62);
+    s+=`<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="${y(c.h)}" y2="${y(c.l)}" stroke="${col}" stroke-width="1"/><rect x="${(xm-bw/2).toFixed(1)}" y="${y(Math.max(c.o,c.c))}" width="${bw.toFixed(1)}" height="${Math.max(1,y(Math.min(c.o,c.c))-y(Math.max(c.o,c.c))).toFixed(1)}" fill="${col}" rx="1"/>`}
+  const line=(v,col,lab,dash)=>isFinite(v)?`<line x1="${padL}" x2="${W-padR}" y1="${y(v)}" y2="${y(v)}" stroke="${col}" stroke-width="1.2" ${dash?'stroke-dasharray="5 4"':''} opacity=".9"/><text x="${W-padR+4}" y="${+y(v)+4}" fill="${col}" font-size="11">${lab} ${(+v).toFixed(dg)}</text>`:'';
+  s+=line(x.st,'var(--red)','SL',0)+line(x.e,'var(--acc)','Entry',0)+(x.tps||[]).map((v,i)=>line(v,'var(--go)','TP'+(i+1),1)).join('');
+  if(ix>=0&&ix<show)s+=`<circle cx="${(padL+cw*(ix+0.5)).toFixed(1)}" cy="${y(x.e)}" r="5" fill="var(--acc)" stroke="var(--card)" stroke-width="2"><title>Entry</title></circle>`;
+  if(iex>=0&&iex<show&&isFinite(x.x))s+=`<circle cx="${(padL+cw*(iex+0.5)).toFixed(1)}" cy="${y(x.x)}" r="5" fill="${x.r>0?'var(--go)':'var(--red)'}" stroke="var(--card)" stroke-width="2"><title>Exit</title></circle>`;
+  return s+'</svg>'}
+function rwOutcome(x){if(x.state!=='done')return x.state==='runner'?`Running · TP1 hit, stop at entry`:`Open now`;
+  const tp=x.done||0;return x.r>0?(tp>=3?'All 3 TPs hit':tp>=1?`TP${tp} hit, rest closed ${tp===1?'at entry':''}`.trim():'Closed in profit after a day'):tp>=1?'TP1 hit, then back to entry':x.r===0?'Closed flat':'Stopped out'}
+function rwStats(L){const n=L.length;if(!n)return null;const w=L.filter(x=>x.r>0).length,tot=L.reduce((p,x)=>p+x.r,0);
+  let pk=0,dd=0,eq=0,cw=0,cl=0,bw=0,bl=0;for(const x of [...L].sort((p,q)=>p.t-q.t)){eq+=x.r;pk=Math.max(pk,eq);dd=Math.min(dd,eq-pk);if(x.r>0){cw++;cl=0}else{cl++;cw=0}bw=Math.max(bw,cw);bl=Math.max(bl,cl)}
+  const gw=L.filter(x=>x.r>0).reduce((p,x)=>p+x.r,0),gl=-L.filter(x=>x.r<=0).reduce((p,x)=>p+x.r,0),S=summary(L.map(x=>x.r));
+  const mins=L.filter(x=>x.te).map(x=>(x.te-(x.tf||x.t))/60000),med=mins.length?mins.sort((a,b)=>a-b)[mins.length>>1]:0;
+  return {n,w,tot,avg:tot/n,dd,bw,bl,pf:gl?gw/gl:Infinity,lo:S.lo,hi:S.hi,med,tp1:L.filter(x=>(x.done||0)>=1).length/n}}
+function rwEquity(L){const S=[...L].sort((p,q)=>p.t-q.t);if(S.length<2)return '';let eq=0;const pts=[[0,0]];S.forEach((x,i)=>{eq+=x.r;pts.push([i+1,eq])});
+  const W=720,H=170,mn=Math.min(0,...pts.map(p=>p[1])),mx=Math.max(0.5,...pts.map(p=>p[1])),X=i=>8+i/(pts.length-1)*(W-16),Y=v=>8+(mx-v)/(mx-mn)*(H-16);
+  const d=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join(' ');
+  return `<svg class="rwsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Running total in R"><line x1="8" x2="${W-8}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/><path d="${d} L${X(pts.length-1)} ${Y(0)} L${X(0)} ${Y(0)} Z" fill="var(--go)" opacity=".12"/><path d="${d}" fill="none" stroke="var(--go)" stroke-width="2.2" stroke-linejoin="round"/><text x="12" y="20" fill="var(--mute)" font-size="12">Running total, in R (1R = the risk of one trade)</text></svg>`}
+function renderRewind(){const box=$('rwBody');if(!box)return;const all=rwTrades();
+  if(!Object.keys(PAIRS).some(k=>ana[k]&&ana[k].TD)){box.innerHTML='<p class="note">Loading the four pairs… (about half a minute)</p>';return}
+  const L=all.filter(x=>RW.pair==='all'||x.k===RW.pair),D=L.filter(x=>x.state==='done'),st=rwStats(D),hm=t=>new Date(t).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const f2=v=>(v>0?'+':'')+v.toFixed(2)+'R',days=D.length?Math.max(1,(Date.now()-Math.min(...D.map(x=>x.t)))/86400000*5/7):1;
+  const tile=(lab,val,cls)=>`<div class="rwtile ${cls||''}"><span>${lab}</span><b>${val}</b></div>`;
+  const chips=['all',...Object.keys(PAIRS)].map(k=>`<button type="button" data-rw="${k}" aria-pressed="${RW.pair===k}">${k==='all'?'All pairs':PAIRS[k].name}</button>`).join('');
+  const perPair=Object.keys(PAIRS).map(k=>{const s=rwStats(all.filter(x=>x.k===k&&x.state==='done'));return s?`<tr><th>${PAIRS[k].name}</th><td>${s.n}</td><td>${pct(s.w/s.n)}</td><td>${f2(s.avg)}</td><td>${f2(s.tot)}</td><td>${f2(s.dd)}</td></tr>`:`<tr><th>${PAIRS[k].name}</th><td colspan="5" class="note">–</td></tr>`}).join('');
+  const bySet=[['Type 1 FVG 50% test',x=>x.t1],['Sweep → strong FVG',x=>x.t2s],['Sweep → FVG retest',x=>x.sw&&!x.t1&&!x.t2s]].map(([nm,f])=>{const s=rwStats(D.filter(f));return s?`<tr><th>${nm}</th><td>${s.n}</td><td>${pct(s.w/s.n)}</td><td>${f2(s.avg)}</td></tr>`:''}).join('');
+  const byDir=[[1,'Buys'],[-1,'Sells']].map(([d,nm])=>{const s=rwStats(D.filter(x=>x.d===d));return s?`<tr><th>${nm}</th><td>${s.n}</td><td>${pct(s.w/s.n)}</td><td>${f2(s.avg)}</td></tr>`:`<tr><th>${nm}</th><td colspan="3" class="note">none</td></tr>`}).join('');
+  const hrs=[...Array(24)].map((_,h)=>D.filter(x=>new Date(x.t).getHours()===h)),hmax=Math.max(1,...hrs.map(a=>a.length));
+  const hourBars=`<div class="rwhours">${hrs.map((a,h)=>{const w=a.filter(x=>x.r>0).length;return `<div title="${h}:00 · ${a.length} trades, ${w} won"><i style="height:${(a.length/hmax*100).toFixed(0)}%"><em style="height:${a.length?(w/a.length*100).toFixed(0):0}%"></em></i><span>${h%3?'':h}</span></div>`}).join('')}</div>`;
+  let byDay='',lastDay='';
+  for(const x of L){const day=new Date(x.t).toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'});if(day!==lastDay){byDay+=`<h3 class="rwday">${day}</h3>`;lastDay=day}
+    const id=x.k+x.t,p=PAIRS[x.k],dg=p.dg,open=RW.open===id,pips=x.r!=null&&isFinite(x.x)?((x.x-x.e)*x.d/p.pip):null,cls=x.state!=='done'?'live':x.r>0?'win':'loss';
+    byDay+=`<article class="rwrow ${cls}${open?' open':''}" data-id="${id}"><button type="button" class="rwhead" data-open="${id}" aria-expanded="${open}">
+      <span class="rwdir ${x.d>0?'buy':'sell'}">${x.d>0?'BUY':'SELL'}</span><span class="rwpair">${p.name}</span><span class="rwtime">${new Date(x.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
+      <span class="rwkind">${esc(x.kind||'FVG')}</span><span class="rwres">${x.r==null?'Live':f2(x.r)}</span></button>
+      ${open?`<div class="rwbody"><div class="rwchart" id="rwChart">${rwSvg(x,RW.step)}</div>
+      <div class="rwctl"><button type="button" data-play="${id}">${RW.play?'⏸ Pause':'▶ Replay'}</button><input type="range" id="rwStep" min="1" max="${(()=>{const b=mtf[x.k].m5,i0=Math.max(0,rwIdx(b,x.t)-20),ie=x.te?rwIdx(b,x.te):b.length-1;return Math.min(b.length-1,ie+12)-i0+1})()}" value="${RW.step??9999}" aria-label="Replay position"><span class="note" id="rwWhen"></span></div>
+      <div class="rwlv"><div><span>Entry</span><b>${(+x.e).toFixed(dg)}</b></div><div><span>Stop</span><b>${(+x.st).toFixed(dg)}</b></div>${(x.tps||[]).map((v,i)=>`<div><span>TP${i+1}</span><b>${(+v).toFixed(dg)}</b></div>`).join('')}</div>
+      <p class="note">Signal ${hm(x.t)}${x.te?` · closed ${hm(x.te)} (${Math.round((x.te-(x.tf||x.t))/60000)} min)`:''} · ${esc(rwOutcome(x))}${pips!=null?` · ${pips>0?'+':''}${pips.toFixed(1)} pips on the exit price`:''}. Result after costs: ${x.r==null?'still running':f2(x.r)}. Risk ${(Math.abs(x.e-x.st)/p.pip).toFixed(1)} pips.</p></div>`:''}</article>`}
+  box.innerHTML=`<div class="rwchips" role="group" aria-label="Pair">${chips}</div>
+   ${st?`<div class="rwtiles">${tile('Trades',st.n)}${tile('Won',pct(st.w/st.n),st.w/st.n>=0.5?'good':'')}${tile('Total',f2(st.tot),st.tot>0?'good':'bad')}${tile('Avg per trade',f2(st.avg),st.avg>0?'good':'bad')}${tile('Profit factor',isFinite(st.pf)?st.pf.toFixed(2):'∞')}${tile('Worst dip',f2(st.dd),'bad')}${tile('Trades / day',(st.n/days).toFixed(2))}${tile('Reached TP1',pct(st.tp1))}${tile('Longest win run',st.bw)}${tile('Longest loss run',st.bl)}${tile('Typical time in trade',Math.round(st.med)+' min')}${tile('Win rate range (95%)',pct(st.lo)+'–'+pct(st.hi))}</div>
+   ${rwEquity(D)}<div class="rwgrid"><div><h3 class="h3">By pair</h3><table class="rwt"><tr><th></th><td>Trades</td><td>Won</td><td>Avg</td><td>Total</td><td>Dip</td></tr>${perPair}</table></div>
+   <div><h3 class="h3">By setup</h3><table class="rwt"><tr><th></th><td>Trades</td><td>Won</td><td>Avg</td></tr>${bySet}</table><h3 class="h3">Buys and sells</h3><table class="rwt"><tr><th></th><td>Trades</td><td>Won</td><td>Avg</td></tr>${byDir}</table></div>
+   <div><h3 class="h3">Signal hour (your time)</h3>${hourBars}<p class="note">Bar height = number of trades; green part = share won.</p></div></div>`:'<p class="note">No finished trades in the loaded candles yet.</p>'}
+   <p class="note">The "95% range" is how far the real win rate could be from this sample: with few trades it is wide, so treat it as the honest answer.</p>
+   ${byDay||'<p class="note">No trades yet.</p>'}`;
+  const sl=$('rwStep');if(sl){const upd=()=>{RW.step=+sl.value;const x=L.find(t=>t.k+t.t===RW.open);if(x){$('rwChart').innerHTML=rwSvg(x,RW.step);const b=mtf[x.k].m5,i=Math.max(0,rwIdx(b,x.t)-20)+RW.step-1;$('rwWhen').textContent=b[i]?new Date(+b[i].t+300000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'}):''}};sl.oninput=upd;if(RW.step!=null)upd()}
+}
+// Discord picture card: the pinger draws this card on the page and attaches a screenshot of it to the ping, with the levels as fields.
+function pingCard(k,x){const p=PAIRS[k],f=v=>isFinite(v)?(+v).toFixed(p.dg):'–',risk=Math.abs(x.e-x.st)/p.pip;
+  const fields=[['Entry',f(x.e)],['Stop',f(x.st)+` (${risk.toFixed(1)} pips)`],...(x.tps||[]).map((v,i)=>['TP'+(i+1),f(v)+` (${(Math.abs(v-x.e)/p.pip).toFixed(1)} pips)`])];
+  if(x.r!=null)fields.push(['Result',(x.r>0?'+':'')+x.r.toFixed(2)+'R']);
+  return {k,name:p.name,d:x.d,e:x.e,st:x.st,tps:x.tps,t:x.t,tf:x.tf,te:x.te??null,x:x.x,r:x.r??null,done:x.done,tag:x.tag,fields}}
+function drawPingCard(js){const c=typeof js==='string'?JSON.parse(js):js;let el=$('pingCard');if(!el){el=document.createElement('div');el.id='pingCard';document.body.appendChild(el)}
+  const p=PAIRS[c.k],hm=t=>new Date(t).toLocaleString('en-GB',{timeZone:'UTC',weekday:'short',hour:'2-digit',minute:'2-digit'})+' UTC';
+  el.innerHTML=`<div class="pchead"><span class="rwdir ${c.d>0?'buy':'sell'}">${c.d>0?'BUY':'SELL'}</span><b>${esc(p.name)}</b><span class="pctag">${esc(c.tag||'')}</span><span class="pctime">${hm(c.t)}</span></div>
+   ${rwSvg({...c,state:c.te?'done':'open'},null)}<div class="rwlv">${c.fields.map(([a,b])=>`<div><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join('')}</div>`;
+  return true}
+window.drawPingCard=drawPingCard;
+window.fxLastCard=()=>{const L=rwTrades().filter(x=>x.state==='done');return L.length?JSON.stringify(pingCard(L[0].k,{...L[0],tag:'Result'})):''};
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-rw],[data-open],[data-play]');if(!t||!$('rwBody').contains(t))return;
+  if(t.dataset.rw){RW.pair=t.dataset.rw;RW.open=null}
+  else if(t.dataset.open){RW.open=RW.open===t.dataset.open?null:t.dataset.open;RW.step=null;clearInterval(RW.play);RW.play=null}
+  else if(t.dataset.play){if(RW.play){clearInterval(RW.play);RW.play=null}else{const sl=$('rwStep');if(+sl.value>=+sl.max)sl.value=1;RW.play=setInterval(()=>{const s=$('rwStep');if(!s||+s.value>=+s.max){clearInterval(RW.play);RW.play=null;const b=document.querySelector('[data-play]');if(b)b.textContent='▶ Replay';return}s.value=+s.value+1;s.oninput()},180)}t.textContent=RW.play?'⏸ Pause':'▶ Replay';return}
+  renderRewind()});
 setInterval(pollOanda,3000);scan5();setInterval(render,30000);setInterval(renderCal,60000);setInterval(reloadCal,5*60000);
 }
 </script>

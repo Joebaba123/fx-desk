@@ -884,28 +884,32 @@ function topDown(M,k){
     // lab33: sweep + strong FVG (type 2) + 2nd candle + daily, all pairs. The first CLOSED 5m candle within 8 hours that touches the
     // FVG's near edge and closes back out; a liquidity sweep the same way in the 2 hours before it; the daily structure agrees.
     if(RC.t2s)for(const z of Z)if(z.kind==='fvg'&&z.ft===2&&z.gapOk&&z.from>=41)for(let q=z.from;q<L&&q<z.from+96;q++){const cq=b5[q].c,tl=b5[q].oa?0:OA_TOL[k];if(z.d>0?cq<z.bot:cq>z.top)break;if(z.d>0?b5[q].l<=z.top-tl&&cq>z.top:b5[q].h>=z.bot+tl&&cq<z.bot){ev.push({z,j:q,t2s:true});break}}
+    // lab36: EUR/USD edge retest, about 1.5 trades a day. Any type 1 or 2 FVG: the first CLOSED 5m candle within 8 hours that touches its
+    // near edge and closes back out; entry at that close; one target at 1x the risk; skipped if the stop is under 5x the trading cost.
+    if(RC.e1)for(const z of Z)if(z.kind==='fvg'&&(z.ft===1||z.ft===2)&&z.gapOk&&z.from>=41)for(let q=z.from;q<L&&q<z.from+96;q++){const cq=b5[q].c,tl=b5[q].oa?0:OA_TOL[k];if(z.d>0?cq<z.bot:cq>z.top)break;if(z.d>0?b5[q].l<=z.top-tl&&cq>z.top:b5[q].h>=z.bot+tl&&cq<z.bot){ev.push({z,j:q,e1:true});break}}
     ev.sort((p,q)=>p.j-q.j)}
   let tr=0,w=0,tot=0,open=null,pending=null,runner=null,busy=-1,missed=null;const rs=[],hist=[];
   let waitC=null;
-  for(const v of ev){let {z,j}=v;const t1=!!v.t1,t2s=!!v.t2s,W=6;let liqWhy='';if(j<=busy)continue;const c=ctx(+b5[j].t+300000);if(c.di<5)continue;
-    if(RC.watch&&!t2s)continue;const sw=t1||t2s?null:z.sw||null,ent=sw?'limit':t2s?'close':t1?(RC.t1ent||'limit'):RC.entry;
+  for(const v of ev){let {z,j}=v;const t1=!!v.t1,t2s=!!v.t2s,e1=!!v.e1,W=6;let liqWhy='';if(j<=busy)continue;const c=ctx(+b5[j].t+300000);if(c.di<5)continue;
+    if(RC.watch&&!t2s)continue;const sw=t1||t2s||e1?null:z.sw||null,ent=sw?'limit':t2s||e1?'close':t1?(RC.t1ent||'limit'):RC.entry;
     let t2sw=null;if(t2s){t2sw=SW.filter(x=>x.d===z.d&&x.j<=j&&x.j>=j-24).pop();if(!t2sw||D.ms[c.di]!==z.d)continue}
     // lab32 (the user's confirmation): the candle that tested the zone is not enough. The next RC.cf CLOSED 5-minute candle(s) must
     // close the trade's way (green for a buy, red for a sell) and their wicks must stay inside the far edge of the gap.
     if((t1||sw||t2s)&&(RC.cf||t2s)){let cj=j,okc=true;for(let m=1;m<=(RC.cf||1);m++){const q=j+m;if(q>=L){okc=null;break}const b=b5[q];if(!((b.c-b.o)*z.d>0)||(z.d>0?b.l<far(z):b.h>far(z))){okc=false;break}cj=q}
       if(okc===null){if(!skip.has(+b5[j].t))waitC={z,d:z.d,t:+b5[j].t,t1,lv:t1?z.mid:near(z),far:far(z)};continue}
       if(!okc){missed={d:z.d,lv:t1?z.mid:near(z),t:+b5[j].t,why:'the next 5-minute candle did not confirm it (it closed the wrong way or its wick went past the gap)'};continue}j=cj}
-    if(!sw&&!t1&&!t2s){if(D.ms[c.di]!==z.d*sgn)continue;if(RC.zones!=='both'&&z.kind!==RC.zones)continue;
+    if(!sw&&!t1&&!t2s&&!e1){if(D.ms[c.di]!==z.d*sgn)continue;if(RC.zones!=='both'&&z.kind!==RC.zones)continue;
     if((RC.filt==='cand'||RC.filt==='vwcand')&&candleRead(b5,j,z.d).startsWith('plain'))continue;if(RC.filt==='vwcand'&&!(z.d<0?V5[j]>E9[j]:V5[j]<E9[j]))continue}
-    const d=z.d,e=t1&&ent!=='close'?z.mid:ent==='close'?b5[j].c:near(z),st=sw||t1||t2s?(()=>{let s0=(sw?sw.ex:far(z))-d*0.25*z.a15;const mn=Math.max(A5[j],0.75*z.a15);if(Math.abs(e-s0)<mn)s0=e-d*mn;
+    const d=z.d,e=t1&&ent!=='close'?z.mid:ent==='close'?b5[j].c:near(z),st=sw||t1||t2s||e1?(()=>{let s0=(sw?sw.ex:far(z))-d*0.25*z.a15;const mn=Math.max(A5[j],0.75*z.a15);if(Math.abs(e-s0)<mn)s0=e-d*mn;
       // lab31: an untouched opposite liquidity level between the entry and 0.5R past the stop is where a sweep would take the stop.
       // EUR/USD skips those trades; USD/JPY puts the stop 1/4 ATR15 past that level (skipped if the risk would more than double).
       if(t1&&RC.liq&&PL){const R0=Math.abs(e-s0),opp=PL.P.filter(x=>x.s===-d&&x.from<=j&&!(x.taken>=0&&x.taken<=j)&&j<x.from+x.ttl&&(e-x.p)*d>0&&(x.p-(s0-d*0.5*R0))*d>=0);
         if(opp.length){const o0=opp.reduce((a,b)=>(b.p-a.p)*d<0?b:a);if(RC.liq==='skip'){liqWhy='the untouched '+o0.name+' sits just past the stop, where a liquidity sweep would take it';return NaN}
-          const ns=o0.p-d*0.25*z.a15;if(Math.abs(e-ns)>2*R0){liqWhy='the stop would have to go past the untouched '+o0.name+' and that makes the risk too big';return NaN}if((s0-ns)*d>0)s0=ns}}return s0})():stopOf(z,e,j),risk=Math.abs(e-st),P3=t2s?tpsFor(PL,j,d,e,risk,[1.5,2.5,3.5,0.75]):(t1||sw)&&RC.tp==='fx2'?{tps:[0.75,1.25,1.75].map(x=>e+d*x*risk),names:['0.75× the risk','1.25× the risk','1.75× the risk']}:RC.exit==='fixed'&&!sw&&!t1?{tps:[0,0,0].map(()=>e+d*RC.k*risk),names:[0,0,0].map(()=>RC.k+'R target')}:tpsFor(PL,j,d,e,risk,(t1||sw)&&RC.tp==='near'?[1.5,2.5,3.5,0.75]:null);
+          const ns=o0.p-d*0.25*z.a15;if(Math.abs(e-ns)>2*R0){liqWhy='the stop would have to go past the untouched '+o0.name+' and that makes the risk too big';return NaN}if((s0-ns)*d>0)s0=ns}}return s0})():stopOf(z,e,j),risk=Math.abs(e-st),P3=e1?{tps:[1,1,1].map(x=>e+d*x*risk),names:['1× the risk','1× the risk','1× the risk']}:t2s?tpsFor(PL,j,d,e,risk,[1.5,2.5,3.5,0.75]):(t1||sw)&&RC.tp==='fx2'?{tps:[0.75,1.25,1.75].map(x=>e+d*x*risk),names:['0.75× the risk','1.25× the risk','1.75× the risk']}:RC.exit==='fixed'&&!sw&&!t1?{tps:[0,0,0].map(()=>e+d*RC.k*risk),names:[0,0,0].map(()=>RC.k+'R target')}:tpsFor(PL,j,d,e,risk,(t1||sw)&&RC.tp==='near'?[1.5,2.5,3.5,0.75]:null);
     if(!isFinite(st)){missed={d,lv:e,t:+b5[j].t,why:liqWhy};continue}
+    if(e1&&risk<5*cost){missed={d,lv:e,t:+b5[j].t,why:'the stop would be smaller than 5× the trading cost'};continue}
     if(!P3){missed={d,lv:e,t:+b5[j].t,why:'no untouched liquidity at least 1× the risk away to aim for'};continue}
-    const tps=P3.tps,info={kind:zn(z),candle:candleRead(b5,j,d),vwOk:d<0?V5[j]>E9[j]:V5[j]<E9[j],ran:Math.abs(b5[j].c-e),oaChecked:!!b5[j].oa,t1,t2s,t2sw,ent};
+    const tps=P3.tps,info={kind:zn(z),candle:candleRead(b5,j,d),vwOk:d<0?V5[j]>E9[j]:V5[j]<E9[j],ran:Math.abs(b5[j].c-e),oaChecked:!!b5[j].oa,t1,t2s,e1,t2sw,ent};
     let fj=ent==='close'?j:-1,cancel=false;if(fj<0)for(let q=j+1;q<=L&&q<=j+W;q++){const tq=b5[q].oa||q===L?0:OA_TOL[k];if(d>0?b5[q].l<=e-tq:b5[q].h>=e+tq){fj=q;break}if(d<0?b5[q].c>far(z):b5[q].c<far(z)){cancel=true;break}}
     if(fj<0){if(!cancel&&j+W>L){if(skip.has(+b5[j].t))continue;pending={d,lv:e,e,st,tg:tps[0],tps,tpNames:P3.names,t:+b5[j].t,exp:+b5[j].t+(W+1)*300000,zone:z,risk,...info};busy=L}
       else missed={d,lv:e,t:+b5[j].t,why:cancel?'a 5-minute candle closed through the zone before price came back to the limit':'price did not come back to the limit within '+W*5+' minutes'};continue}
@@ -916,7 +920,7 @@ function topDown(M,k){
       while(done<3&&(d>0?b5[q].h>=tps[done]:b5[q].l<=tps[done])){res+=(tps[done]-e)*d/risk/3;done++;nt++;if(done===1){stp=e;if(q1<0)q1=q}}
       if(done>=3){x=tps[2];break}}
     if(done<3){if(fj+288<=L){q=fj+288;x=b5[q].c;res+=(3-done)/3*(x-e)*d/risk}else{const tr0={d,e,st:stp,st0:st,tg:tps[0],tps,tpNames:P3.names,done,i:fj,t:+b5[j].t,tFill:+b5[fj].t,risk,zone:z,...info};if(done>=1){runner=tr0;busy=q1;continue}if(skip.has(tr0.t)){busy=fj;continue}open=tr0;busy=L;continue}}
-    const r=res-0.6*cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:+b5[j].t,tf:+b5[fj].t,te:+b5[Math.min(q,L)].t,d,r,e,x,st,tg:tps[0],tps,kind:info.kind,t1,t2s,sw:!!sw,done:nt});busy=RC.multi?j:(q1>=0?q1:q);
+    const r=res-0.6*cost/risk;tr++;tot+=r;if(r>0)w++;rs.push(r);hist.push({t:+b5[j].t,tf:+b5[fj].t,te:+b5[Math.min(q,L)].t,d,r,e,x,st,tg:tps[0],tps,kind:info.kind,t1,t2s,e1,sw:!!sw,done:nt});busy=RC.multi?j:(q1>=0?q1:q);
   }
   if(open){const lk=lockGet(k,'L'+open.t,{e:open.e,st0:open.st0,tps:open.tps,names:open.tpNames});open.e=lk.e;open.st0=lk.st0;open.tps=lk.tps;open.tpNames=lk.names;open.tg=lk.tps[0];open.st=open.done>0?lk.e:lk.st0;open.risk=Math.abs(lk.e-lk.st0)}
   if(pending){const lk=lockGet(k,'L'+pending.t,{e:pending.e,st0:pending.st,tps:pending.tps,names:pending.tpNames});pending.e=pending.lv=lk.e;pending.st=lk.st0;pending.tps=lk.tps;pending.tpNames=lk.names;pending.tg=lk.tps[0];pending.risk=Math.abs(lk.e-lk.st0)}

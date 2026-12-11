@@ -14,7 +14,9 @@ if (!hookOk && !ntfyOk) {
   process.exit(0);
 }
 console.log('Pings go to', hookOk ? 'Discord' : 'ntfy');
-const URL = 'https://joebaba123.github.io/fx-desk/?bot=1' + (ntfyOk ? '#ntfy=' + topic : '');
+const aplus = (process.env.PING_APLUS || '').trim().toLowerCase() === 'true';
+console.log('Setups pinged:', aplus ? 'only A+' : 'all');
+const URL = 'https://joebaba123.github.io/fx-desk/?bot=1' + (aplus ? '&aplus=1' : '') + (ntfyOk ? '#ntfy=' + topic : '');
 const END = Date.now() + 345 * 60000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

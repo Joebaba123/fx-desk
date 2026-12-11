@@ -39,6 +39,7 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           PING_TEST: ${{ inputs.test }}
+          PING_APLUS: ${{ vars.PING_APLUS }}  # repo variable: true = ping only A+ setups
           GH_TOKEN: ${{ github.token }}
         run: node .github/pinger.js
       # Hand over to a fresh run so pings never stop. It waits in the queue (same concurrency group) until this run ends.

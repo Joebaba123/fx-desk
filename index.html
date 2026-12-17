@@ -396,8 +396,14 @@ const $=id=>document.getElementById(id);
 // If anything fails on a device, say so on screen (instead of a blank board) so it can be reported and fixed.
 function showErr(where,e){try{const m=(e&&e.message)||String(e);if(/abort|Failed to fetch|Load failed|NetworkError/i.test(m))return;window.__err=where+': '+m;let b=$('errBox');
   if(!b){b=document.createElement('div');b.id='errBox';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#7a2020;color:#fff;padding:10px 12px;border-radius:8px;font:13px/1.4 sans-serif';document.body.append(b)}
-  b.innerHTML='<b>Something went wrong on this device</b> ('+where+'): '+m.replace(/</g,'&lt;')+(e&&e.stack?'<br><small>'+String(e.stack).split('\n').slice(0,2).join(' ').replace(/</g,'&lt;').slice(0,200)+'</small>':'')+'<br><small>Send a screenshot of this. Tap to hide.</small>';b.onclick=()=>b.remove()}catch(_){}}
-window.addEventListener('error',e=>showErr('page',e.error||e.message));window.addEventListener('unhandledrejection',e=>showErr('data',e.reason));
+  b.innerHTML='<b>Something went wrong on this device</b> ('+where+'): '+m.replace(/</g,'&lt;')+(e&&e.stack?'<br><small>'+String(e.stack).split('\n').slice(0,2).join(' ').replace(/</g,'&lt;').slice(0,200)+'</small>':'')+'<br><small>Send a screenshot of this. Tap to hide.</small>';b.onclick=()=>b.remove();clearTimeout(b._t);b._t=setTimeout(()=>b.remove(),20000)}catch(_){}}
+window.addEventListener('error',e=>{if(/^Script error/i.test(e.message||'')||(e.filename&&!e.filename.startsWith(location.origin)&&!e.filename.startsWith('file:')))return;showErr('page',e.error||e.message)});window.addEventListener('unhandledrejection',e=>showErr('data',e.reason));
+const RW={pair:'all',open:null,step:null,play:null,sig:null}; // Rewind state: declared first so a refresh on the Rewind tab can draw it
+const DATA_BASE=/github\.io$/.test(location.hostname)||location.protocol==='file:'||/^(localhost|127\.)/.test(location.hostname)?'':'https://joebaba123.github.io/fx-desk/';
+// Saved candles (IndexedDB) so a refresh shows the same board and trades straight away, then updates in the background.
+const idb=(()=>{let p=null;const op=()=>p||(p=new Promise((res,rej)=>{try{const r=indexedDB.open('fxdesk',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}}));
+  return {get:k=>op().then(db=>new Promise(res=>{try{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>res(undefined)}catch(e){res(undefined)}})).catch(()=>undefined),
+    set:(k,v)=>op().then(db=>new Promise(res=>{try{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=tx.onerror=tx.onabort=()=>res()}catch(e){res()}})).catch(()=>{})}})();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k,d){try{const v=localStorage.getItem('fxdesk.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('fxdesk.'+k,JSON.stringify(v))}catch(e){}}};
 const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
@@ -539,12 +545,16 @@ function oaApply(k,b,m){if(!b||!oa[k])return b;const ms=m*60000;for(const x of b
 async function fetchMTF(k){
   const o={...(mtf[k]||{})};let got=0;
   for(const [n,m] of Object.entries(MTF_MIN)){
-    for(let t=0;t<3;t++){try{const b=await fetchBars(k,m);if(b.length){o[n]=b;got++}break}catch(e){await nap(1500*(t+1))}}
+    for(let t=0;t<3;t++){try{const b=await fetchBars(k,m);if(b.length){const prev=o[n];if(prev&&prev.length){const lt=+b[b.length-1].t;for(const x of prev)if(+x.t>lt)b.push(x)}o[n]=b;got++}break}catch(e){await nap(1500*(t+1))}}
     await nap(250);
   }
   if(!got&&!mtf[k])throw new Error('Could not load the four timeframes.');
   oaApply(k,o.m5,5);oaApply(k,o.m15,15);mtf[k]=o;
+  if(!BOT&&Date.now()-(saveAt[k]||0)>120000){saveAt[k]=Date.now();const c={at:Date.now()};for(const n of Object.keys(MTF_MIN))if(o[n])c[n]=o[n];idb.set('mtf.'+k,c)}
 }
+const saveAt={};
+async function warmStart(){if(BOT)return;try{await Promise.all(Object.keys(PAIRS).map(async k=>{const c=await idb.get('mtf.'+k);if(!c||!c.m5||mtf[k]||Date.now()-c.at>4*86400000)return;
+  const o={at:0};for(const n of Object.keys(MTF_MIN))if(c[n])o[n]=c[n];mtf[k]=o;const tf=$('tf').value;if(tf!=='4h'&&!bars[k]&&o.m15&&o.h1){try{bars[k]=(tf==='15m'?o.m15:o.h1).slice();ana[k]=analyze(bars[k],k)}catch(e){}}}));render()}catch(e){}}
 // ADX(14), Wilder smoothing: trend strength. Under 20 means a quiet, range-bound market.
 function adxS(b,n=14){const N=b.length,o=new Array(N).fill(25);let tr=0,pd=0,md=0,ad=0;
   for(let i=1;i<N;i++){const up=b[i].h-b[i-1].h,dn=b[i-1].l-b[i].l,t=Math.max(b[i].h-b[i].l,Math.abs(b[i].h-b[i-1].c),Math.abs(b[i].l-b[i-1].c));
@@ -1082,7 +1092,7 @@ function analyze(raw,k){
 const HIST={},HSTAT={};
 async function loadHistory(k){
   if(HIST[k])return HIST[k];
-  const r=await fetch(`history/${k}.json?d=${new Date().toISOString().slice(0,10)}`);
+  const r=await fetch(`${DATA_BASE}history/${k}.json?d=${new Date().toISOString().slice(0,10)}`);
   if(!r.ok)throw new Error('History file missing');
   const j=await r.json(),bars=[];
   for(let i=0;i<j.t.length;i++){const ms=j.t[i]*1000;if(!fxClosedFast(ms))bars.push({t:new Date(ms),o:j.o[i],h:j.h[i],l:j.l[i],c:j.c[i]})}
@@ -1103,7 +1113,7 @@ async function historyStats(k){
   const cut=Date.now()-90*86400000;
   for(const r of RULES){
     const ep=E.entry[r]||null,on=simE(E,E.sig[r],{useSess:true,ex:EXIT[r],ep}),off=simE(E,E.sig[r],{useSess:false,ex:EXIT[r],ep}),S=useSessOn()?on:off;
-    const years={};S.hist.forEach(h=>{const y=h.t.getUTCFullYear();(years[y]=years[y]||[]).push(h.r)});
+    const years={};S.hist.forEach(h=>{const y=new Date(h.t).getUTCFullYear();(years[y]=years[y]||[]).push(h.r)});
     out.rules[r]={all:summary(S.rs),on:summary(on.rs),off:summary(off.rs),last90:summary(S.hist.filter(h=>+h.t>=cut).map(h=>h.r)),
       years:Object.entries(years).map(([y,l])=>[y,summary(l)])};
   }
@@ -1166,7 +1176,8 @@ function renderNow(){const el=$('nowStrip');if(!el)return;const now=new Date(),x
         else{head='NO SETUP';txt='No fresh 15-minute FVG near price. The desk keeps scanning every 5 minutes'}
         if(RC.sess&&!ok){txt+=`. Edge-retest entries only 02:00–12:00 New York${open2?' (next window opens '+hm(open2)+' your time)':''}`}}}
     return `<div class="nowc ${cls}"><b>${p.name}</b><span class="nowh">${head}</span><span class="nowt">${esc(txt)}</span></div>`}).join('');}
-function render(){try{render0()}catch(e){showErr('prediction board',e)}try{renderNow()}catch(e){showErr('right now',e)}if(view==='rewind'&&!RW.play)try{renderRewind()}catch(e){showErr('rewind',e)}}
+function render(){try{render0()}catch(e){showErr('prediction board',e)}try{renderNow()}catch(e){showErr('right now',e)}if(view==='rewind'&&!RW.play)try{const sg=rwSig();if(sg!==RW.sig){RW.sig=sg;renderRewind()}}catch(e){RW.sig=null;showErr('rewind',e)}}
+function rwSig(){return rwTrades().map(x=>x.k+x.t+x.state+(x.r??'')+(x.done||0)).join(',')+'|'+RW.pair+'|'+RW.open+'|'+Object.keys(PAIRS).filter(k=>ana[k]&&ana[k].TD).join()}
 function render0(){
   const now=new Date(),p=PAIRS[pair],ss=sessions(now),a=ana[pair],dg=p.dg;
   $('sess').innerHTML=ss.list.map(s=>`<span class="${s.on?'on':''}">${s.n} ${s.on?'open':'closed'}</span>`).join('')+(ss.overlap?'<span class="on">London–NY overlap</span>':'');
@@ -1322,11 +1333,11 @@ function renderCal(){
     return `<tr class="${cls}"><td class="t">${esc(e.t.toLocaleString([], {weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</td><td>${esc(e.country)}</td><td><span class="imp ${esc(e.impact)}"></span>${esc(e.impact)}</td><td>${esc(e.title)}</td><td class="n">${esc(e.forecast)}</td><td class="n">${esc(e.previous)}</td><td class="n">${esc(fmtIn(d))}</td></tr>`;
   }).join('')||'<tr><td colspan="7">No medium or high impact events for these currencies this week.</td></tr>';
 }
-function reloadCal(){const s=document.createElement('script');s.src='calendar.js?t='+Date.now();s.onload=()=>{s.remove();renderCal();render()};s.onerror=()=>s.remove();document.body.append(s)}
+function reloadCal(){const s=document.createElement('script');s.src=DATA_BASE+'calendar.js?t='+Date.now();s.onload=()=>{s.remove();renderCal();render()};s.onerror=()=>s.remove();document.body.append(s)}
 
 // While alerts are on: right after every 5-minute candle closes, fetch fresh candles for all three pairs and check for entries,
 // so a confirmed entry on a pair that isn't on screen pings within seconds instead of up to 5 minutes later.
-function scan5(){const now=Date.now(),next=Math.floor(now/300000)*300000+300000+5000;
+function scan5(){const now=Date.now(),base=Math.floor(now/300000)*300000,next=[base+5000,base+50000,base+305000].find(t=>t>now+500);
   setTimeout(async()=>{try{if(alertsOn&&!sessions(new Date()).closed){for(const k of Object.keys(PAIRS)){try{await fetchMTF(k);mtf[k].at=Date.now();if(bars[k])ana[k]=analyze(bars[k],k)}catch(e){}}render();alertTick()}}finally{scan5()}},next-now)}
 async function refreshAll(){
   clearTimeout(timer);
@@ -1421,7 +1432,7 @@ function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);tdClo
 // Background mode (?bot=1#ntfy=TOPIC): run by the GitHub workflow in a headless browser so pings reach the phone even when the
 // site is closed. It watches all three pairs and sends each ping to the ntfy app. The first pass after loading is silent, so a
 // restart doesn't repeat pings that were already sent.
-const BOT=/[?&]bot=1/.test(location.search),NTFY=(location.hash.match(/ntfy=([A-Za-z0-9_-]{8,64})/)||[])[1]||'';let botReady=!BOT;if(BOT)setTimeout(()=>botReady=true,180000);
+const BOT=/[?&]bot=1/.test(location.search),NTFY=(location.hash.match(/ntfy=([A-Za-z0-9_-]{8,64})/)||[])[1]||'';let botReady=true;const T_LOAD=Date.now();
 let alertsOn=BOT||store.get('alerts',false),audio=null;const lastSig={},nearSent={};
 function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}}
 function notify(title,body,k,loud,card){
@@ -1444,6 +1455,7 @@ function alertState(){
 }
 function alertTick(){
   const now=new Date();if(!alertsOn)return;
+  if(BOT&&Date.now()-T_LOAD<240000&&!Object.keys(PAIRS).every(k=>ana[k]&&ana[k].TD))return; // wait for all pairs (max 4 min) instead of marking signals sent while not ready
   const sentSig=store.get('sentSig',{});let ch=false;
   for(const k of Object.keys(PAIRS)){
     const a=ana[k];if(!a||a.err||!a.TD)continue;const T=a.TD,o=T.S.open,p=PAIRS[k],dg=p.dg,f=v=>(+v).toFixed(dg),n5=mtf[k]&&mtf[k].m5?mtf[k].m5.length-1:0;
@@ -1452,16 +1464,16 @@ function alertTick(){
     // ENTRY CONFIRMED: a 5-minute candle closed after touching the IFVG and closing back out (only while it is fresh: 2 candles)
     // LIMIT ORDER: the entry is confirmed; the order waits at the zone edge for 30 minutes
     const P=T.pending;if(P){const id=k+'|L|'+P.t,gP=gradeOf(k,P.t,P.d);if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
-      if(!(onlyAplus()&&gP&&!gP.a))notify(`${p.name}: ${gP&&gP.a?'A+ ':''}PLACE ${P.d>0?'BUY':'SELL'} LIMIT ${f(P.e)}`,`Entry confirmed (${P.kind}). Don't chase the candle: ${P.d>0?'buy':'sell'} limit at ${f(P.e)}, stop ${f(P.st)}, TP1 ${f(P.tps[0])}, TP2 ${f(P.tps[1])}, TP3 ${f(P.tps[2])}. Cancel if not filled by ${new Date(P.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}. ${P.tj?'TJR setup: liquidity was swept, a 5-minute candle CLOSED past the last swing (break of structure), and the 4-hour trend agrees. The limit sits at the near edge of the FVG that move left; one target at the next liquidity pool. Only fill it between 02:00 and 12:00 New York time.':P.t1?'Type 1 FVG: the limit sits at 50% of the gap.':'Signal candle: '+P.candle+'. VWAP/EMA9 '+(P.vwOk?'agrees':'does not agree')+'.'}${gradeTxt(gP)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:P.d,e:P.e,st:P.st,tps:P.tps,t:P.t,tag:'Limit order'}))}}
+      if(!(onlyAplus()&&!(gP&&gP.a)))notify(`${p.name}: ${gP&&gP.a?'A+ ':''}PLACE ${P.d>0?'BUY':'SELL'} LIMIT ${f(P.e)}`,`Entry confirmed (${P.kind}). Don't chase the candle: ${P.d>0?'buy':'sell'} limit at ${f(P.e)}, stop ${f(P.st)}, TP1 ${f(P.tps[0])}, TP2 ${f(P.tps[1])}, TP3 ${f(P.tps[2])}. Cancel if not filled by ${new Date(P.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}. ${P.tj?'TJR setup: liquidity was swept, a 5-minute candle CLOSED past the last swing (break of structure), and the 4-hour trend agrees. The limit sits at the near edge of the FVG that move left; one target at the next liquidity pool. Only fill it between 02:00 and 12:00 New York time.':P.t1?'Type 1 FVG: the limit sits at 50% of the gap.':'Signal candle: '+P.candle+'. VWAP/EMA9 '+(P.vwOk?'agrees':'does not agree')+'.'}${gradeTxt(gP)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:P.d,e:P.e,st:P.st,tps:P.tps,t:P.t,tag:'Limit order'}))}}
     if(o&&o.tps&&n5-o.i<=2){const id=k+'|'+o.t,gO=gradeOf(k,o.t,o.d);if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
-      if(!(onlyAplus()&&gO&&!gO.a))notify(o.ent==='close'?`${p.name}: ${gO&&gO.a?'A+ ':''}${o.d>0?'BUY':'SELL'} NOW (confirmed by 2 closed candles)`:`${p.name}: ${o.d>0?'BUY':'SELL'} LIMIT FILLED (${o.kind||'IFVG'})`,(o.ent==='close'?(o.e1?`FVG edge retest: a closed 5-minute candle touched the edge of the ${o.kind} and closed back out, in London/New York hours, outside the usual news times. One target at 1× the risk: close it all there.`:o.t2s?`Sweep → ${o.kind}: the ${o.t2sw?o.t2sw.name:'liquidity'} was swept, a closed candle retested the FVG edge and the next candle confirmed, with the daily.`:`${o.kind}: a closed candle tested 50% and the next candle confirmed.`)+` Enter now near ${f(o.e)} (only if price is still within a pip or two of it).`:`Price came back to the zone edge at ${new Date(+(o.tFill||o.t)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`)+` Entry ${f(o.e)}, stop ${f(o.st)}, ${o.e1||o.tj?`target ${f(o.tps[0])}.`:`TP1 ${f(o.tps[0])}, TP2 ${f(o.tps[1])}, TP3 ${f(o.tps[2])}. Close ⅓ at each TP, stop to entry after TP1.`}${gradeTxt(gO)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:o.d,e:o.e,st:o.st0??o.st,tps:o.tps,t:o.t,tf:o.tFill||o.t,tag:'Entry'}))}}
+      if(!(onlyAplus()&&!(gO&&gO.a)))notify(o.ent==='close'?`${p.name}: ${gO&&gO.a?'A+ ':''}${o.d>0?'BUY':'SELL'} NOW (confirmed by 2 closed candles)`:`${p.name}: ${o.d>0?'BUY':'SELL'} LIMIT FILLED (${o.kind||'IFVG'})`,(o.ent==='close'?(o.e1?`FVG edge retest: a closed 5-minute candle touched the edge of the ${o.kind} and closed back out, in London/New York hours, outside the usual news times. One target at 1× the risk: close it all there.`:o.t2s?`Sweep → ${o.kind}: the ${o.t2sw?o.t2sw.name:'liquidity'} was swept, a closed candle retested the FVG edge and the next candle confirmed, with the daily.`:`${o.kind}: a closed candle tested 50% and the next candle confirmed.`)+` Enter now near ${f(o.e)} (only if price is still within a pip or two of it).`:`Price came back to the zone edge at ${new Date(+(o.tFill||o.t)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`)+` Entry ${f(o.e)}, stop ${f(o.st)}, ${o.e1||o.tj?`target ${f(o.tps[0])}.`:`TP1 ${f(o.tps[0])}, TP2 ${f(o.tps[1])}, TP3 ${f(o.tps[2])}. Close ⅓ at each TP, stop to entry after TP1.`}${gradeTxt(gO)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:o.d,e:o.e,st:o.st0??o.st,tps:o.tps,t:o.t,tf:o.tFill||o.t,tag:'Entry'}))}}
     // RESULT: a trade the desk took has finished (shown in Rewind too).
     for(const h of T.S.hist)if(Date.now()-h.te<45*60000){const id='R|'+k+'|'+h.t;if(!sentSig[id]){sentSig[id]=Date.now();ch=true;const x={...h,k};
-      notify(`${p.name} ${h.d>0?'buy':'sell'} closed: ${rwOutcome(x)}, ${h.r>0?'+':''}${h.r.toFixed(2)}R`,`Entry ${f(h.e)}, exit ${f(h.x)} (${((h.x-h.e)*h.d/p.pip).toFixed(1)} pips). Result after costs ${h.r>0?'+':''}${h.r.toFixed(2)}R. Replay it in the Rewind tab.`,k,false,pingCard(k,{...h,tag:'Result'}))}}
+      if(!onlyAplus()||(gradeOf(k,h.t,h.d)||{}).a)notify(`${p.name} ${h.d>0?'buy':'sell'} closed: ${rwOutcome(x)}, ${h.r>0?'+':''}${h.r.toFixed(2)}R`,`Entry ${f(h.e)}, exit ${f(h.x)} (${((h.x-h.e)*h.d/p.pip).toFixed(1)} pips). Result after costs ${h.r>0?'+':''}${h.r.toFixed(2)}R. Replay it in the Rewind tab.`,k,false,pingCard(k,{...h,tag:'Result'}))}}
     // GET READY: live price has reached the IFVG; the entry confirms only if this 5-minute candle closes back out
     const px=livePx(k);
     for(const z of (T.act||[]))if(!o&&z&&px!=null&&isFinite(z.showBot)){const inZ=z.d<0?px>=z.showBot:px<=z.showTop,id='z|'+k+'|'+z.tInv;
-      if(inZ&&!sentSig[id]){sentSig[id]=Date.now();ch=true;const nx=new Date(Math.ceil(Date.now()/300000)*300000);
+      if(inZ&&!sentSig[id]&&!onlyAplus()){sentSig[id]=Date.now();ch=true;const nx=new Date(Math.ceil(Date.now()/300000)*300000);
         notify(`Get ready: ${p.name} is in the ${z.d>0?'buy':'sell'} ${zn(z)}`,`Price ${f(px)} is inside the 15-minute ${zn(z)} ${f(z.showBot)}–${f(z.showTop)}. Not an entry yet: it is confirmed only if the 5-minute candle closes back ${z.d>0?'above '+f(z.showTop):'below '+f(z.showBot)} at ${nx.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} and the NEXT candle confirms it; then a limit order goes back at the zone edge.${gbp}`,k,false)}}
   }
   if(ch){for(const id in sentSig)if(Date.now()-sentSig[id]>3*86400000)delete sentSig[id];store.set('sentSig',sentSig)}  if(!alertsOn)return;
@@ -1469,7 +1481,7 @@ function alertTick(){
   for(const e of events()){
     if(e.impact!=='High'||!['USD','EUR','GBP','JPY'].includes(e.country))continue;
     const d=e.t-now,id=e.date+'|'+e.country+'|'+e.title;
-    if(d>0&&d<=30*60000&&!sent[id]){sent[id]=1;notify(`High-impact news in ${Math.round(d/60000)} min`,`${e.country} ${e.title}. Avoid opening ${e.country==='USD'?'any USD pair':e.country} trades around it.`)}
+    if(d>0&&d<=30*60000&&!sent[id]&&!onlyAplus()){sent[id]=1;notify(`High-impact news in ${Math.round(d/60000)} min`,`${e.country} ${e.title}. Avoid opening ${e.country==='USD'?'any USD pair':e.country} trades around it.`)}
   }
   store.set('sentNews',sent);
 }
@@ -1710,7 +1722,7 @@ function renderBoard(){
   const $f=v=>`<span class="${v>0?'ok':v<0?'bad':''}">${v<0?'−':v>0?'+':''}$${Math.abs(v).toFixed(2)}</span>`;
   $('board').tBodies[0].innerHTML=rows.map((r,i)=>`<tr${r.name==='You'?' style="font-weight:600"':''}><td>${i+1}</td><td>${esc(r.name)}${r.bot?' <small class="note">(rule)</small>':''}</td><td class="n">${r.n}</td><td class="n">${r.w} / ${r.l}</td><td class="n">${$f(r.closed)}</td><td class="n">${r.open==null?'–':$f(r.open)}</td><td class="n"><strong>${$f(r.total)}</strong></td></tr>`).join('')||'<tr><td colspan="7">Loading live prices…</td></tr>';
   log.sort((x,y)=>y.t-x.t);
-  $('boardLog').tBodies[0].innerHTML=log.map(l=>`<tr><td class="t">${esc(l.t.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</td><td>${esc(l.who)}</td><td>${l.dir>0?'Buy':'Sell'} ${esc(p.name)}</td><td class="t">${(+l.e).toFixed(dg)} → ${l.x==null?'open':(+l.x).toFixed(dg)}</td><td class="n">${$f(l.res)}${l.rt?' <small>('+esc(l.rt)+')</small>':''}${l.open?' <small>open</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">No trades yet today on this pair.</td></tr>';
+  $('boardLog').tBodies[0].innerHTML=log.map(l=>`<tr><td class="t">${esc(new Date(l.t).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))}</td><td>${esc(l.who)}</td><td>${l.dir>0?'Buy':'Sell'} ${esc(p.name)}</td><td class="t">${(+l.e).toFixed(dg)} → ${l.x==null?'open':(+l.x).toFixed(dg)}</td><td class="n">${$f(l.res)}${l.rt?' <small>('+esc(l.rt)+')</small>':''}${l.open?' <small>open</small>':''}</td></tr>`).join('')||'<tr><td colspan="5">No trades yet today on this pair.</td></tr>';
 }
 function renderMine(){
   store.set('mine',mine);
@@ -1743,11 +1755,10 @@ $('cdSel').addEventListener('change',()=>{if(ruleOf(pair)!=='td')store.set('cd',
 $('bal').value=store.get('bal',1000);$('risk').value=store.get('risk',0.5);
 $('sessSel').value=useSessOn()?'1':'0';
 $('sessSel').addEventListener('change',()=>{store.set('sessOnly',$('sessSel').value==='1');for(const k in bars){try{ana[k]=analyze(bars[k],k)}catch(e){}}render()});
-showView(view);choose(pair);renderMine();alertState();refreshAll();connectWS();
+showView(view);choose(pair);renderMine();alertState();warmStart().then(refreshAll,refreshAll);connectWS();if(DATA_BASE)reloadCal();
 /* ---------- Rewind: every trade the live rules took on the loaded candles, replayable candle by candle ---------- */
 // The same code that gives the live entries rebuilds each past trade from the closed 5-minute candles (about the last 60 days), so
 // what you see here is exactly what the desk would have told you, with the result after costs.
-const RW={pair:'all',open:null,step:null,play:null};
 const rwPip=k=>PAIRS[k].pip;
 function rwIdx(b,t){let lo=0,hi=b.length-1,r=b.length-1;while(lo<=hi){const m=(lo+hi)>>1;if(+b[m].t>=t){r=m;hi=m-1}else lo=m+1}return r}
 function rwTrades(){const out=[];
@@ -1799,7 +1810,7 @@ function renderRewind(){const box=$('rwBody');if(!box)return;const all=rwTrades(
       <span class="rwdir ${x.d>0?'buy':'sell'}">${x.d>0?'BUY':'SELL'}</span><span class="rwpair">${p.name}</span><span class="rwtime">${new Date(x.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span>
       <span class="rwkind">${esc(x.kind||'FVG')}</span><span class="rwres">${x.r==null?'Live':f2(x.r)}</span></button>
       ${open?`<div class="rwbody"><div class="rwchart" id="rwChart">${rwSvg(x,RW.step)}</div>
-      <div class="rwctl"><button type="button" data-play="${id}">${RW.play?'⏸ Pause':'▶ Replay'}</button><input type="range" id="rwStep" min="1" max="${(()=>{const b=mtf[x.k].m5,i0=Math.max(0,rwIdx(b,x.t)-20),ie=x.te?rwIdx(b,x.te):b.length-1;return Math.min(b.length-1,ie+12)-i0+1})()}" value="${RW.step??9999}" aria-label="Replay position"><span class="note" id="rwWhen"></span></div>
+      <div class="rwctl"><button type="button" data-play="${id}">${RW.play?'⏸ Pause':'▶ Replay'}</button><input type="range" id="rwStep" min="1" max="${(()=>{const b=(mtf[x.k]&&mtf[x.k].m5)||[];if(!b.length)return 1;const i0=Math.max(0,rwIdx(b,x.t)-20),ie=x.te?rwIdx(b,x.te):b.length-1;return Math.min(b.length-1,ie+12)-i0+1})()}" value="${RW.step??9999}" aria-label="Replay position"><span class="note" id="rwWhen"></span></div>
       <div class="rwlv"><div><span>Entry</span><b>${(+x.e).toFixed(dg)}</b></div><div><span>Stop</span><b>${(+x.st).toFixed(dg)}</b></div>${(x.tps||[]).map((v,i)=>`<div><span>TP${i+1}</span><b>${(+v).toFixed(dg)}</b></div>`).join('')}</div>
       <p class="note">Signal ${hm(x.t)}${x.te?` · closed ${hm(x.te)} (${Math.round((x.te-(x.tf||x.t))/60000)} min)`:''} · ${esc(rwOutcome(x))}${pips!=null?` · ${pips>0?'+':''}${pips.toFixed(1)} pips on the exit price`:''}. Result after costs: ${x.r==null?'still running':f2(x.r)}. Risk ${(Math.abs(x.e-x.st)/p.pip).toFixed(1)} pips.</p></div>`:''}</article>`}
   box.innerHTML=`<div class="rwchips" role="group" aria-label="Pair">${chips}</div>
@@ -1809,7 +1820,7 @@ function renderRewind(){const box=$('rwBody');if(!box)return;const all=rwTrades(
    <div><h3 class="h3">Signal hour (your time)</h3>${hourBars}<p class="note">Bar height = number of trades; green part = share won.</p></div></div>`:'<p class="note">No finished trades in the loaded candles yet.</p>'}
    <p class="note">The "95% range" is how far the real win rate could be from this sample: with few trades it is wide, so treat it as the honest answer.</p>
    ${byDay||'<p class="note">No trades yet.</p>'}`;
-  const sl=$('rwStep');if(sl){const upd=()=>{RW.step=+sl.value;const x=L.find(t=>t.k+t.t===RW.open);if(x){$('rwChart').innerHTML=rwSvg(x,RW.step);const b=mtf[x.k].m5,i=Math.max(0,rwIdx(b,x.t)-20)+RW.step-1;$('rwWhen').textContent=b[i]?new Date(+b[i].t+300000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'}):''}};sl.oninput=upd;if(RW.step!=null)upd()}
+  const sl=$('rwStep');if(sl){const upd=()=>{RW.step=+sl.value;const x=L.find(t=>t.k+t.t===RW.open);if(x){$('rwChart').innerHTML=rwSvg(x,RW.step);const b=(mtf[x.k]&&mtf[x.k].m5)||[],i=Math.max(0,rwIdx(b,x.t)-20)+RW.step-1;$('rwWhen').textContent=b[i]?new Date(+b[i].t+300000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'}):''}};sl.oninput=upd;if(RW.step!=null)upd()}
 }
 // Discord picture card: the pinger draws this card on the page and attaches a screenshot of it to the ping, with the levels as fields.
 function pingCard(k,x){const p=PAIRS[k],f=v=>isFinite(v)?(+v).toFixed(p.dg):'–',risk=Math.abs(x.e-x.st)/p.pip;

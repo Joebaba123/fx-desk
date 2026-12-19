@@ -344,9 +344,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
         <p class="note" id="alertState"></p>
         <label for="watchSel">Watch for signals on</label>
         <select id="watchSel"><option value="current">The pair on screen</option><option value="all">All 3 pairs</option></select>
-        <label for="gradeSel">Alert me for</label>
-        <select id="gradeSel"><option value="all">Every setup (A+ and standard)</option><option value="a">Only A+ setups (daily and 4-hour trends agree)</option></select>
-        <p class="note">A+ = the daily and 4-hour trends both point the trade's way. In the 60-day replay A+ won 23 of 25 trades, standard won 34 of 53. A+ only means far fewer alerts (about 2 a week).</p>
+        <p class="note">The desk only takes A+ setups: the daily and 4-hour trends both point the trade's way. In the 60-day replay (Oct 22 to Dec 18) A+ won 22 of 28 trades (+0.59R each); the standard setups it no longer takes won 57% (+0.11R each). That is about 3 trades a week over the 3 pairs. You get a heads-up when price reaches an A+ FVG, then the entry.</p>
       </section>
       <section class="card">
         <h2 class="h3">Settings</h2>
@@ -462,11 +460,15 @@ function trimWicks(a){const rg=a.map(x=>x.h-x.l).sort((x,y)=>x-y),med=rg[rg.leng
 async function fetchBars(k,min){return trimWicks(await fetchRaw(k,min))}
 // USD/JPY and NZD/USD candles from the repository's "data" branch (Yahoo Finance, refreshed every 5 minutes by the pinger).
 const GH_DATA='https://raw.githubusercontent.com/Joebaba123/fx-desk/data/',ghCache={};
-async function ghData(k){const c=ghCache[k];if(c&&Date.now()-c.got<60000)return c.j;
-  const j=await (await fetch(GH_DATA+k+'.json?t='+Math.floor(Date.now()/60000))).json();ghCache[k]={j,got:Date.now()};return j}
+// Background mode (the GitHub pinger): candles come straight from Yahoo Finance through the pinger (window.fxBars), with no wait for
+// the "data" branch. EUR/USD and GBP/USD use them too whenever Kraken fails or lags (botY: for 30 minutes, then Kraken is tried again).
+const botY={},isBotY=()=>/[?&]bot=1/.test(location.search)&&typeof window.fxBars==='function';
+const botLog=m=>{if(/[?&]bot=1/.test(location.search))try{console.log('[bot] '+m)}catch(e){}};
+async function ghData(k){const c=ghCache[k],y=isBotY();if(c&&Date.now()-c.got<(y?15000:60000))return c.j;
+  const j=y?JSON.parse(await window.fxBars(k)):await (await fetch(GH_DATA+k+'.json?t='+Math.floor(Date.now()/60000))).json();ghCache[k]={j,got:Date.now()};return j}
 function aggBars(b,min){const ms=min*60000,out=[];for(const x of b){const t=Math.floor(+x.t/ms)*ms,l=out[out.length-1];if(l&&+l.t===t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c}else out.push({t:new Date(t),o:x.o,h:x.h,l:x.l,c:x.c,v:0})}return out}
 async function fetchRaw(k,min){
-  if(PAIRS[k].gh){const j=await ghData(k),A=j[{5:'5m',15:'15m',60:'60m',240:'60m',1440:'1d'}[min]];if(!A||!A.t.length)throw new Error('No data yet');
+  if(PAIRS[k].gh||isBotY()&&Date.now()-(botY[k]||0)<30*60000){const j=await ghData(k),A=j[{5:'5m',15:'15m',60:'60m',240:'60m',1440:'1d'}[min]];if(!A||!A.t.length)throw new Error('No data yet');
     const age=Date.now()/1000-j.at;if(age>30*60&&!fxClosed(new Date()))throw new Error(`${PAIRS[k].name} candles are ${Math.round(age/60)} minutes old: the GitHub "Phone pings" job that publishes them seems to be stopped.`);
     const seen=new Map();A.t.forEach((t,i)=>seen.set(t,{t:new Date(t*1000),o:A.o[i],h:A.h[i],l:A.l[i],c:A.c[i],v:0})); // one candle per time
     let b=[...seen.values()].sort((p,q)=>p.t-q.t).filter(x=>!fxClosed(x.t));
@@ -483,12 +485,16 @@ async function fetchRaw(k,min){
       if(j.code!=='0'||!j.data.length)throw new Error('okx');const z=basis.XAUUSD||0;return j.data.map(x=>({t:new Date(+x[0]),o:+x[1]+z,h:+x[2]+z,l:+x[3]+z,c:+x[4]+z,v:+x[5]})).reverse().filter(keep);
     }catch(e){goldSrc=goldSrc==='bybit'?'okx':'kraken';connectGold();return fetchRaw(k,min)}
   }
-  const r=await fetch(`https://api.kraken.com/0/public/OHLC?pair=${PAIRS[k].kr}&interval=${min}`);
-  const j=await r.json();
-  if(j.error&&j.error.length)throw new Error('Price feed: '+j.error.join(', '));
-  const key=Object.keys(j.result).find(x=>x!=='last');
-  const z=basis[k]||0;
-  return j.result[key].map(x=>({t:new Date(x[0]*1000),o:+x[1]+z,h:+x[2]+z,l:+x[3]+z,c:+x[4]+z,v:+x[6]})).filter(keep);
+  let out;
+  try{const r=await fetch(`https://api.kraken.com/0/public/OHLC?pair=${PAIRS[k].kr}&interval=${min}`);
+    const j=await r.json();
+    if(j.error&&j.error.length)throw new Error('Price feed: '+j.error.join(', '));
+    const key=Object.keys(j.result).find(x=>x!=='last');
+    const z=basis[k]||0;
+    out=j.result[key].map(x=>({t:new Date(x[0]*1000),o:+x[1]+z,h:+x[2]+z,l:+x[3]+z,c:+x[4]+z,v:+x[6]})).filter(keep);
+    const lt=out.length?+out[out.length-1].t:0;if(min<1440&&!fxClosed(new Date())&&Date.now()-lt>min*60000+15*60000)throw new Error('last candle '+Math.round((Date.now()-lt)/60000)+' min old');
+  }catch(e){if(isBotY()){botY[k]=Date.now();botLog('Kraken '+k+' '+min+'m failed ('+e.message+'): using Yahoo for 30 min');return fetchRaw(k,min)}throw e}
+  return out;
 }
 const candles=k=>fetchBars(k,TFM[$('tf').value]);
 // Kraken's EUR/USD and GBP/USD markets drift a few pips away from the interbank price (measured 6–8 pips below OANDA).
@@ -884,15 +890,19 @@ function tjStruct(X){const n=X.length,tr=new Array(n).fill(0),sh=new Array(n).fi
     if(H&&H.bk===1e9&&b.c>H.lv){H.bk=i;t=1}if(L&&L.bk===1e9&&b.c<L.lv){L.bk=i;t=-1}tr[i]=t;sh[i]=H;sl[i]=L}return {tr,sh,sl}}
 const tjFt=(c2,x,d)=>{if(d>0&&c2.c>c2.o){if(x.c>c2.h)return 2;if(x.c>c2.c)return 1;if(x.c<x.o&&x.c<c2.c&&x.c>c2.o)return 3}if(d<0&&c2.c<c2.o){if(x.c<c2.l)return 2;if(x.c<c2.c)return 1;if(x.c>x.o&&x.c>c2.c&&x.c<c2.o)return 3}return 0};
 // Trend agreement grade ("set and forget" idea): A+ when the daily AND 4-hour structure trends (last closed candles) point the trade's way.
-// Replay of the desk's own trades (60 days, 3 pairs): A+ 25 trades, 23 won (+0.89R each); the rest 53 trades, 34 won (+0.30R each).
+// Replay of the desk's own trades (Oct 22 to Dec 18, 3 pairs): A+ 28 trades, 22 won (+0.59R each); the rest 61 trades, 57% won
+// (+0.11R each). So the desk now takes ONLY A+ setups (topDown skips the rest; same 28 trades, a standard one never blocked an A+).
+// Tested and not added (ICT video): order blocks (+BOS, A+, session) 62% +0.09R; power of three (Asia range sweep) ~50%, about break-even;
+// FVG made by a BOS candle (fewer trades, less profit); no level within 0.5R/1R ahead (worse); FVG at least 1 avg 15m candle (2 trades fewer: noise).
 const gradeC=new WeakMap();
-function gradeOf(k,t,d){const M=mtf[k];if(!M||!M.d||!M.h1||M.h1.length<30)return null;let c=gradeC.get(M);const nn=M.h1.length*1000+M.d.length;
+function gradeOf(k,t,d){return gradeM(mtf[k],t,d)}
+function gradeM(M,t,d){if(!M||!M.d||!M.h1||M.h1.length<30)return null;let c=gradeC.get(M);const nn=M.h1.length*1000+M.d.length;
   if(!c||c.n!==nn){const h4=[];let cur=null,key=null;for(const x of M.h1){const kk=Math.floor(+x.t/14400000);if(kk!==key){if(cur)h4.push(cur);key=kk;cur={t:kk*14400000,o:x.o,h:x.h,l:x.l,c:x.c}}else{cur.h=Math.max(cur.h,x.h);cur.l=Math.min(cur.l,x.l);cur.c=x.c}}if(cur)h4.push(cur);
     c={n:nn,h4,S4:tjStruct(h4).tr,D:tjStruct(M.d).tr};gradeC.set(M,c)}
   const at=(X,dur,tr)=>{for(let i=X.length-1;i>=0;i--)if(+X[i].t+dur<=+t+300000)return tr[i];return 0};
   const a4=at(c.h4,14400000,c.S4)===d,ad=at(M.d,86400000,c.D)===d;return {a:a4&&ad,a4,ad}}
-const gradeTxt=g=>!g?'':g.a?' A+ setup: the daily and 4-hour trends both agree (in the replay 23 of 25 of these won).':` Standard setup: ${g.ad?'the 4-hour':g.a4?'the daily':'the daily and 4-hour'} trend${g.ad||g.a4?' does':'s do'} not agree (in the replay 34 of 53 of these won). Consider a smaller size.`;
-const onlyAplus=()=>/[?&]aplus=1/.test(location.search)||($('gradeSel')&&$('gradeSel').value==='a');
+const gradeTxt=g=>' A+ setup: the daily and 4-hour trends both agree (in the replay 22 of 28 of these won).';
+const onlyAplus=()=>true; // the desk only takes A+ setups
 function tjrScan(M,k){const b5=M.m5,n=b5.length,L=n-1,pip=PAIRS[k].pip,cost=COST[k],out=[];if(!M.h1||M.h1.length<30||n<60)return out;
   const T=b=>+b.t,h4=[];{let cur=null,key=null;for(const x of M.h1){const kk=Math.floor(T(x)/14400000);if(kk!==key){if(cur)h4.push(cur);key=kk;cur={t:kk*14400000,o:x.o,h:x.h,l:x.l,c:x.c}}else{cur.h=Math.max(cur.h,x.h);cur.l=Math.min(cur.l,x.l);cur.c=x.c}}if(cur)h4.push(cur)}
   const S4=tjStruct(h4),S5=tjStruct(b5),P=[],h1=M.h1;
@@ -966,7 +976,7 @@ function topDown(M,k){
     ev.sort((p,q)=>p.j-q.j)}
   let tr=0,w=0,tot=0,open=null,pending=null,runner=null,busy=-1,missed=null;const rs=[],hist=[];
   let waitC=null;
-  for(const v of ev){let {z,j}=v;const t1=!!v.t1,t2s=!!v.t2s,e1=!!v.e1,tj=!!v.tj,W=tj?48:6;let liqWhy='';if(j<=busy)continue;
+  for(const v of ev){let {z,j}=v;const t1=!!v.t1,t2s=!!v.t2s,e1=!!v.e1,tj=!!v.tj,W=tj?48:6;let liqWhy='';if(j<=busy)continue;{const g=gradeM(M,+b5[j].t,z.d);if(!g||!g.a)continue} // A+ only: daily and 4-hour trends agree
     // lab37: on the edge-retest setup, London + New York hours only (02:00-12:00 New York) and no entry in the usual news-release windows.
     if(e1&&RC.sess){const x=ny(new Date(+b5[j].t)),hm=x.h*60+x.m;if(x.h<2||x.h>=12||NEWS_WIN.some(([a,b])=>hm>=a&&hm<b))continue}const c=ctx(+b5[j].t+300000);if(c.di<5)continue;
     if(RC.watch&&!t2s)continue;const sw=t1||t2s||e1||tj?null:z.sw||null,ent=tj||sw?'limit':t2s||e1?'close':t1?(RC.t1ent||'limit'):RC.entry;
@@ -1453,6 +1463,10 @@ function alertState(){
   $('pingBtn').textContent=alertsOn?'🔔 Pinging you: all 3 pairs (tap to stop)':'🔔 Ping me on entries: all 3 pairs';$('pingBtn').parentNode.classList.toggle('on',alertsOn);
   $('pingState').textContent=!alertsOn?'Off. Turn on to get a ping when any of the three pairs has an entry.':(perm==='granted'?'On, with pop-up notifications.':'On, sound and banner only: allow notifications for this site to get pop-ups.')+' Keep this page open (another tab is fine).';
 }
+// For the pinger's public status file (data branch, status.json): what the background page sees for each pair.
+if(BOT)window.fxBotState=()=>{try{return JSON.stringify(Object.keys(PAIRS).map(k=>{const M=mtf[k],b=M&&M.m5,a=ana[k],T=a&&a.TD,g=d=>!!(gradeOf(k,Date.now()-300000,d)||{}).a;
+  return {k,last5m:b&&b.length?new Date(+b[b.length-1].t).toISOString().slice(5,16):null,feed:PAIRS[k].gh||Date.now()-(botY[k]||0)<30*60000?'yahoo':'kraken',ready:!!T,err:a&&a.err||null,
+    open:T&&T.S.open?(T.S.open.d>0?'buy':'sell'):null,pending:!!(T&&T.pending),aplusNow:g(1)?'buy':g(-1)?'sell':'none',fvgs:T&&T.fl?T.fl.length:0}}))}catch(e){return '[]'}};
 function alertTick(){
   const now=new Date();if(!alertsOn)return;
   if(BOT&&Date.now()-T_LOAD<240000&&!Object.keys(PAIRS).every(k=>ana[k]&&ana[k].TD))return; // wait for all pairs (max 4 min) instead of marking signals sent while not ready
@@ -1465,16 +1479,20 @@ function alertTick(){
     // LIMIT ORDER: the entry is confirmed; the order waits at the zone edge for 30 minutes
     const P=T.pending;if(P){const id=k+'|L|'+P.t,gP=gradeOf(k,P.t,P.d);if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
       if(!(onlyAplus()&&!(gP&&gP.a)))notify(`${p.name}: ${gP&&gP.a?'A+ ':''}PLACE ${P.d>0?'BUY':'SELL'} LIMIT ${f(P.e)}`,`Entry confirmed (${P.kind}). Don't chase the candle: ${P.d>0?'buy':'sell'} limit at ${f(P.e)}, stop ${f(P.st)}, TP1 ${f(P.tps[0])}, TP2 ${f(P.tps[1])}, TP3 ${f(P.tps[2])}. Cancel if not filled by ${new Date(P.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}. ${P.tj?'TJR setup: liquidity was swept, a 5-minute candle CLOSED past the last swing (break of structure), and the 4-hour trend agrees. The limit sits at the near edge of the FVG that move left; one target at the next liquidity pool. Only fill it between 02:00 and 12:00 New York time.':P.t1?'Type 1 FVG: the limit sits at 50% of the gap.':'Signal candle: '+P.candle+'. VWAP/EMA9 '+(P.vwOk?'agrees':'does not agree')+'.'}${gradeTxt(gP)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:P.d,e:P.e,st:P.st,tps:P.tps,t:P.t,tag:'Limit order'}))}}
-    if(o&&o.tps&&n5-o.i<=2){const id=k+'|'+o.t,gO=gradeOf(k,o.t,o.d);if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
-      if(!(onlyAplus()&&!(gO&&gO.a)))notify(o.ent==='close'?`${p.name}: ${gO&&gO.a?'A+ ':''}${o.d>0?'BUY':'SELL'} NOW (confirmed by 2 closed candles)`:`${p.name}: ${o.d>0?'BUY':'SELL'} LIMIT FILLED (${o.kind||'IFVG'})`,(o.ent==='close'?(o.e1?`FVG edge retest: a closed 5-minute candle touched the edge of the ${o.kind} and closed back out, in London/New York hours, outside the usual news times. One target at 1× the risk: close it all there.`:o.t2s?`Sweep → ${o.kind}: the ${o.t2sw?o.t2sw.name:'liquidity'} was swept, a closed candle retested the FVG edge and the next candle confirmed, with the daily.`:`${o.kind}: a closed candle tested 50% and the next candle confirmed.`)+` Enter now near ${f(o.e)} (only if price is still within a pip or two of it).`:`Price came back to the zone edge at ${new Date(+(o.tFill||o.t)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`)+` Entry ${f(o.e)}, stop ${f(o.st)}, ${o.e1||o.tj?`target ${f(o.tps[0])}.`:`TP1 ${f(o.tps[0])}, TP2 ${f(o.tps[1])}, TP3 ${f(o.tps[2])}. Close ⅓ at each TP, stop to entry after TP1.`}${gradeTxt(gO)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:o.d,e:o.e,st:o.st0??o.st,tps:o.tps,t:o.t,tf:o.tFill||o.t,tag:'Entry'}))}}
+    // Pinged up to 30 minutes (6 candles) after the entry, so a slow feed or a page reload can't swallow it; a late one says how late.
+    if(o&&o.tps&&n5-o.i<=6){const id=k+'|'+o.t,gO=gradeOf(k,o.t,o.d),late=n5-o.i>2?` (signal ${Math.round((Date.now()-(+(o.tFill||o.t)+300000))/60000)} min ago: check price is still near the entry)`:'';if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
+      if(!(onlyAplus()&&!(gO&&gO.a)))notify(o.ent==='close'?`${p.name}: ${gO&&gO.a?'A+ ':''}${o.d>0?'BUY':'SELL'} NOW${late||' (5-minute candle closed)'}`:`${p.name}: ${o.d>0?'BUY':'SELL'} LIMIT FILLED (${o.kind||'IFVG'})`,(o.ent==='close'?(o.e1?`FVG edge retest: a closed 5-minute candle touched the edge of the ${o.kind} and closed back out, in London/New York hours, outside the usual news times. One target at 1× the risk: close it all there.`:o.t2s?`Sweep → ${o.kind}: the ${o.t2sw?o.t2sw.name:'liquidity'} was swept, a closed candle retested the FVG edge and the next candle confirmed, with the daily.`:`${o.kind}: a closed candle tested 50% and the next candle confirmed.`)+` Enter now near ${f(o.e)} (only if price is still within a pip or two of it).`:`Price came back to the zone edge at ${new Date(+(o.tFill||o.t)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`)+` Entry ${f(o.e)}, stop ${f(o.st)}, ${o.e1||o.tj?`target ${f(o.tps[0])}.`:`TP1 ${f(o.tps[0])}, TP2 ${f(o.tps[1])}, TP3 ${f(o.tps[2])}. Close ⅓ at each TP, stop to entry after TP1.`}${gradeTxt(gO)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:o.d,e:o.e,st:o.st0??o.st,tps:o.tps,t:o.t,tf:o.tFill||o.t,tag:'Entry'}))}}
     // RESULT: a trade the desk took has finished (shown in Rewind too).
     for(const h of T.S.hist)if(Date.now()-h.te<45*60000){const id='R|'+k+'|'+h.t;if(!sentSig[id]){sentSig[id]=Date.now();ch=true;const x={...h,k};
       if(!onlyAplus()||(gradeOf(k,h.t,h.d)||{}).a)notify(`${p.name} ${h.d>0?'buy':'sell'} closed: ${rwOutcome(x)}, ${h.r>0?'+':''}${h.r.toFixed(2)}R`,`Entry ${f(h.e)}, exit ${f(h.x)} (${((h.x-h.e)*h.d/p.pip).toFixed(1)} pips). Result after costs ${h.r>0?'+':''}${h.r.toFixed(2)}R. Replay it in the Rewind tab.`,k,false,pingCard(k,{...h,tag:'Result'}))}}
-    // GET READY: live price has reached the IFVG; the entry confirms only if this 5-minute candle closes back out
-    const px=livePx(k);
-    for(const z of (T.act||[]))if(!o&&z&&px!=null&&isFinite(z.showBot)){const inZ=z.d<0?px>=z.showBot:px<=z.showTop,id='z|'+k+'|'+z.tInv;
-      if(inZ&&!sentSig[id]&&!onlyAplus()){sentSig[id]=Date.now();ch=true;const nx=new Date(Math.ceil(Date.now()/300000)*300000);
-        notify(`Get ready: ${p.name} is in the ${z.d>0?'buy':'sell'} ${zn(z)}`,`Price ${f(px)} is inside the 15-minute ${zn(z)} ${f(z.showBot)}–${f(z.showTop)}. Not an entry yet: it is confirmed only if the 5-minute candle closes back ${z.d>0?'above '+f(z.showTop):'below '+f(z.showBot)} at ${nx.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} and the NEXT candle confirms it; then a limit order goes back at the zone edge.${gbp}`,k,false)}}
+    // HEADS-UP (A+ only): price has reached the edge of a fresh 15-minute FVG whose direction is A+ right now, in the edge-retest hours.
+    // Not an entry yet: the entry ping follows only if this 5-minute candle closes back out of the gap.
+    const RCk=ruleCfg(k),px=livePx(k),M5=mtf[k]&&mtf[k].m5,lb=M5&&M5[M5.length-1],x0=ny(now),hm0=x0.h*60+x0.m;
+    if(RCk.e1&&!o&&!T.pending&&lb&&x0.h>=2&&x0.h<12&&!NEWS_WIN.some(([a,b])=>hm0>=a&&hm0<b))for(const z of (T.fl||[])){
+      const near=z.d>0?z.top:z.bot,hit=z.d>0?(px!=null&&px<=near)||lb.l<=near:(px!=null&&px>=near)||lb.h>=near,id='h|'+k+'|'+z.tInv;
+      if(!hit||sentSig[id]||T.S.hist.some(h=>h.d===z.d&&h.t>=z.tInv))continue;const g=gradeOf(k,Date.now()-300000,z.d);if(!g||!g.a)continue;
+      sentSig[id]=Date.now();ch=true;const nx=new Date(Math.ceil(Date.now()/300000)*300000);
+      notify(`Heads-up: ${p.name} hit the A+ ${z.d>0?'buy':'sell'} FVG`,`Price${px!=null?' '+f(px):''} has reached the 15-minute ${z.d>0?'buy':'sell'} FVG ${f(z.bot)}–${f(z.top)} (edge ${f(near)}). The daily and 4-hour trends both point ${z.d>0?'up':'down'}. NOT an entry yet: get your chart ready. If the 5-minute candle closes back ${z.d>0?'above':'below'} ${f(near)} at ${nx.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} (or a later one does), you get the ${z.d>0?'BUY':'SELL'} NOW ping with the stop and target.${news?' High-impact news is close.':''}${gbp}`,k,false);break}
   }
   if(ch){for(const id in sentSig)if(Date.now()-sentSig[id]>3*86400000)delete sentSig[id];store.set('sentSig',sentSig)}  if(!alertsOn)return;
   const sent=store.get('sentNews',{});
@@ -1747,7 +1765,7 @@ window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEW
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(b.dataset.k)});
 $('tf').addEventListener('change',()=>{store.set('tf',$('tf').value);for(const k in ana)delete ana[k];for(const k in lastSig)delete lastSig[k];for(const k in bars)delete bars[k];loadWidgets();render();refreshAll()});
 $('win').addEventListener('change',()=>{store.set('win',+$('win').value);renderCal();render()});
-$('watchSel').addEventListener('change',()=>store.set('watch',$('watchSel').value));$('gradeSel').value=store.get('grade','all');$('gradeSel').addEventListener('change',()=>store.set('grade',$('gradeSel').value));
+$('watchSel').addEventListener('change',()=>store.set('watch',$('watchSel').value));
 $('ruleSel').addEventListener('change',()=>{store.set('rule.'+pair,$('ruleSel').value);tdClock();liveLine();delete lastSig[pair];vHtml='';render();alertTick()});
 for(const id of ['bal','risk','entry','stop','tgt'])$(id).addEventListener('input',size);
 $('tf').value=store.get('tf','1h');$('cdSel').value=String(store.get('cd',TFM[$('tf').value]));

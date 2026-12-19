@@ -19,6 +19,10 @@ console.log('Setups pinged:', aplus ? 'only A+' : 'all');
 const URL = 'https://joebaba123.github.io/fx-desk/?bot=1' + (aplus ? '&aplus=1' : '') + (ntfyOk ? '#ntfy=' + topic : '');
 const END = Date.now() + 345 * 60000;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// The last 100 events (pings and whether Discord took them, feed problems, page errors), published with the candles as
+// status.json on the "data" branch, so anyone can check the bot without opening the Actions log. Never holds a secret.
+const LOG = [], STARTED = new Date().toISOString();
+function log(...a) { const s = new Date().toISOString().slice(0, 19) + 'Z ' + a.join(' '); console.log(s); LOG.push(s); if (LOG.length > 100) LOG.shift(); }
 
 // One Discord message per ping: green for buys, red for sells, grey for heads-ups and news. Retries once if Discord rate-limits.
 // With a card (entries and results), the message also carries a picture of the 5-minute candles with the entry, stop and TP
@@ -40,9 +44,9 @@ async function discord(title, body, loud, card, png) {
       else req = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) };
       const r = await fetch(hook, req);
       if (r.status === 429) { const j = await r.json().catch(() => ({})); await sleep(Math.min(10000, ((j.retry_after || 1) * 1000) + 250)); continue; }
-      if (!r.ok) console.log('Discord refused the ping: HTTP', r.status);
+      log(r.ok ? 'Discord took' : 'Discord REFUSED (HTTP ' + r.status + ')', JSON.stringify(t));
       return;
-    } catch (e) { console.log('Discord ping failed:', e.message); await sleep(2000); }
+    } catch (e) { log('Discord ping failed:', e.message, JSON.stringify(t)); await sleep(2000); }
   }
 }
 
@@ -62,6 +66,32 @@ async function yahoo(sym, iv, range) {
     out.t.push(t); out.o.push(q.open[i]); out.h.push(q.high[i]); out.l.push(q.low[i]); out.c.push(q.close[i]); });
   return out;
 }
+// Candles for the background page (window.fxBars): 5-minute candles at most 15 s old, 15-minute built from them, 1-hour every
+// 5 minutes (the newest hours rebuilt from the 5-minute ones) and daily every 30 minutes. One download at a time per pair.
+const YSYM = { EURUSD: 'EURUSD=X', GBPUSD: 'GBPUSD=X', USDJPY: 'USDJPY=X' }, yc = {};
+function aggY(A, sec) { const o = { t: [], o: [], h: [], l: [], c: [] };
+  for (let i = 0; i < A.t.length; i++) { const t = Math.floor(A.t[i] / sec) * sec, n = o.t.length - 1;
+    if (n >= 0 && o.t[n] === t) { o.h[n] = Math.max(o.h[n], A.h[i]); o.l[n] = Math.min(o.l[n], A.l[i]); o.c[n] = A.c[i]; }
+    else { o.t.push(t); o.o.push(A.o[i]); o.h.push(A.h[i]); o.l.push(A.l[i]); o.c.push(A.c[i]); } }
+  return o; }
+async function barsFor(k) {
+  const sym = YSYM[k]; if (!sym) throw new Error('no Yahoo symbol for ' + k);
+  const c = yc[k] || (yc[k] = {});
+  if (c.busy) return c.busy;
+  c.busy = (async () => {
+    const now = Date.now();
+    try {
+      if (!c.m5 || now - c.m5at > 15000) { c.m5 = await yahoo(sym, '5m', '5d'); c.m5at = now; }
+      if (!c.h1 || now - c.h1at > 300000) { c.h1 = await yahoo(sym, '60m', '1mo'); c.h1at = now; }
+      if (!c.d || now - c.dat > 1800000) { c.d = await yahoo(sym, '1d', '2y'); c.dat = now; }
+    } catch (e) { log('Yahoo', k, 'failed:', e.message); if (!c.m5 || !c.h1 || !c.d) throw e; }
+    const h5 = aggY(c.m5, 3600), first = h5.t.length ? h5.t[0] : Infinity, h1 = { t: [], o: [], h: [], l: [], c: [] };
+    for (let i = 0; i < c.h1.t.length; i++) if (c.h1.t[i] < first) for (const f of ['t', 'o', 'h', 'l', 'c']) h1[f].push(c.h1[f][i]);
+    for (const f of ['t', 'o', 'h', 'l', 'c']) h1[f].push(...h5[f]);
+    return JSON.stringify({ at: Math.floor(Date.now() / 1000), '5m': c.m5, '15m': aggY(c.m5, 900), '60m': h1, '1d': c.d });
+  })();
+  try { return await c.busy; } finally { c.busy = null; }
+}
 let dataReady = false;
 async function publishData() {
   const repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN;
@@ -78,23 +108,28 @@ async function publishData() {
       for (const [iv, range] of IV) { j[iv] = await yahoo(sym, iv, range); await sleep(500); }
       fs.writeFileSync(`${DIR}/${k}.json`, JSON.stringify(j));
     }
+    let state = null; try { state = page ? JSON.parse(await page.evaluate(() => window.fxBotState ? window.fxBotState() : '[]')) : null; } catch (e) {}
+    fs.writeFileSync(`${DIR}/status.json`, JSON.stringify({ at: new Date().toISOString(), runStarted: STARTED, aplusOnly: aplus, target: hookOk ? 'discord' : 'ntfy', pairs: state, log: LOG }, null, 1));
     sh('git checkout -q --orphan next'); sh('git add -A'); sh('git commit -q -m "candles"');
     try { sh('git branch -D data'); } catch (e) {}
     sh('git branch -m data'); sh('git push -q -f origin data');
   } catch (e) { console.log('data publish failed:', String(e.message).replace(/x-access-token:[^@]*@/g, '')); }
 }
 
+let page = null, openedAt = 0;
 (async () => {
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
     headless: 'new',
     args: ['--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
   });
-  let page = null, openedAt = 0;
+  openedAt = 0;
   const open = async () => {
     if (page) { try { await page.close(); } catch (e) {} }
     page = await browser.newPage();
-    page.on('pageerror', e => console.log('page error:', e.message));
+    page.on('pageerror', e => log('page error:', e.message));
+    page.on('console', m => { const s = m.text(); if (s.startsWith('[bot] ')) log(s.slice(6)); });
+    await page.exposeFunction('fxBars', k => barsFor(k));
     // The site calls window.fxPing(title, body, loud) for every ping; it is sent to Discord from here, so the webhook never reaches the page.
     await page.exposeFunction('fxPing', async (title, body, loud, cardJson) => {
       let card = null, png = null;
@@ -107,11 +142,12 @@ async function publishData() {
           await page.evaluate(() => { const e = document.getElementById('pingCard'); if (e) e.remove(); });
         } catch (e) { console.log('card picture failed:', e.message); }
       }
+      log('ping:', JSON.stringify(String(title)));
       await discord(title, body, loud, card, png);
     });
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
     openedAt = Date.now();
-    console.log(new Date().toISOString(), 'site opened in background mode');
+    log('site opened in background mode');
   };
   await publishData();
   await open();
@@ -134,9 +170,10 @@ async function publishData() {
     try { ok = await page.evaluate(() => !!document.getElementById('vBody') && !document.getElementById('vBody').innerText.startsWith('Loading')); } catch (e) {}
     // Reload every 2 hours to pick up site updates, or straight away if the page has died.
     if (!ok && Date.now() - openedAt > 5 * 60000 || Date.now() - openedAt > 120 * 60000) {
-      try { await open(); } catch (e) { console.log('reopen failed:', e.message); }
+      try { await open(); } catch (e) { log('reopen failed:', e.message); }
     } else if (new Date().getMinutes() % 30 === 0) {
-      console.log(new Date().toISOString(), ok ? 'alive' : 'still loading');
+      let st = ''; try { st = await page.evaluate(() => window.fxBotState ? window.fxBotState() : ''); } catch (e) {}
+      log(ok ? 'alive' : 'still loading', st);
     }
   }
   await browser.close();

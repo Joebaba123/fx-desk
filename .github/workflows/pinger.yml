@@ -19,7 +19,8 @@ permissions:
 
 concurrency:
   group: phone-pings
-  cancel-in-progress: false
+  # A manual run with "Send a test message" ticked replaces the running one at once, so the test arrives in a minute or two.
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.test == true }}
 
 jobs:
   ping:

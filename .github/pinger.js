@@ -55,7 +55,7 @@ async function discord(title, body, loud, card, png) {
 // reads them from raw.githubusercontent.com.
 const { execSync } = require('child_process');
 const fs = require('fs');
-const DATA_PAIRS = { USDJPY: 'USDJPY=X' };
+const DATA_PAIRS = { USDJPY: 'USDJPY=X', EURUSD: 'EURUSD=X', GBPUSD: 'GBPUSD=X' }; // EUR/GBP: older candles Kraken no longer has after a weekend
 const IV = [['5m', '5d'], ['15m', '5d'], ['60m', '1mo'], ['1d', '2y']];
 const DIR = '/tmp/fxdata';
 const sh = c => execSync(c, { cwd: DIR, stdio: 'pipe' });

@@ -494,6 +494,10 @@ async function fetchRaw(k,min){
     out=j.result[key].map(x=>({t:new Date(x[0]*1000),o:+x[1]+z,h:+x[2]+z,l:+x[3]+z,c:+x[4]+z,v:+x[6]})).filter(keep);
     const lt=out.length?+out[out.length-1].t:0;if(min<1440&&!fxClosed(new Date())&&Date.now()-lt>min*60000+15*60000)throw new Error('last candle '+Math.round((Date.now()-lt)/60000)+' min old');
   }catch(e){if(isBotY()){botY[k]=Date.now();botLog('Kraken '+k+' '+min+'m failed ('+e.message+'): using Yahoo for 30 min');return fetchRaw(k,min)}throw e}
+  // Kraken trades all weekend and keeps only its last 720 candles, so after a weekend its 5-minute history is about 16 weekday hours.
+  // Older candles are filled in from Yahoo (published by the pinger on the "data" branch; in background mode straight from the pinger).
+  if(min<=15&&out.length<600){try{const j=await ghData(k),A=j[min===5?'5m':'15m'],f0=out.length?+out[0].t:Infinity,old=[];
+    if(A&&A.t)A.t.forEach((t,i)=>{if(t*1000<f0)old.push({t:new Date(t*1000),o:A.o[i],h:A.h[i],l:A.l[i],c:A.c[i],v:0})});out=old.filter(keep).concat(out)}catch(e){}}
   return out;
 }
 const candles=k=>fetchBars(k,TFM[$('tf').value]);
@@ -1091,8 +1095,8 @@ function analyze(raw,k){
   const RL={};for(const r of RULES)RL[r]=st(simE(E,E.sig[r],{useSess:useSessOn(),ex:EXIT[r],ep:E.entry[r]||null}),E.trend[r],!!E.entry[r]);
   // Setups ahead only for rules not already in a trade, and only inside the chosen trading hours.
   // Top-down rule (needs all four timeframes). Its trade on the live 5m candle is "forming" until that candle closes.
-  let TD=null;if(mtf[k]&&mtf[k].d&&mtf[k].h1&&mtf[k].m15&&mtf[k].m5&&mtf[k].m5.length>200){try{TD=topDown(mtf[k],k);const o=TD.S.open;RL.td={...TD.S,trend:TD.trend,early:false,prov:false,ago:o?mtf[k].m5.length-1-o.i:0,unreal:o?(mtf[k].m5[mtf[k].m5.length-1].c-o.e)*o.d/o.risk:0,tfLabel:'5m'}}catch(e){TD=null}}
-  let VW=null;if(mtf[k]&&mtf[k].m5&&mtf[k].m5.length>200){try{VW=vwRule(mtf[k],k);const o=VW.S.open,L5=mtf[k].m5.length-1;RL.vw={...VW.S,trend:VW.trend,early:false,prov:!!o&&o.i===L5,ago:o?L5-o.i:0,unreal:o?(mtf[k].m5[L5].c-o.e)*o.d/o.risk:0,tfLabel:'5m'}}catch(e){VW=null}}
+  let TD=null;if(mtf[k]&&mtf[k].d&&mtf[k].h1&&mtf[k].m15&&mtf[k].m5&&mtf[k].m5.length>120){try{TD=topDown(mtf[k],k);const o=TD.S.open;RL.td={...TD.S,trend:TD.trend,early:false,prov:false,ago:o?mtf[k].m5.length-1-o.i:0,unreal:o?(mtf[k].m5[mtf[k].m5.length-1].c-o.e)*o.d/o.risk:0,tfLabel:'5m'}}catch(e){TD=null}}
+  let VW=null;if(mtf[k]&&mtf[k].m5&&mtf[k].m5.length>120){try{VW=vwRule(mtf[k],k);const o=VW.S.open,L5=mtf[k].m5.length-1;RL.vw={...VW.S,trend:VW.trend,early:false,prov:!!o&&o.i===L5,ago:o?L5-o.i:0,unreal:o?(mtf[k].m5[L5].c-o.e)*o.d/o.risk:0,tfLabel:'5m'}}catch(e){VW=null}}
   const ahead=[...(TD?TD.ahead:[]),...E.ahead].filter(x=>!RL[x.rule]||!RL[x.rule].open);
   return {n:E.n,RL,last:E.last,time:E.time,from:E.b[210].t,rsi:E.rsi,struct:E.struct,ma:E.ma,slope10:E.slope10,recent:E.recent,cur:E.cur,atr:E.atr,adx:E.adx,qbLv:E.qbLv,candle:E.candle,
     ahead,TD,VW,chart:{b:E.b.slice(-120),off:E.n-120,swings:E.swings.filter(s=>s.i>=E.n-120),breaks:E.breaks.filter(x=>x.i>=E.n-120),e50:Array.from(E.e50.slice(-120)),e200:Array.from(E.e200.slice(-120))}};

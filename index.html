@@ -456,7 +456,14 @@ const SRC_NAME={bybit:'Bybit XAUUSDT, corrected to spot gold every minute',okx:'
 const BYBIT_IV={5:'5',15:'15',60:'60',240:'240',1440:'D'},OKX_IV={5:'5m',15:'15m',60:'1H',240:'4H',1440:'1Dutc'};
 // Thin markets print freak spikes (Kraken's EUR/USD daily showed wicks to 1.30 and 0.98). Wicks reaching more than 4× the
 // typical candle range beyond the body are trimmed, so swings, structure and the map use real levels.
-function trimWicks(a){const rg=a.map(x=>x.h-x.l).sort((x,y)=>x-y),med=rg[rg.length>>1]||0;if(!med)return a;return a.map(x=>{const top=Math.max(x.o,x.c),bot=Math.min(x.o,x.c);return {...x,h:Math.min(x.h,top+4*med),l:Math.max(x.l,bot-4*med)}})}
+function trimWicks(a){const rg=a.map(x=>x.h-x.l).sort((x,y)=>x-y),med=rg[rg.length>>1]||0;if(!med)return a;
+  const b=a.map(x=>{const top=Math.max(x.o,x.c),bot=Math.min(x.o,x.c);return {...x,h:Math.min(x.h,top+4*med),l:Math.max(x.l,bot-4*med)}});
+  // Bad ticks: a lone print far from the market (Kraken GBP/USD, 21 Dec 13:20 UTC: a wick to 1.29622 between candles topping at 1.2785)
+  // filled a sell limit that the real price never reached, and the trade was stopped out. A wick that sticks out more than 2 typical
+  // candle ranges past the candles on BOTH sides is cut back to them; the newest candle (no candle after it yet) only past 3 ranges.
+  for(let i=1;i<b.length;i++){const x=b[i],p=b[i-1],nx=b[i+1],top=Math.max(x.o,x.c),bot=Math.min(x.o,x.c),lim=nx?2*med:3*med;
+    const H=Math.max(top,p.h,nx?nx.h:-Infinity),L=Math.min(bot,p.l,nx?nx.l:Infinity);if(x.h-H>lim)x.h=H;if(L-x.l>lim)x.l=L}
+  return b}
 async function fetchBars(k,min){return trimWicks(await fetchRaw(k,min))}
 // USD/JPY and NZD/USD candles from the repository's "data" branch (Yahoo Finance, refreshed every 5 minutes by the pinger).
 const GH_DATA='https://raw.githubusercontent.com/Joebaba123/fx-desk/data/',ghCache={};
@@ -1487,7 +1494,7 @@ function alertTick(){
     if(o&&o.tps&&n5-o.i<=6){const id=k+'|'+o.t,gO=gradeOf(k,o.t,o.d),late=n5-o.i>2?` (signal ${Math.round((Date.now()-(+(o.tFill||o.t)+300000))/60000)} min ago: check price is still near the entry)`:'';if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
       if(!(onlyAplus()&&!(gO&&gO.a)))notify(o.ent==='close'?`${p.name}: ${gO&&gO.a?'A+ ':''}${o.d>0?'BUY':'SELL'} NOW${late||' (5-minute candle closed)'}`:`${p.name}: ${o.d>0?'BUY':'SELL'} LIMIT FILLED (${o.kind||'IFVG'})`,(o.ent==='close'?(o.e1?`FVG edge retest: a closed 5-minute candle touched the edge of the ${o.kind} and closed back out, in London/New York hours, outside the usual news times. One target at 1× the risk: close it all there.`:o.t2s?`Sweep → ${o.kind}: the ${o.t2sw?o.t2sw.name:'liquidity'} was swept, a closed candle retested the FVG edge and the next candle confirmed, with the daily.`:`${o.kind}: a closed candle tested 50% and the next candle confirmed.`)+` Enter now near ${f(o.e)} (only if price is still within a pip or two of it).`:`Price came back to the zone edge at ${new Date(+(o.tFill||o.t)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`)+` Entry ${f(o.e)}, stop ${f(o.st)}, ${o.e1||o.tj?`target ${f(o.tps[0])}.`:`TP1 ${f(o.tps[0])}, TP2 ${f(o.tps[1])}, TP3 ${f(o.tps[2])}. Close ⅓ at each TP, stop to entry after TP1.`}${gradeTxt(gO)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:o.d,e:o.e,st:o.st0??o.st,tps:o.tps,t:o.t,tf:o.tFill||o.t,tag:'Entry'}))}}
     // RESULT: a trade the desk took has finished (shown in Rewind too).
-    for(const h of T.S.hist)if(Date.now()-h.te<45*60000){const id='R|'+k+'|'+h.t;if(!sentSig[id]){sentSig[id]=Date.now();ch=true;const x={...h,k};
+    for(const h of T.S.hist)if(Date.now()-h.te<45*60000){const id='R|'+k+'|'+h.t;if(!sentSig[id]){sentSig[id]=Date.now();ch=true;const x={...h,k,state:'done'};
       if(!onlyAplus()||(gradeOf(k,h.t,h.d)||{}).a)notify(`${p.name} ${h.d>0?'buy':'sell'} closed: ${rwOutcome(x)}, ${h.r>0?'+':''}${h.r.toFixed(2)}R`,`Entry ${f(h.e)}, exit ${f(h.x)} (${((h.x-h.e)*h.d/p.pip).toFixed(1)} pips). Result after costs ${h.r>0?'+':''}${h.r.toFixed(2)}R. Replay it in the Rewind tab.`,k,false,pingCard(k,{...h,tag:'Result'}))}}
     // HEADS-UP (A+ only): price has reached the edge of a fresh 15-minute FVG whose direction is A+ right now, in the edge-retest hours.
     // Not an entry yet: the entry ping follows only if this 5-minute candle closes back out of the gap.
@@ -1804,7 +1811,7 @@ function rwSvg(x,upto){const b=mtf[x.k]&&mtf[x.k].m5;if(!b)return '';const i0=Ma
   if(iex>=0&&iex<show&&isFinite(x.x))s+=`<circle cx="${(padL+cw*(iex+0.5)).toFixed(1)}" cy="${y(x.x)}" r="5" fill="${x.r>0?'var(--go)':'var(--red)'}" stroke="var(--card)" stroke-width="2"><title>Exit</title></circle>`;
   return s+'</svg>'}
 function rwOutcome(x){if(x.state!=='done')return x.state==='runner'?`Running · TP1 hit, stop at entry`:`Open now`;
-  const tp=x.done||0;return x.r>0?(tp>=3?'All 3 TPs hit':tp>=1?`TP${tp} hit, rest closed ${tp===1?'at entry':''}`.trim():'Closed in profit after a day'):tp>=1?'TP1 hit, then back to entry':x.r===0?'Closed flat':'Stopped out'}
+  const tp=x.done||0;if(x.e1||x.tj)return x.r>0?'Target hit':'Stopped out';return x.r>0?(tp>=3?'All 3 TPs hit':tp>=1?`TP${tp} hit, rest closed ${tp===1?'at entry':''}`.trim():'Closed in profit after a day'):tp>=1?'TP1 hit, then back to entry':x.r===0?'Closed flat':'Stopped out'}
 function rwStats(L){const n=L.length;if(!n)return null;const w=L.filter(x=>x.r>0).length,tot=L.reduce((p,x)=>p+x.r,0);
   let pk=0,dd=0,eq=0,cw=0,cl=0,bw=0,bl=0;for(const x of [...L].sort((p,q)=>p.t-q.t)){eq+=x.r;pk=Math.max(pk,eq);dd=Math.min(dd,eq-pk);if(x.r>0){cw++;cl=0}else{cl++;cw=0}bw=Math.max(bw,cw);bl=Math.max(bl,cl)}
   const gw=L.filter(x=>x.r>0).reduce((p,x)=>p+x.r,0),gl=-L.filter(x=>x.r<=0).reduce((p,x)=>p+x.r,0),S=summary(L.map(x=>x.r));

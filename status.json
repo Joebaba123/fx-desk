@@ -1,0 +1,44 @@
+{
+ "at": "2026-12-26T21:26:15.636Z",
+ "runStarted": "2026-12-26T21:11:43.279Z",
+ "aplusOnly": true,
+ "target": "discord",
+ "pairs": [
+  {
+   "k": "EURUSD",
+   "last5m": "12-25T21:55",
+   "feed": "kraken",
+   "ready": true,
+   "err": null,
+   "open": null,
+   "pending": false,
+   "aplusNow": "sell",
+   "fvgs": 2
+  },
+  {
+   "k": "GBPUSD",
+   "last5m": "12-25T21:55",
+   "feed": "kraken",
+   "ready": true,
+   "err": null,
+   "open": null,
+   "pending": false,
+   "aplusNow": "none",
+   "fvgs": 1
+  },
+  {
+   "k": "USDJPY",
+   "last5m": "12-25T08:15",
+   "feed": "yahoo",
+   "ready": true,
+   "err": null,
+   "open": null,
+   "pending": false,
+   "aplusNow": "buy",
+   "fvgs": 1
+  }
+ ],
+ "log": [
+  "2026-12-26T21:11:52Z site opened in background mode"
+ ]
+}

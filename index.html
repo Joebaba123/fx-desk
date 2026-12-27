@@ -551,15 +551,27 @@ async function pollOanda(){
   const req=async(m,tk)=>{try{return (await (await fetch(`https://scanner.tradingview.com/${m}/scan`,{method:'POST',body:JSON.stringify({symbols:{tickers:tk},columns:cols})})).json()).data||[]}catch(e){return []}};
   const [fx,cf]=await Promise.all([req('forex',Object.keys(PAIRS).map(k=>'OANDA:'+k)),Promise.resolve([])]),now=Date.now();
   for(const r of [...fx,...cf]){const k=(r.s||'').replace('OANDA:',''),d=r.d;if(!oa[k]||!d||!(d[0]>0))continue;
-    for(const [m,i] of [[5,1],[15,5]]){const t0=Math.floor(now/(m*60000))*m*60000;if(now-t0<20000||!(d[i+1]>0)||!(d[i+2]>0))continue; // the first 20 s may still show the last candle
+    for(const [m,i] of [[5,1],[15,5]]){const t0=Math.floor(now/(m*60000))*m*60000;if(now-t0<20000||fxClosed(new Date(t0))||!(d[i+1]>0)||!(d[i+2]>0))continue; // the first 20 s may still show the last candle
       oa[k][m+':'+t0]={o:d[i],h:d[i+1],l:d[i+2],c:d[i+3],seen:now}}
     const first=!oaLive(k);oaPx[k]={px:d[0],t:now};if(!fxClosed(new Date(now)))onTick(k,d[0]);if(first)dirty[k]=1}
   if(now-oaSaved>30000){oaSaved=now;for(const k in oa)for(const id in oa[k])if(now-oa[k][id].seen>2*86400000)delete oa[k][id];store.set('oaBars',oa)}
 }
-// Replace feed candles by the checked OANDA ones (5 and 15 minutes).
-function oaApply(k,b,m){if(!b||!oa[k])return b;const ms=m*60000;for(const x of b){const r=oa[k][m+':'+(+x.t)];if(r&&r.seen>=+x.t+ms-30000){x.o=r.o;x.h=r.h;x.l=r.l;x.c=r.c;x.oa=1}}
+// OANDA archive: every finished OANDA 5m/15m candle the background bot saw (it polls TradingView's OANDA prices every 3 s, like this
+// page), published as oanda.json on the data branch. With it, older candles match TradingView too, not only ones seen on this device.
+const oaArc={};let oaArcAt=0;
+async function loadOaArc(){if(Date.now()-oaArcAt<10*60000)return;oaArcAt=Date.now();
+  try{const j=await (await fetch(GH_DATA+'oanda.json?t='+Math.floor(Date.now()/600000))).json();
+    for(const k in j){const A=oaArc[k]={};for(const m in j[k])for(const [t,o,h,l,c] of j[k][m])A[m+':'+t*1000]={o,h,l,c}}}catch(e){}}
+const oaGet=(k,m,t)=>{const r=oa[k]&&oa[k][m+':'+t];if(r&&r.seen>=t+m*60000-30000)return r;return oaArc[k]&&oaArc[k][m+':'+t]||null};
+// Replace feed candles by the checked OANDA ones (5 and 15 minutes); 1-hour candles are rebuilt from 12 OANDA 5-minute candles.
+function oaApply(k,b,m){if(!b)return b;const ms=m*60000;
+  for(const x of b){const t=+x.t;let r=m<=15?oaGet(k,m,t):null;
+    if(m===60){const p=[];for(let q=0;q<12;q++){const y=oaGet(k,5,t+q*300000);if(!y)break;p.push(y)}if(p.length===12)r={o:p[0].o,h:Math.max(...p.map(y=>y.h)),l:Math.min(...p.map(y=>y.l)),c:p[11].c}}
+    if(r){x.o=r.o;x.h=r.h;x.l=r.l;x.c=r.c;x.oa=1}}
   // published candles can be up to ~10 minutes behind: add the checked OANDA candles that came after them
-  if(PAIRS[k].gh&&b.length){let t=+b[b.length-1].t+ms;while(t+ms<=Date.now()){const r=oa[k][m+':'+t];if(!r||r.seen<t+ms-30000)break;b.push({t:new Date(t),o:r.o,h:r.h,l:r.l,c:r.c,v:0,oa:1});t+=ms}}return b}
+  if(PAIRS[k].gh&&b.length&&m<=15){let t=+b[b.length-1].t+ms;while(t+ms<=Date.now()){const r=oaGet(k,m,t);if(!r)break;b.push({t:new Date(t),o:r.o,h:r.h,l:r.l,c:r.c,v:0,oa:1});t+=ms}}return b}
+// For the bot: the finished OANDA candles seen so far, compact [t(s),o,h,l,c], so the pinger can archive them.
+window.fxOaDump=()=>{const o={};for(const k in oa){o[k]={5:[],15:[]};for(const id in oa[k]){const [m,t]=id.split(':').map(Number),r=oa[k][id];if((m===5||m===15)&&r.seen>=t+m*60000-30000)o[k][m].push([t/1000,r.o,r.h,r.l,r.c])}}return JSON.stringify(o)};
 async function fetchMTF(k){
   const o={...(mtf[k]||{})};let got=0;
   for(const [n,m] of Object.entries(MTF_MIN)){
@@ -567,7 +579,7 @@ async function fetchMTF(k){
     await nap(250);
   }
   if(!got&&!mtf[k])throw new Error('Could not load the four timeframes.');
-  oaApply(k,o.m5,5);oaApply(k,o.m15,15);mtf[k]=o;
+  await loadOaArc();oaApply(k,o.m5,5);oaApply(k,o.m15,15);oaApply(k,o.h1,60);mtf[k]=o;
   if(!BOT&&Date.now()-(saveAt[k]||0)>120000){saveAt[k]=Date.now();const c={at:Date.now()};for(const n of Object.keys(MTF_MIN))if(o[n])c[n]=o[n];idb.set('mtf.'+k,c)}
 }
 const saveAt={};
@@ -1712,6 +1724,10 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   for(let i=0;i<N;i++){const b=B[i],upC=b.c>=b.o,xc=Math.round(x(i))+.5;g.strokeStyle=g.fillStyle=upC?UP:DN;g.lineWidth=1;g.beginPath();g.moveTo(xc,y(b.h));g.lineTo(xc,y(b.l));g.stroke();
     const t=y(Math.max(b.o,b.c)),bh=Math.max(1,Math.abs(y(b.o)-y(b.c))),bw=Math.max(1,Math.round(cw*0.7));g.fillRect(Math.round(xc-bw/2),t,bw,bh)}
   window.mapGeo={B,lo,hi,H,W,R,cw,dg,tf,UP,DN,dk};
+  // How many of the candles on screen are OANDA's own (the same prices TradingView shows for OANDA:EURUSD etc.)
+  {const nO=B.filter(b=>b.oa).length,t=tf==='d'?'Daily candles: desk feed (OANDA check covers 5m, 15m and 1H)':nO===N?`✓ All ${N} candles are OANDA's, same as TradingView`:nO?`✓ ${nO} of ${N} candles are OANDA's (same as TradingView); the rest are from the desk's feed`:`Candles from the desk's feed, not yet checked against OANDA`;
+    g.font='bold 10px -apple-system,"Trebuchet MS",Roboto,sans-serif';const w=g.measureText(t).width+10;g.globalAlpha=.85;g.fillStyle=dk?'#131722':'#fff';g.fillRect(4,H-36,w,15);g.globalAlpha=1;
+    g.fillStyle=nO===N&&tf!=='d'?UP:dk?'#b2b5be':'#6a6d78';g.fillText(t,9,H-25);used.push({x0:4,x1:4+w,y:H-25})}
   // 15-minute IFVGs (5m, 15m and 1H views): live ones run to the right edge; used or dead ones stop where they ended
   if(LY.fvg&&tf!=='d'&&T.zones){const t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],tz=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a2=0,z=N-1;while(a2<z){const m=(a2+z+1)>>1;if(+B[m].t<=t)a2=m;else z=m-1}return x(a2)};
     g.font='bold 10px "Instrument Sans",sans-serif';

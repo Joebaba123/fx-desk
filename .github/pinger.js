@@ -93,6 +93,23 @@ async function barsFor(k) {
   try { return await c.busy; } finally { c.busy = null; }
 }
 let dataReady = false;
+// OANDA archive: finished OANDA 5m/15m candles (TradingView's OANDA prices, polled by the site every 3 s) collected from the background
+// page and kept for 21 days, so every visitor's chart can use OANDA's exact candles. The data branch is rewritten on each publish,
+// so the archive is read back once at start.
+const OAR = {}; let oarLoaded = false;
+async function oaArchive() {
+  if (!oarLoaded) { oarLoaded = true;
+    try { const r = await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/data/oanda.json?t=${Date.now()}`);
+      if (r.ok) { const j = await r.json(); for (const k in j) for (const m in j[k]) for (const b of j[k][m]) ((OAR[k] = OAR[k] || {})[m] = OAR[k][m] || {})[b[0]] = b; }
+      log('OANDA archive loaded:', Object.keys(OAR).map(k => k + ' ' + Object.keys(OAR[k][5] || {}).length).join(', '));
+    } catch (e) { log('OANDA archive load failed:', e.message); } }
+  try { if (page) { const d = JSON.parse(await page.evaluate(() => window.fxOaDump ? window.fxOaDump() : '{}'));
+      for (const k in d) for (const m in d[k]) for (const b of d[k][m]) ((OAR[k] = OAR[k] || {})[m] = OAR[k][m] || {})[b[0]] = b; } } catch (e) {}
+  const cut = Date.now() / 1000 - 21 * 86400, out = {};
+  for (const k in OAR) { out[k] = {}; for (const m in OAR[k]) { for (const t in OAR[k][m]) if (+t < cut) delete OAR[k][m][t];
+      out[k][m] = Object.values(OAR[k][m]).sort((a, b) => a[0] - b[0]); } }
+  return out;
+}
 async function publishData() {
   const repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN;
   if (!repo || !token) return;
@@ -108,6 +125,7 @@ async function publishData() {
       for (const [iv, range] of IV) { j[iv] = await yahoo(sym, iv, range); await sleep(500); }
       fs.writeFileSync(`${DIR}/${k}.json`, JSON.stringify(j));
     }
+    try { fs.writeFileSync(`${DIR}/oanda.json`, JSON.stringify(await oaArchive())); } catch (e) { log('OANDA archive write failed:', e.message); }
     let state = null; try { state = page ? JSON.parse(await page.evaluate(() => window.fxBotState ? window.fxBotState() : '[]')) : null; } catch (e) {}
     fs.writeFileSync(`${DIR}/status.json`, JSON.stringify({ at: new Date().toISOString(), runStarted: STARTED, aplusOnly: aplus, target: hookOk ? 'discord' : 'ntfy', pairs: state, log: LOG }, null, 1));
     sh('git checkout -q --orphan next'); sh('git add -A'); sh('git commit -q -m "candles"');

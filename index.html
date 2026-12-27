@@ -223,7 +223,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
         <h2 class="h3">Structure map</h2>
         <p class="note" style="margin-top:0" id="mapNote">The last 120 candles the desk is reading.</p>
         <div class="tabs maptf" id="mapTf" role="group" aria-label="Chart timeframe" hidden><button type="button" data-tf="d">Daily</button><button type="button" data-tf="h1">1 hour</button><button type="button" data-tf="m15">15 min</button><button type="button" data-tf="m5">5 min</button></div>
-        <div class="zoomrow" id="mapZoom"><button type="button" class="mini" data-z="out" aria-label="Zoom out">−</button><button type="button" class="mini" data-z="in" aria-label="Zoom in">+</button><button type="button" class="mini" data-z="back">◀ Back</button><button type="button" class="mini" data-z="reset">Latest ▶</button><span class="note">Drag or swipe to scroll back, pinch or mouse wheel to zoom, double-tap for the latest candles.</span></div>
+        <div class="zoomrow" id="mapZoom"><button type="button" class="mini" data-z="out" aria-label="Zoom out">−</button><button type="button" class="mini" data-z="in" aria-label="Zoom in">+</button><button type="button" class="mini" data-z="back">◀ Back</button><button type="button" class="mini" data-z="reset">Latest ▶</button><span class="note">Drag or swipe to scroll back, pinch or mouse wheel to zoom, double-tap for the latest candles. Hover with a mouse to read a candle's open, high, low and close. These candles come from the desk's own feed, so a wick can differ by a pip or two from TradingView; the TradingView chart further down shows OANDA's exact candles.</span></div>
         <canvas id="map" height="380" aria-label="Chart of recent candles with swing points, structure breaks, the open fair value gap and the next entry levels"></canvas>
         <div class="layers" id="mapLayers" role="group" aria-label="Map layers"></div>
         <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(120,140,210,.55)"></i>Recent FVG (15m; dashed line = 50%)</span><span class="onlytd"><i style="background:rgba(46,160,90,.45)"></i>Buy zone in use</span><span class="onlytd"><i style="background:rgba(213,70,58,.45)"></i>Sell zone in use</span><span class="onlytd"><i style="background:#a98bff;opacity:.6"></i>Asia</span><span class="onlytd"><i style="background:#4fc3f7;opacity:.6"></i>London</span><span class="onlytd"><i style="background:#ff7eb6;opacity:.6"></i>New York session (box, high and low)</span><span class="onlytd"><b style="color:#ffd166">⚡</b>Liquidity sweep (wick through a level, closed back)</span><span class="onlytd"><i style="background:#ffd166;height:2px"></i>Previous day high/low</span><span class="onlytd"><i style="background:#f2a33a;height:2px"></i>VWAP</span><span class="onlytd"><i style="background:#4fc3f7;height:2px"></i>EMA9</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>TP1 / TP2 / TP3</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
@@ -919,6 +919,22 @@ const onlyAplus=()=>true; // the desk only takes A+ setups
 // profit: 15 trades instead of 28), but in the replay these A+ trades won 13 of 15, so the ping says so.
 function sfTxt(k,t,d){try{const M=mtf[k],PLs=M&&liqPools(M);if(!PLs)return '';const b=M.m5;let j=b.length-1;while(j>0&&+b[j].t>t)j--;
   const w=PLs.P.filter(x=>x.s===-d&&x.taken>=0&&x.taken<=j&&x.taken>=j-24).pop();return w?` Extra: the ${w.name} on the other side was swept in the 2 hours before (in the replay A+ trades with that won 13 of 15).`:''}catch(e){return ''}}
+// Equilibrium (premium/discount): the 50% line between the latest confirmed 15-minute swing high and swing low (2 candles each side).
+// Sells are best placed in the premium (upper) half, buys in the discount (lower) half. Context, not a rule: in the 60-day replay (Oct 5 to
+// Dec 25) the 4 A+ trades in the right half all won and the other 18 won 13; as a filter on the standard trades it did nothing (60% won).
+// The range runs from the older of the two swings to now and stretches to any new high/low made since (so price is always inside it);
+// swings smaller than 3 average 15m candles are skipped for older ones.
+function eqOf(k,t){try{const X=mtf[k]&&mtf[k].m15;if(!X||X.length<30)return null;let n=X.length;while(n>0&&+X[n-1].t>=t)n--;if(n<30)return null;
+  let a15=0;for(let i=n-96<1?1:n-96;i<n;i++)a15+=X[i].h-X[i].l;a15/=Math.min(95,n-1);
+  const sw=[];for(let i=n-3;i>=2&&sw.length<60;i--){if(+X[i+2].t+900000>t)continue;const b=X[i];
+    if(b.h>X[i-1].h&&b.h>X[i-2].h&&b.h>=X[i+1].h&&b.h>=X[i+2].h)sw.push({H:1,p:b.h,t:+b.t,i});
+    if(b.l<X[i-1].l&&b.l<X[i-2].l&&b.l<=X[i+1].l&&b.l<=X[i+2].l)sw.push({H:0,p:b.l,t:+b.t,i})}
+  let gH=false,gL=false;for(const s of sw){if(s.H)gH=true;else gL=true;if(!gH||!gL)continue; // from the newest swing high + low, stepping back one swing at a time
+    let hi=-Infinity,lo=Infinity,hT=0,lT=0;for(let i=s.i;i<n;i++){if(X[i].h>hi){hi=X[i].h;hT=+X[i].t}if(X[i].l<lo){lo=X[i].l;lT=+X[i].t}}
+    if(hi-lo>=3*a15)return {eq:(hi+lo)/2,sh:{p:hi,t:hT},sl:{p:lo,t:lT}}}
+  return null}catch(e){return null}}
+function eqTxt(k,t,d,e){const q=eqOf(k,t);if(!q||!isFinite(e))return '';const f=v=>fmtP(k,v),good=d<0?e>q.eq:e<q.eq;
+  return ` Equilibrium: the entry ${f(e)} is in the ${e>q.eq?'premium (upper)':'discount (lower)'} half of the last 15-minute swing ${f(q.sl.p)}–${f(q.sh.p)} (50% at ${f(q.eq)}), ${good?'the better half for a '+(d>0?'buy':'sell')+' (replay: A+ trades here won 4 of 4, few trades)':'not the ideal half for a '+(d>0?'buy':'sell')+' (replay: these A+ trades won 13 of 18)'}.`}
 function tjrScan(M,k){const b5=M.m5,n=b5.length,L=n-1,pip=PAIRS[k].pip,cost=COST[k],out=[];if(!M.h1||M.h1.length<30||n<60)return out;
   const T=b=>+b.t,h4=[];{let cur=null,key=null;for(const x of M.h1){const kk=Math.floor(T(x)/14400000);if(kk!==key){if(cur)h4.push(cur);key=kk;cur={t:kk*14400000,o:x.o,h:x.h,l:x.l,c:x.c}}else{cur.h=Math.max(cur.h,x.h);cur.l=Math.min(cur.l,x.l);cur.c=x.c}}if(cur)h4.push(cur)}
   const S4=tjStruct(h4),S5=tjStruct(b5),P=[],h1=M.h1;
@@ -1494,10 +1510,10 @@ function alertTick(){
     // ENTRY CONFIRMED: a 5-minute candle closed after touching the IFVG and closing back out (only while it is fresh: 2 candles)
     // LIMIT ORDER: the entry is confirmed; the order waits at the zone edge for 30 minutes
     const P=T.pending;if(P){const id=k+'|L|'+P.t,gP=gradeOf(k,P.t,P.d);if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
-      if(!(onlyAplus()&&!(gP&&gP.a)))notify(`${p.name}: ${gP&&gP.a?'A+ ':''}PLACE ${P.d>0?'BUY':'SELL'} LIMIT ${f(P.e)}`,`Entry confirmed (${P.kind}). Don't chase the candle: ${P.d>0?'buy':'sell'} limit at ${f(P.e)}, stop ${f(P.st)}, TP1 ${f(P.tps[0])}, TP2 ${f(P.tps[1])}, TP3 ${f(P.tps[2])}. Cancel if not filled by ${new Date(P.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}. ${P.tj?'TJR setup: liquidity was swept, a 5-minute candle CLOSED past the last swing (break of structure), and the 4-hour trend agrees. The limit sits at the near edge of the FVG that move left; one target at the next liquidity pool. Only fill it between 02:00 and 12:00 New York time.':P.t1?'Type 1 FVG: the limit sits at 50% of the gap.':'Signal candle: '+P.candle+'. VWAP/EMA9 '+(P.vwOk?'agrees':'does not agree')+'.'}${gradeTxt(gP)}${sfTxt(k,P.t,P.d)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:P.d,e:P.e,st:P.st,tps:P.tps,t:P.t,tag:'Limit order'}))}}
+      if(!(onlyAplus()&&!(gP&&gP.a)))notify(`${p.name}: ${gP&&gP.a?'A+ ':''}PLACE ${P.d>0?'BUY':'SELL'} LIMIT ${f(P.e)}`,`Entry confirmed (${P.kind}). Don't chase the candle: ${P.d>0?'buy':'sell'} limit at ${f(P.e)}, stop ${f(P.st)}, TP1 ${f(P.tps[0])}, TP2 ${f(P.tps[1])}, TP3 ${f(P.tps[2])}. Cancel if not filled by ${new Date(P.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}. ${P.tj?'TJR setup: liquidity was swept, a 5-minute candle CLOSED past the last swing (break of structure), and the 4-hour trend agrees. The limit sits at the near edge of the FVG that move left; one target at the next liquidity pool. Only fill it between 02:00 and 12:00 New York time.':P.t1?'Type 1 FVG: the limit sits at 50% of the gap.':'Signal candle: '+P.candle+'. VWAP/EMA9 '+(P.vwOk?'agrees':'does not agree')+'.'}${gradeTxt(gP)}${sfTxt(k,P.t,P.d)}${eqTxt(k,P.t,P.d,P.e)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:P.d,e:P.e,st:P.st,tps:P.tps,t:P.t,tag:'Limit order'}))}}
     // Pinged up to 30 minutes (6 candles) after the entry, so a slow feed or a page reload can't swallow it; a late one says how late.
     if(o&&o.tps&&n5-o.i<=6){const id=k+'|'+o.t,gO=gradeOf(k,o.t,o.d),late=n5-o.i>2?` (signal ${Math.round((Date.now()-(+(o.tFill||o.t)+300000))/60000)} min ago: check price is still near the entry)`:'';if(!sentSig[id]){sentSig[id]=Date.now();ch=true;
-      if(!(onlyAplus()&&!(gO&&gO.a)))notify(o.ent==='close'?`${p.name}: ${gO&&gO.a?'A+ ':''}${o.d>0?'BUY':'SELL'} NOW${late||' (5-minute candle closed)'}`:`${p.name}: ${o.d>0?'BUY':'SELL'} LIMIT FILLED (${o.kind||'IFVG'})`,(o.ent==='close'?(o.e1?`FVG edge retest: a closed 5-minute candle touched the edge of the ${o.kind} and closed back out, in London/New York hours, outside the usual news times. One target at 1× the risk: close it all there.`:o.t2s?`Sweep → ${o.kind}: the ${o.t2sw?o.t2sw.name:'liquidity'} was swept, a closed candle retested the FVG edge and the next candle confirmed, with the daily.`:`${o.kind}: a closed candle tested 50% and the next candle confirmed.`)+` Enter now near ${f(o.e)} (only if price is still within a pip or two of it).`:`Price came back to the zone edge at ${new Date(+(o.tFill||o.t)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`)+` Entry ${f(o.e)}, stop ${f(o.st)}, ${o.e1||o.tj?`target ${f(o.tps[0])}.`:`TP1 ${f(o.tps[0])}, TP2 ${f(o.tps[1])}, TP3 ${f(o.tps[2])}. Close ⅓ at each TP, stop to entry after TP1.`}${gradeTxt(gO)}${sfTxt(k,o.t,o.d)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:o.d,e:o.e,st:o.st0??o.st,tps:o.tps,t:o.t,tf:o.tFill||o.t,tag:'Entry'}))}}
+      if(!(onlyAplus()&&!(gO&&gO.a)))notify(o.ent==='close'?`${p.name}: ${gO&&gO.a?'A+ ':''}${o.d>0?'BUY':'SELL'} NOW${late||' (5-minute candle closed)'}`:`${p.name}: ${o.d>0?'BUY':'SELL'} LIMIT FILLED (${o.kind||'IFVG'})`,(o.ent==='close'?(o.e1?`FVG edge retest: a closed 5-minute candle touched the edge of the ${o.kind} and closed back out, in London/New York hours, outside the usual news times. One target at 1× the risk: close it all there.`:o.t2s?`Sweep → ${o.kind}: the ${o.t2sw?o.t2sw.name:'liquidity'} was swept, a closed candle retested the FVG edge and the next candle confirmed, with the daily.`:`${o.kind}: a closed candle tested 50% and the next candle confirmed.`)+` Enter now near ${f(o.e)} (only if price is still within a pip or two of it).`:`Price came back to the zone edge at ${new Date(+(o.tFill||o.t)).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`)+` Entry ${f(o.e)}, stop ${f(o.st)}, ${o.e1||o.tj?`target ${f(o.tps[0])}.`:`TP1 ${f(o.tps[0])}, TP2 ${f(o.tps[1])}, TP3 ${f(o.tps[2])}. Close ⅓ at each TP, stop to entry after TP1.`}${gradeTxt(gO)}${sfTxt(k,o.t,o.d)}${eqTxt(k,o.t,o.d,o.e)}${news?' High-impact news is close: the site says stand aside.':''}${gbp}`,k,true,pingCard(k,{d:o.d,e:o.e,st:o.st0??o.st,tps:o.tps,t:o.t,tf:o.tFill||o.t,tag:'Entry'}))}}
     // RESULT: a trade the desk took has finished (shown in Rewind too).
     for(const h of T.S.hist)if(Date.now()-h.te<45*60000){const id='R|'+k+'|'+h.t;if(!sentSig[id]){sentSig[id]=Date.now();ch=true;const x={...h,k,state:'done'};
       if(!onlyAplus()||(gradeOf(k,h.t,h.d)||{}).a)notify(`${p.name} ${h.d>0?'buy':'sell'} closed: ${rwOutcome(x)}, ${h.r>0?'+':''}${h.r.toFixed(2)}R`,`Entry ${f(h.e)}, exit ${f(h.x)} (${((h.x-h.e)*h.d/p.pip).toFixed(1)} pips). Result after costs ${h.r>0?'+':''}${h.r.toFixed(2)}R. Replay it in the Rewind tab.`,k,false,pingCard(k,{...h,tag:'Result'}))}}
@@ -1563,8 +1579,8 @@ $('aheadBody').addEventListener('click',e=>{
 
 /* ---------- structure map: candles, swings, breaks of structure, gap and next entry ---------- */
 // On/off switches (saved in this browser): layers of the structure map, and the indicators on the TradingView chart.
-const LAYER_DEF=[['fvg','FVGs'],['allfvg','All FVGs (not only A+)'],['liq','Liquidity + sweeps ⚡'],['kz','Sessions'],['swings','Swing highs/lows'],['bos','BOS / CHoCH'],['range','1-hour range'],['flip','Flip levels'],['vwap','VWAP + EMA9'],['levels','Entry / stop / TP']];
-const LY=Object.assign({allfvg:0,fvg:1,liq:1,kz:1,swings:1,bos:1,range:1,flip:1,vwap:0,levels:1},store.get('layers',{}));
+const LAYER_DEF=[['fvg','FVGs'],['allfvg','All FVGs (not only A+)'],['eq','Equilibrium 50%'],['liq','Liquidity + sweeps ⚡'],['kz','Sessions'],['swings','Swing highs/lows'],['bos','BOS / CHoCH'],['range','1-hour range'],['flip','Flip levels'],['vwap','VWAP + EMA9'],['levels','Entry / stop / TP']];
+const LY=Object.assign({allfvg:0,eq:1,fvg:1,liq:1,kz:1,swings:1,bos:1,range:1,flip:1,vwap:0,levels:1},store.get('layers',{}));
 const TV_DEF=[['ema10','EMA 10'],['ema50','EMA 50'],['ema100','EMA 100'],['ema200','EMA 200'],['vwap','VWAP'],['bb','Bollinger'],['rsi','RSI'],['macd','MACD'],['vol','Volume']];
 const TVI=Object.assign({ema10:1,ema50:1,ema100:1,ema200:1},store.get('tvInd',{}));
 function tvStudies(){const s=[];for(const n of [10,50,100,200])if(TVI['ema'+n])s.push({id:'MAExp@tv-basicstudies',inputs:{length:n}});
@@ -1572,6 +1588,24 @@ function tvStudies(){const s=[];for(const n of [10,50,100,200])if(TVI['ema'+n])s
 function renderLayerBtns(){for(const [id,def,st,lab] of [['mapLayers',LAYER_DEF,LY,'Show on map'],['tvLayers',TV_DEF,TVI,'Chart indicators']]){const el=$(id);if(el)el.innerHTML=`<span class="note">${lab}:</span>`+def.map(([k,n])=>`<button type="button" class="chip" data-k="${k}" aria-pressed="${!!st[k]}">${n}</button>`).join('')}}
 document.addEventListener('click',e=>{const b=e.target.closest('#mapLayers .chip,#tvLayers .chip');if(!b)return;const map=!!b.closest('#mapLayers'),st=map?LY:TVI,k=b.dataset.k;st[k]=st[k]?0:1;b.setAttribute('aria-pressed',!!st[k]);
   if(map){store.set('layers',LY);drawMap()}else{store.set('tvInd',TVI);wKey.chart=null;loadWidgets()}});
+// Crosshair (mouse only), TradingView style: dashed lines, price and time tags on the axes, O H L C of the candle under the mouse.
+// The finished chart is kept as a picture so moving the mouse only redraws the crosshair.
+let xSnap=null,xPos=null;
+function crossSnap(cv,g){try{xSnap=g.getImageData(0,0,cv.width,cv.height)}catch(e){xSnap=null}if(xPos)crossDraw(cv)}
+function crossDraw(cv){const G=window.mapGeo,g=cv.getContext('2d'),dpr=window.devicePixelRatio||1;if(!xSnap||!G)return;g.setTransform(1,0,0,1,0,0);g.putImageData(xSnap,0,0);g.setTransform(dpr,0,0,dpr,0,0);if(!xPos)return;
+  const {B,lo,hi,H,W,R,cw,dg,tf,UP,DN,dk}=G,N=B.length,i=Math.max(0,Math.min(N-1,Math.floor(xPos.x/cw))),b=B[i],xx=Math.round(i*cw+cw/2)+.5,my=Math.max(10,Math.min(H-18,xPos.y)),v=lo+(H-18-my)/(H-28)*(hi-lo);if(xPos.x>W-R)return;
+  const CL=dk?'#9598a1':'#9598a1',TG=dk?'#363a45':'#131722',F='11px -apple-system,"Trebuchet MS",Roboto,sans-serif';
+  g.setLineDash([4,4]);g.strokeStyle=CL;g.lineWidth=1;g.beginPath();g.moveTo(xx,0);g.lineTo(xx,H-18);g.moveTo(0,Math.round(my)+.5);g.lineTo(W-R,Math.round(my)+.5);g.stroke();g.setLineDash([]);
+  g.font=F;g.fillStyle=TG;g.fillRect(W-R,my-9,R,18);g.fillStyle='#fff';g.fillText(v.toFixed(dg),W-R+6,my+4);
+  const t=new Date(+b.t),tl=tf==='d'?t.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}):t.toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}),tw=g.measureText(tl).width+12;
+  const tx=Math.max(0,Math.min(W-R-tw,xx-tw/2));g.fillStyle=TG;g.fillRect(tx,H-17,tw,17);g.fillStyle='#fff';g.fillText(tl,tx+6,H-5);
+  const ch=b.c-b.o,c=ch>=0?UP:DN,parts=[['O',b.o],['H',b.h],['L',b.l],['C',b.c]];let lx=8;const ly=40;g.font='bold '+F;
+  const tot=parts.reduce((s,[k,p])=>s+g.measureText(k+' '+p.toFixed(dg)+'  ').width,0)+g.measureText(`${ch>=0?'+':''}${ch.toFixed(dg)} (${(ch/b.o*100).toFixed(2)}%)`).width+16;
+  g.globalAlpha=.85;g.fillStyle=dk?'#131722':'#fff';g.fillRect(4,ly-12,tot,17);g.globalAlpha=1;
+  for(const [k,p] of parts){g.fillStyle=dk?'#b2b5be':'#131722';g.fillText(k,lx,ly);lx+=g.measureText(k+' ').width;g.fillStyle=c;const s=p.toFixed(dg);g.fillText(s,lx,ly);lx+=g.measureText(s+'  ').width}
+  g.fillStyle=c;g.fillText(`${ch>=0?'+':''}${ch.toFixed(dg)} (${(ch/b.o*100).toFixed(2)}%)`,lx,ly)}
+document.addEventListener('pointermove',e=>{const cv=e.target;if(!cv||cv.id!=='map'||e.pointerType!=='mouse'||e.buttons)return;const r=cv.getBoundingClientRect();xPos={x:e.clientX-r.left,y:e.clientY-r.top};crossDraw(cv)});
+document.addEventListener('pointerout',e=>{if(e.target&&e.target.id==='map'&&xPos){xPos=null;crossDraw(e.target)}});
 function drawMap(){
   const cv=$('map'),a=ana[pair];if(!cv||!a||a.err||view!=='predict')return;
   const C=a.chart,B=C.b,N=B.length,dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientWidth<600?360:400;
@@ -1581,7 +1615,7 @@ function drawMap(){
   // The timeframe buttons work for every pair and every rule once the four timeframes have loaded.
   const isTD=!!(a.TD&&mtf[pair]&&mtf[pair].m5);$('mapLegend').classList.toggle('td',isTD);$('mapTf').hidden=false;
   for(const b of $('mapTf').querySelectorAll('button'))b.disabled=!isTD;
-  if(isTD)return drawTD(cv,g,W,H,{ink,mute,go,red,line,bg:col('--bg')},a,S,dg);
+  if(isTD){drawTD(cv,g,W,H,{ink,mute,go,red,line,bg:col('--bg')},a,S,dg);crossSnap(cv,g);return}
   const lv=S.open?{e:S.open.e,st:S.open.st,tg:S.open.tg,live:1}:(setupsFor(pair).find(x=>x.kind!=='rsi'&&x.kind!=='info')||null);
   let hi=-Infinity,lo=Infinity;for(const x of B){hi=Math.max(hi,x.h);lo=Math.min(lo,x.l)}
   if(lv)for(const v of [lv.e,lv.st,lv.tg]){hi=Math.max(hi,v);lo=Math.min(lo,v)}
@@ -1632,9 +1666,16 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   for(const v of extra)if(inView(v)){hi=Math.max(hi,v);lo=Math.min(lo,v)}
   const pad=(hi-lo)*0.05;hi+=pad;lo-=pad;
   const R=64,cw=(W-R)/N,y=v=>H-18-(v-lo)/(hi-lo)*(H-28),x=i=>i*cw+cw/2;mv.cw=cw;const vis=v=>isFinite(v)&&v<=hi&&v>=lo;
-  g.clearRect(0,0,W,H);g.font='12px "Instrument Sans",sans-serif';
-  g.strokeStyle=K.line;g.fillStyle=K.mute;g.lineWidth=1;
-  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g.beginPath();g.moveTo(0,y(v));g.lineTo(W-R,y(v));g.stroke();g.fillText(v.toFixed(dg),W-R+4,y(v)+4)}
+  // TradingView look: its candle colours, background, faint grid at round prices and times, price axis right, time axis bottom.
+  const dk=dark(),UP='#089981',DN='#f23645',GR=dk?'#232632':'#f0f3fa',AX=dk?'#b2b5be':'#131722',SEP=dk?'#2a2e39':'#e0e3eb';
+  g.clearRect(0,0,W,H);g.fillStyle=dk?'#131722':'#ffffff';g.fillRect(0,0,W,H);g.font='11px -apple-system,"Trebuchet MS",Roboto,sans-serif';
+  {const raw=(hi-lo)/(H<380?6:8),mg=Math.pow(10,Math.floor(Math.log10(raw))),stp=[1,2,2.5,5,10].map(m=>m*mg).find(v=>v>=raw)||raw;g.lineWidth=1;
+    for(let v=Math.ceil(lo/stp)*stp;v<=hi;v+=stp){const yy=Math.round(y(v))+.5;g.strokeStyle=GR;g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.fillStyle=AX;g.fillText(v.toFixed(dg),W-R+6,yy+4)}
+    const kk=Math.max(1,Math.ceil(90/cw)),md=new Intl.DateTimeFormat([],{month:'short',day:'numeric'}),hm=new Intl.DateTimeFormat([],{hour:'2-digit',minute:'2-digit',hour12:false});let pd='';
+    for(let i=0;i<N;i++){if((i+off)%kk)continue;const t=new Date(+B[i].t),dd=md.format(t),xx=Math.round(x(i))+.5;g.strokeStyle=GR;g.beginPath();g.moveTo(xx,0);g.lineTo(xx,H-18);g.stroke();
+      const lab=tf==='d'||dd!==pd?dd:hm.format(t);pd=dd;g.fillStyle=AX;g.font=(lab===dd&&tf!=='d'?'bold ':'')+'11px -apple-system,"Trebuchet MS",Roboto,sans-serif';const w=g.measureText(lab).width;if(xx-w/2>0&&xx+w/2<W-R)g.fillText(lab,xx-w/2,H-4)}
+    g.strokeStyle=SEP;g.beginPath();g.moveTo(W-R+.5,0);g.lineTo(W-R+.5,H);g.moveTo(0,H-17.5);g.lineTo(W,H-17.5);g.stroke()}
+  g.font='12px "Instrument Sans",sans-serif';
   // Labels step up or down when they would overlap one already drawn.
   const used=[],put=(t,x0,yy,c)=>{const w=g.measureText(t).width;let y1=yy,k=0;while(k<12&&used.some(u=>x0<u.x1&&x0+w>u.x0&&Math.abs(u.y-y1)<13)){k++;y1=yy+(k%2?-1:1)*13*Math.ceil(k/2)}used.push({x0,x1:x0+w,y:y1});g.fillStyle=c;g.fillText(t,x0,y1)};
   used.push({x0:0,x1:420,y:16}); // the A+ banner, top-left
@@ -1645,9 +1686,20 @@ function drawTD(cv,g,W,H,K,a,S,dg){
     hline(T.eq,K.mute,'1H midpoint '+T.eq.toFixed(dg),[6,4],1.5);
     hline(rHi,K.mute,'1H range high '+fmtP(pair,rHi),[2,4]);hline(rLo,K.mute,'1H range low '+fmtP(pair,rLo),[2,4]);
   }
+  // Equilibrium of the last 15-minute swing: purple dashed 50% line from the swing's start, the A+ side's better half shaded
+  // (premium for sells, discount for buys), and a label saying which half price is in.
+  let eqNote='';const EQ=tf!=='d'?eqOf(pair,Date.now()):null;
+  if(EQ){const pxN=livePx(pair)??B[N-1].c,inP=pxN>EQ.eq,t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],
+      tq=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a2=0,z=N-1;while(a2<z){const m=(a2+z+1)>>1;if(+B[m].t<=t)a2=m;else z=m-1}return x(a2)},xs=tq(Math.min(EQ.sh.t,EQ.sl.t)),
+      ok=aDir<0?inP:aDir>0?!inP:null,sd=aDir<0?'sells':'buys';
+    if(LY.eq){if(aDir){const a1=Math.min(aDir<0?EQ.sh.p:EQ.eq,hi),a2=Math.max(aDir<0?EQ.eq:EQ.sl.p,lo);if(a1>a2){g.fillStyle=aDir<0?'rgba(213,70,58,.08)':'rgba(46,160,90,.08)';g.fillRect(xs,y(a1),W-R-xs,y(a2)-y(a1))}}
+      if(vis(EQ.eq)){g.setLineDash([10,4]);g.strokeStyle='#b48cff';g.lineWidth=1.6;g.beginPath();g.moveTo(xs,y(EQ.eq));g.lineTo(W-R,y(EQ.eq));g.stroke();g.setLineDash([]);g.font='bold 10px "Instrument Sans",sans-serif';
+        put(`EQ 50% ${fmtP(pair,EQ.eq)} · price in ${inP?'PREMIUM':'DISCOUNT'}${aDir?(ok?` ✓ right half for A+ ${sd}`:` · A+ ${sd} are better ${aDir<0?'above':'below'} this line`):''}`,Math.max(4,W-R-(narrow?250:320)),y(EQ.eq)+(inP?13:-4),'#b48cff');g.font='12px "Instrument Sans",sans-serif'}}
+    eqNote=` Equilibrium: the purple dashed line ${fmtP(pair,EQ.eq)} is the 50% of the last 15-minute swing ${fmtP(pair,EQ.sl.p)}–${fmtP(pair,EQ.sh.p)}; price is in the ${inP?'premium (upper)':'discount (lower)'} half.`+(aDir?` A+ ${sd} are best placed in the ${aDir<0?'premium half, above':'discount half, below'} the line (shaded), so ${ok?'price is in the right half now':`a ${aDir<0?'sell':'buy'} from here would be chasing: better if price pulls back across the line first`}. Context only, not a rule (replay: A+ trades in the right half won 4 of 4, the rest 13 of 18).`:'')}
   // candles
-  for(let i=0;i<N;i++){const b=B[i],upC=b.c>=b.o;g.strokeStyle=g.fillStyle=upC?K.go:K.red;g.lineWidth=1;g.beginPath();g.moveTo(x(i),y(b.h));g.lineTo(x(i),y(b.l));g.stroke();
-    const t=y(Math.max(b.o,b.c)),bh=Math.max(1,Math.abs(y(b.o)-y(b.c)));g.fillRect(x(i)-Math.max(1,cw*0.35),t,Math.max(2,cw*0.7),bh)}
+  for(let i=0;i<N;i++){const b=B[i],upC=b.c>=b.o,xc=Math.round(x(i))+.5;g.strokeStyle=g.fillStyle=upC?UP:DN;g.lineWidth=1;g.beginPath();g.moveTo(xc,y(b.h));g.lineTo(xc,y(b.l));g.stroke();
+    const t=y(Math.max(b.o,b.c)),bh=Math.max(1,Math.abs(y(b.o)-y(b.c))),bw=Math.max(1,Math.round(cw*0.7));g.fillRect(Math.round(xc-bw/2),t,bw,bh)}
+  window.mapGeo={B,lo,hi,H,W,R,cw,dg,tf,UP,DN,dk};
   // 15-minute IFVGs (5m, 15m and 1H views): live ones run to the right edge; used or dead ones stop where they ended
   if(LY.fvg&&tf!=='d'&&T.zones){const t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],tz=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a2=0,z=N-1;while(a2<z){const m=(a2+z+1)>>1;if(+B[m].t<=t)a2=m;else z=m-1}return x(a2)};
     g.font='bold 10px "Instrument Sans",sans-serif';
@@ -1710,7 +1762,9 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   // Why it is (or isn't) A+, top-left.
   {const ar=v=>v>0?'▲ up':v<0?'▼ down':'– none',txt=aDir?`A+ ${aDir>0?'BUYS':'SELLS'} only · Daily ${ar(dTr)} · 4H ${ar(hTr)}`:`No A+ trades now · Daily ${ar(dTr)} · 4H ${ar(hTr)}`;
     g.font='bold 12px "Instrument Sans",sans-serif';const w=g.measureText(txt).width+14,c=aDir>0?K.go:aDir<0?K.red:K.mute;g.globalAlpha=.88;g.fillStyle=K.bg;g.fillRect(4,4,w,20);g.globalAlpha=1;g.strokeStyle=c;g.lineWidth=1.5;g.strokeRect(4,4,w,20);g.fillStyle=c;g.fillText(txt,11,18);g.font='12px "Instrument Sans",sans-serif'}
-  const px=livePx(pair);if(px!=null&&vis(px)){g.fillStyle=K.ink;g.fillRect(W-R,y(px)-9,R,18);g.fillStyle=K.bg;g.fillText(px.toFixed(dg),W-R+4,y(px)+4)}
+  // last price, TradingView style: dotted line across in the last candle's colour and a coloured tag on the price axis
+  const px=mv.end>=1?B[N-1].c:livePx(pair)??B[N-1].c;if(px!=null&&vis(px)){const lc=B[N-1].c>=B[N-1].o?UP:DN,yy=Math.round(y(px))+.5;g.setLineDash([1,2]);g.strokeStyle=lc;g.lineWidth=1;g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
+    g.fillStyle=lc;g.fillRect(W-R,yy-9,R,18);g.fillStyle='#fff';g.font='bold 11px -apple-system,"Trebuchet MS",Roboto,sans-serif';g.fillText(px.toFixed(dg),W-R+6,yy+4);g.font='12px "Instrument Sans",sans-serif'}
   // what this timeframe is for, and what it says right now
   const sw=ms>0?'bullish':ms<0?'bearish':'not set yet',flip=ms>0?`A close below the swing low ${fmtP(pair,swLo)} would turn it bearish.`:ms<0?`A close above the swing high ${fmtP(pair,swHi)} would turn it bullish.`:'';
   const role=T.rc&&T.rc.f3?{d:`Daily structure is ${sw} (context only: this pair's entries don't use it). ${flip}`,h1:`1 hour structure is ${sw}. ${flip}`,m15:`15 min: the recent FVGs are the blue boxes (the dashed line is the 50% line). An FVG is only a gap until its 3rd candle shows its type. 15m structure is ${sw}.`,m5:`5 min: the limit fills here, and an FVG is deleted as soon as a 5-minute candle closes through it. 5m structure is ${sw}.`}[tf]:{d:`Daily sets the direction: ${sw}. ${flip}`,
@@ -1719,7 +1773,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
     m5:`5 min is the entry: the first 5-minute candle that touches the IFVG and closes back ${T.trend>0?'above':T.trend<0?'below':'out of'} it. Enter at that close, never while the candle is still open. 5m structure is ${sw}.`}[tf];
   const ent=lv?`${lv.live?'Open trade':'Entry'} ${fmtP(pair,lv.e)}, stop ${fmtP(pair,lv.st)}, ${lv.tps&&new Set(lv.tps.map(v=>(+v).toFixed(dg))).size>1?'TP1 '+fmtP(pair,lv.tps[0])+', TP2 '+fmtP(pair,lv.tps[1])+', TP3 '+fmtP(pair,lv.tps[2]):'target '+fmtP(pair,lv.tg)}: the same levels are drawn on every timeframe${[lv.e,lv.st,lv.tg].some(v=>!vis(v))?' (some sit outside this chart)':''}.`
     :T.rc&&T.rc.f3?'No entry yet: waiting for price to retest the edge of an A+ FVG (the boxes) and a 5-minute candle to close back out of it.':T.trend?`No entry yet: ${T.trend>0?'buys':'sells'} only, waiting for ${T.zone?'price to reach the IFVG and a 5-minute candle to close back out of it':'a 15-minute IFVG'}.`:'No entry: daily structure has no clear direction yet.';  const note=mode==='td'?`${role} ${ent}`:`${TF_NAME[tf]} structure is ${sw}. ${flip} ${lv?`${esc(RULE_NAMES[mode])} levels: entry ${fmtP(pair,lv.e)}, stop ${fmtP(pair,lv.st)}, target ${fmtP(pair,lv.tg)}.`:`${RULE_NAMES[mode]} has no entry level right now.`}`;
-  $('mapNote').textContent=`${PAIRS[pair].name}, ${N} ${TF_NAME[tf].toLowerCase()} candles${mv.end>=1?`, scrolled back to ${new Date(+B[N-1].t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:', up to now'}. ${note} A+ now: ${aDir?(aDir>0?'buys':'sells')+' only. The daily and 4-hour trends both point '+(aDir>0?'up':'down')+', so only '+(aDir>0?'buy':'sell')+' FVGs are drawn'+(LY.allfvg?'':' (switch on "All FVGs" to see the rest)'):'none. The daily and 4-hour trends disagree, so the desk takes no trade on this pair until they line up'+(LY.allfvg?'':', and no FVGs are drawn (switch on "All FVGs" to see them)')}.${sweepTxt}`;
+  $('mapNote').textContent=`${PAIRS[pair].name}, ${N} ${TF_NAME[tf].toLowerCase()} candles${mv.end>=1?`, scrolled back to ${new Date(+B[N-1].t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:', up to now'}. ${note} A+ now: ${aDir?(aDir>0?'buys':'sells')+' only. The daily and 4-hour trends both point '+(aDir>0?'up':'down')+', so only '+(aDir>0?'buy':'sell')+' FVGs are drawn'+(LY.allfvg?'':' (switch on "All FVGs" to see the rest)'):'none. The daily and 4-hour trends disagree, so the desk takes no trade on this pair until they line up'+(LY.allfvg?'':', and no FVGs are drawn (switch on "All FVGs" to see them)')}.${sweepTxt}${eqNote}`;
 }
 window.addEventListener('resize',()=>drawMap());
 // Zoom and scroll for the structure map: drag or swipe sideways to scroll back in time, pinch or mouse wheel to zoom,

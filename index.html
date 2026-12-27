@@ -523,7 +523,7 @@ async function updateGoldBasis(){
 }
 async function updateBasis(){
   if(Date.now()-basisAt<60000)return;basisAt=Date.now();
-  await pollOanda();
+  await pollOanda();if(fxClosed(new Date()))return; // OANDA is frozen at the weekend while Kraken keeps trading: the gap would be meaningless
   try{
     const [cb,kr]=await Promise.all([fetch('https://api.coinbase.com/v2/exchange-rates?currency=USD').then(r=>r.json()),fetch('https://api.kraken.com/0/public/Ticker?pair=EURUSD,GBPUSD').then(r=>r.json())]);
     const ref={EURUSD:oaLive('EURUSD')?oaPx.EURUSD.px:1/+cb.data.rates.EUR,GBPUSD:oaLive('GBPUSD')?oaPx.GBPUSD.px:1/+cb.data.rates.GBP};
@@ -567,9 +567,19 @@ const oaGet=(k,m,t)=>{const r=oa[k]&&oa[k][m+':'+t];if(r&&r.seen>=t+m*60000-3000
 function oaApply(k,b,m){if(!b)return b;const ms=m*60000;
   for(const x of b){const t=+x.t;let r=m<=15?oaGet(k,m,t):null;
     if(m===60){const p=[];for(let q=0;q<12;q++){const y=oaGet(k,5,t+q*300000);if(!y)break;p.push(y)}if(p.length===12)r={o:p[0].o,h:Math.max(...p.map(y=>y.h)),l:Math.min(...p.map(y=>y.l)),c:p[11].c}}
-    if(r){x.o=r.o;x.h=r.h;x.l=r.l;x.c=r.c;x.oa=1}}
+    if(r){if(!x.oa)x.fc=x.c-(x.sh||0);x.o=r.o;x.h=r.h;x.l=r.l;x.c=r.c;x.oa=1;x.sh=0}}
   // published candles can be up to ~10 minutes behind: add the checked OANDA candles that came after them
   if(PAIRS[k].gh&&b.length&&m<=15){let t=+b[b.length-1].t+ms;while(t+ms<=Date.now()){const r=oaGet(k,m,t);if(!r)break;b.push({t:new Date(t),o:r.o,h:r.h,l:r.l,c:r.c,v:0,oa:1});t+=ms}}return b}
+// Line the feed's candles up with OANDA. The feeds (Kraken + a live gap estimate, Yahoo) sit a few pips off OANDA and the gap drifts,
+// and Kraken keeps trading at the weekend while OANDA is shut. Every candle that is not OANDA's own is shifted by the measured
+// OANDA-minus-feed gap of the nearest OANDA candles in time (median of up to 5); with none yet, while the market is shut, the
+// latest candle is lined up with OANDA's last price (Friday's close). x.sh remembers the shift so a reload never adds it twice.
+function oaAlign(k,o){const m5=o.m5;if(!m5||!m5.length)return;
+  const P=[];for(const n of ['m5','m15'])for(const x of o[n]||[])if(x.oa&&x.fc!=null)P.push({t:+x.t,d:x.c-x.fc});P.sort((a,b)=>a.t-b.t);
+  let fixed=null;if(!P.length){if(!fxClosed(new Date())||!oaPx[k])return;const L=m5[m5.length-1];if(!fxClosed(new Date(+L.t+35*60000)))return; // the feed's last candle must be at the close (Yahoo can stop hours early)
+    fixed=oaPx[k].px-(L.c-(L.sh||0))}
+  const near=t=>{if(fixed!=null)return fixed;let a=0,z=P.length-1;while(a<z){const m=(a+z)>>1;if(P[m].t<t)a=m+1;else z=m}const v=P.slice(Math.max(0,a-2),a+3).map(p=>p.d).sort((p,q)=>p-q);return v[v.length>>1]};
+  for(const n of Object.keys(MTF_MIN))for(const x of o[n]||[]){if(x.oa)continue;const s=near(+x.t+(n==='d'?86400000:0)),c=s-(x.sh||0);if(!isFinite(c)||!c)continue;x.o+=c;x.h+=c;x.l+=c;x.c+=c;x.sh=s}}
 // For the bot: the finished OANDA candles seen so far, compact [t(s),o,h,l,c], so the pinger can archive them.
 window.fxOaDump=()=>{const o={};for(const k in oa){o[k]={5:[],15:[]};for(const id in oa[k]){const [m,t]=id.split(':').map(Number),r=oa[k][id];if((m===5||m===15)&&r.seen>=t+m*60000-30000)o[k][m].push([t/1000,r.o,r.h,r.l,r.c])}}return JSON.stringify(o)};
 async function fetchMTF(k){
@@ -579,7 +589,8 @@ async function fetchMTF(k){
     await nap(250);
   }
   if(!got&&!mtf[k])throw new Error('Could not load the four timeframes.');
-  await loadOaArc();oaApply(k,o.m5,5);oaApply(k,o.m15,15);oaApply(k,o.h1,60);mtf[k]=o;
+  for(const n of Object.keys(MTF_MIN))if(o[n])o[n]=o[n].filter(x=>!fxClosed(new Date(+x.t+(n==='d'?3600000:0)))); // no weekend candles on any timeframe
+  await loadOaArc();if(fxClosed(new Date()))await pollOanda();oaApply(k,o.m5,5);oaApply(k,o.m15,15);oaApply(k,o.h1,60);oaAlign(k,o);mtf[k]=o;
   if(!BOT&&Date.now()-(saveAt[k]||0)>120000){saveAt[k]=Date.now();const c={at:Date.now()};for(const n of Object.keys(MTF_MIN))if(o[n])c[n]=o[n];idb.set('mtf.'+k,c)}
 }
 const saveAt={};
@@ -1417,7 +1428,7 @@ function connectWS(){
     let m;try{m=JSON.parse(ev.data)}catch(e){return}
     if(m.channel!=='ticker'||!Array.isArray(m.data))return;
     wsLive=true;
-    for(const d of m.data){const k=WSSYM[d.symbol];if(!k||(k==='XAUUSD'&&goldSrc!=='kraken'))continue;const px=(+d.bid&&+d.ask?(+d.bid + +d.ask)/2:+d.last)+(basis[k]||0);if(px>0&&!oaLive(k))onTick(k,px)}
+    for(const d of m.data){const k=WSSYM[d.symbol];if(!k||(k==='XAUUSD'&&goldSrc!=='kraken'))continue;const px=(+d.bid&&+d.ask?(+d.bid + +d.ask)/2:+d.last)+(basis[k]||0);if(px>0&&!oaLive(k)&&!fxClosed(new Date()))onTick(k,px)}
   };
   ws.onclose=()=>{wsLive=false;setTimeout(connectWS,Math.min(30000,2000*2**wsTry++))};
 }
@@ -1791,7 +1802,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   {const ar=v=>v>0?'▲ up':v<0?'▼ down':'– none',txt=aDir?`A+ ${aDir>0?'BUYS':'SELLS'} only · Daily ${ar(dTr)} · 4H ${ar(hTr)}`:`No A+ trades now · Daily ${ar(dTr)} · 4H ${ar(hTr)}`;
     g.font='bold 12px "Instrument Sans",sans-serif';const w=g.measureText(txt).width+14,c=aDir>0?K.go:aDir<0?K.red:K.mute;g.globalAlpha=.88;g.fillStyle=K.bg;g.fillRect(4,4,w,20);g.globalAlpha=1;g.strokeStyle=c;g.lineWidth=1.5;g.strokeRect(4,4,w,20);g.fillStyle=c;g.fillText(txt,11,18);g.font='12px "Instrument Sans",sans-serif'}
   // last price, TradingView style: dotted line across in the last candle's colour and a coloured tag on the price axis
-  const px=mv.end>=1?B[N-1].c:livePx(pair)??B[N-1].c;if(px!=null&&vis(px)){const lc=B[N-1].c>=B[N-1].o?UP:DN,yy=Math.round(y(px))+.5;g.setLineDash([1,2]);g.strokeStyle=lc;g.lineWidth=1;g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
+  const px=mv.end>=1?B[N-1].c:fxClosed(new Date())&&oaPx[pair]?oaPx[pair].px:livePx(pair)??B[N-1].c;if(px!=null&&vis(px)){const lc=B[N-1].c>=B[N-1].o?UP:DN,yy=Math.round(y(px))+.5;g.setLineDash([1,2]);g.strokeStyle=lc;g.lineWidth=1;g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
     g.fillStyle=lc;g.fillRect(W-R,yy-9,R,18);g.fillStyle='#fff';g.font='bold 11px -apple-system,"Trebuchet MS",Roboto,sans-serif';g.fillText(px.toFixed(dg),W-R+6,yy+4);g.font='12px "Instrument Sans",sans-serif'}
   // what this timeframe is for, and what it says right now
   const sw=ms>0?'bullish':ms<0?'bearish':'not set yet',flip=ms>0?`A close below the swing low ${fmtP(pair,swLo)} would turn it bearish.`:ms<0?`A close above the swing high ${fmtP(pair,swHi)} would turn it bullish.`:'';

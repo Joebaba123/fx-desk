@@ -235,6 +235,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
       <div class="side-col">
         <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: all 3 pairs</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">Each pair has its own tested rule. Every entry needs a recent 15-minute FVG, a closed 5-minute candle at the zone and a 2nd candle confirming it, buys and sells alike. Session levels and liquidity sweeps are marked on the map.</p></div></div>
         <section class="card" id="pgCard"><h2 class="h3">Pinged trades</h2><p class="note" style="margin-top:0">Every entry sent to Discord, followed by the bot until its stop or target. This is the trade of record: it stays here even if the desk's analysis changes later.</p><div id="pgBody" class="note">Loading…</div></section>
+        <section class="card" id="jnCard"><h2 class="h3">My trade journal</h2><p class="note" style="margin-top:0">For every pinged trade, note whether you took it and why. After 30 results this shows whether your own reading of the chart beats the desk, and which of your reasons actually win. Those become the new A+ rules, but only if the numbers say so.</p><div id="jnBody" class="note"></div></section>
         <section class="card" id="drCard"><h2 class="h3">Daily breakout reversal · EUR/USD, GBP/USD</h2><p class="note" style="margin-top:0">The only rule that passed a fair test: when a day closes past the 55-day high (low), sell (buy) at the next open. Target 1R = 2× the daily ATR, safety stop 2R. Trades last days. Tested 2019–2026 with this exact code: EUR+GBP 64 trades, 77% won, +19.1R (about +0.3R a trade; a loss is twice a win, so the 2 most recent trades, both stopped, cost 4R); on 16 pairs it had never seen, 343 trades, 73% won, +84R, beat 999 of 1000 coin flips. Overnight swap not included. About 1 trade a month per pair. <b>Pings are off:</b> it only works when trades are held for days; a same-day 1:1 version was tested and failed. Shown for information only.</p><div id="drBody" class="note">Loading…</div></section>
         <section class="card" id="kzCard">
           <h2 class="h3">Session highs and lows</h2>
@@ -1261,7 +1262,7 @@ function renderNow(){const el=$('nowStrip');if(!el)return;const now=new Date(),x
         else{head='NO SETUP';txt='No fresh 15-minute FVG near price. The desk keeps scanning every 5 minutes'}
         if(RC.sess&&!ok){txt+=`. Edge-retest entries only 02:00–12:00 New York${open2?' (next window opens '+hm(open2)+' your time)':''}`}}}
     return `<div class="nowc ${cls}"><b>${p.name}</b><span class="nowh">${head}</span><span class="nowt">${esc(txt)}</span></div>`}).join('');}
-function render(){try{render0()}catch(e){showErr('prediction board',e)}try{renderPinged()}catch(e){showErr('pinged trades',e)}try{renderDR()}catch(e){showErr('daily reversal',e)}try{renderNow()}catch(e){showErr('right now',e)}if(view==='rewind'&&!RW.play)try{const sg=rwSig();if(sg!==RW.sig){RW.sig=sg;renderRewind()}}catch(e){RW.sig=null;showErr('rewind',e)}}
+function render(){try{render0()}catch(e){showErr('prediction board',e)}try{renderPinged()}catch(e){showErr('pinged trades',e)}try{if(!jnEdit)renderJN()}catch(e){showErr('journal',e)}try{renderDR()}catch(e){showErr('daily reversal',e)}try{renderNow()}catch(e){showErr('right now',e)}if(view==='rewind'&&!RW.play)try{const sg=rwSig();if(sg!==RW.sig){RW.sig=sg;renderRewind()}}catch(e){RW.sig=null;showErr('rewind',e)}}
 function rwSig(){return rwTrades().map(x=>x.k+x.t+x.state+(x.r??'')+(x.done||0)).join(',')+'|'+RW.pair+'|'+RW.open+'|'+Object.keys(PAIRS).filter(k=>ana[k]&&ana[k].TD).join()}
 function render0(){
   const now=new Date(),p=PAIRS[pair],ss=sessions(now),a=ana[pair],dg=p.dg;
@@ -1594,7 +1595,54 @@ function renderPinged(){const el=$('pgBody');if(!el)return;const L=PG.filter(x=>
   if(!L.length){el.innerHTML='No entries pinged in the last 36 hours.';return}
   el.innerHTML=L.map(x=>{const p=PAIRS[x.k];if(!p)return '';const f=v=>(+v).toFixed(p.dg),px=livePx(x.k),live=px!=null&&['open','tp1'].includes(x.status)?` · now ${((px-x.e)*x.d/p.pip).toFixed(1)} pips`:'';
     const st={limit:`⏳ limit waiting until ${new Date(x.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`,open:'🟢 open',tp1:`🟢 open, TP${x.n} hit, stop at entry`,tp:`✅ target hit ${x.r>0?'+':''}${(x.r||0).toFixed(2)}R`,sl:`❌ stopped ${(x.r||0).toFixed(2)}R`,be:`➖ stopped at entry after TP${x.n} ${x.r>0?'+':''}${(x.r||0).toFixed(2)}R`,time:`⏱ closed after 24h ${(x.r||0).toFixed(2)}R`,cancelled:'⚪ limit not filled: no trade'}[x.status]||x.status;
-    return `<div class="setup ${x.d>0?'up':'dn'}"><h4>${p.name} ${x.d>0?'BUY':'SELL'} · ${x.daily?'daily, from '+new Date(x.tf).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}):new Date(x.t+300000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'})}</h4><span class="lv">Entry ${f(x.e)} · Stop ${f(x.st0)} · ${x.tps.length>1&&!x.e1?'TP '+x.tps.map(f).join(' / '):'Target '+f(x.tps[0])}</span><br><span>${st}${live}${x.pat?' · '+esc(x.pat):''}</span></div>`}).join('')}
+    return `<div class="setup ${x.d>0?'up':'dn'}"><h4>${p.name} ${x.d>0?'BUY':'SELL'} · ${x.daily?'daily, from '+new Date(x.tf).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}):new Date(x.t+300000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'})}</h4><span class="lv">Entry ${f(x.e)} · Stop ${f(x.st0)} · ${x.tps.length>1&&!x.e1?'TP '+x.tps.map(f).join(' / '):'Target '+f(x.tps[0])}</span><br><span>${st}${live}${x.pat?' · '+esc(x.pat):''}</span><br><a href="#" onclick="jnOpen('${x.id}');return false">📝 ${JN.some(y=>y.pid===x.id)?'Journal entry saved (edit)':'Journal: did you take it? why?'}</a></div>`}).join('')}
+
+/* ---------- my trade journal (kept in this browser; export to back it up or to have it tested) ---------- */
+// The user's own reasons for taking or skipping a trade. After 30+ results, test whether their choices beat the desk's.
+const JN_GOOD=['Big strong candle 2 (clean displacement)','Liquidity swept just before','At a key level (previous day / session high or low)','Clean trend on the 15m','Session open push (London / New York)','Strong confirmation candle (engulfing / pin)'];
+const JN_BAD=['Choppy, messy price','News coming up','Late: price already ran away','Against the 1-hour move','Unsure / FOMO / tired'];
+let JN=store.get('journal',[]),jnEdit=null;
+const jnSave=()=>store.set('journal',JN);
+const jnFinal={tp:1,sl:1,be:1,time:1};
+function jnSync(){let ch=false;for(const x of JN){if(!x.pid||(x.res&&x.res.how==='manual'))continue;const g=PG.find(y=>y.id===x.pid);
+    if(g&&jnFinal[g.status]&&(!x.res||x.res.r!==g.r)){x.res={r:+(+g.r||0).toFixed(2),how:'auto'};ch=true}
+    if(g&&g.status==='cancelled'&&!x.res){x.res={r:0,how:'auto',nofill:1};ch=true}}if(ch)jnSave()}
+window.jnOpen=(pid)=>{const g=pid?PG.find(y=>y.id===pid):null,ex=pid?JN.find(x=>x.pid===pid):null;
+  jnEdit=ex?{...ex}:{id:'j'+Date.now(),pid:pid||null,k:g?g.k:'EURUSD',d:g?g.d:1,e:g?g.e:null,st:g?g.st0:null,tg:g?g.tps[0]:null,t:g?g.t:Date.now(),took:true,why:[],note:'',res:null};renderJN();
+  const el=$('jnForm');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})};
+window.jnSet=(f,v)=>{if(!jnEdit)return;if(f==='why'){const i=jnEdit.why.indexOf(v);i<0?jnEdit.why.push(v):jnEdit.why.splice(i,1)}else jnEdit[f]=v;renderJN()};
+window.jnResult=(v)=>{if(!jnEdit)return;const r=parseFloat(v);jnEdit.res=v===''||isNaN(r)?null:{r,how:'manual'};renderJN()};
+window.jnStore=()=>{if(!jnEdit)return;jnEdit.note=($('jnNote')||{}).value||'';const i=JN.findIndex(x=>x.id===jnEdit.id);i<0?JN.push(jnEdit):JN[i]=jnEdit;jnEdit=null;jnSync();jnSave();renderJN();renderPinged()};
+window.jnCancel=()=>{jnEdit=null;renderJN()};
+window.jnDel=(id)=>{if(!confirm('Delete this journal entry?'))return;JN=JN.filter(x=>x.id!==id);jnSave();renderJN();renderPinged()};
+window.jnExport=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(JN,null,1)],{type:'application/json'}));a.download='fx-desk-journal-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
+window.jnImport=(inp)=>{const f=inp.files&&inp.files[0];if(!f)return;f.text().then(t=>{const L=JSON.parse(t);if(!Array.isArray(L))throw 0;const have=new Set(JN.map(x=>x.id));let n=0;for(const x of L)if(x&&x.id&&!have.has(x.id)){JN.push(x);n++}jnSave();renderJN();alert(n+' entries added.')}).catch(()=>alert('That file is not a journal export.'))};
+function renderJN(){const el=$('jnBody');if(!el)return;const nt=$('jnNote');if(nt&&jnEdit)jnEdit.note=nt.value;jnSync();
+  const fm=(k,v)=>v==null||v===''?'–':fmtP(k,v),done=JN.filter(x=>x.res&&!x.res.nofill),took=done.filter(x=>x.took),skip=done.filter(x=>!x.took);
+  const st=a=>a.length?`${a.length} trade${a.length===1?"":"s"}, ${Math.round(100*a.filter(x=>x.res.r>0).length/a.length)}% won, ${a.reduce((p,x)=>p+x.res.r,0)>=0?'+':''}${a.reduce((p,x)=>p+x.res.r,0).toFixed(1)}R`:'none yet';
+  let h='';
+  if(jnEdit){const x=jnEdit,p=PAIRS[x.k],chk=(r)=>`<label style="display:block;margin:2px 0"><input type="checkbox" ${x.why.includes(r)?'checked':''} onchange="jnSet('why',${esc(JSON.stringify(r)).replace(/"/g,'&quot;')})"> ${esc(r)}</label>`;
+    h+=`<div id="jnForm" class="setup" style="border:1px solid var(--line,#444);padding:10px;margin-bottom:10px">
+      <h4>${x.pid?'Pinged trade: ':'New entry: '}${x.pid?p.name+' '+(x.d>0?'BUY':'SELL')+' at '+fm(x.k,x.e):''}</h4>
+      ${x.pid?'':`<select onchange="jnSet('k',this.value)">${['EURUSD','GBPUSD','USDJPY'].map(k=>`<option value="${k}" ${k===x.k?'selected':''}>${PAIRS[k].name}</option>`).join('')}</select>
+        <select onchange="jnSet('d',+this.value)"><option value="1" ${x.d>0?'selected':''}>BUY</option><option value="-1" ${x.d<0?'selected':''}>SELL</option></select><br>`}
+      <label><input type="radio" name="jnTook" ${x.took?'checked':''} onchange="jnSet('took',true)"> I took it</label> &nbsp;
+      <label><input type="radio" name="jnTook" ${x.took?'':'checked'} onchange="jnSet('took',false)"> I skipped it</label>
+      <div style="margin-top:6px"><b>Why? Tick everything you saw</b><br><small>Looked good:</small>${JN_GOOD.map(chk).join('')}<small>Warning signs:</small>${JN_BAD.map(chk).join('')}</div>
+      <textarea id="jnNote" rows="2" style="width:100%;margin-top:4px" placeholder="Anything else you saw (optional)">${esc(x.note||'')}</textarea>
+      <div style="margin-top:4px">Result in R ${x.pid?'<small>(filled in automatically when the bot closes the trade; type one only if yours was different)</small>':'<small>(1 = target, -1 = stop, 0 = break-even; leave empty until it closes)</small>'}:
+        <input type="number" step="0.1" style="width:70px" value="${x.res&&x.res.how==='manual'?x.res.r:''}" onchange="jnResult(this.value)"></div>
+      <div style="margin-top:8px"><button class="btn" onclick="jnStore()">Save</button> <button class="btn" onclick="jnCancel()">Cancel</button></div></div>`}
+  else h+=`<button class="btn" onclick="jnOpen(null)">+ Add a trade I took or skipped</button> <small>or press 📝 on a pinged trade above</small>`;
+  h+=`<div style="margin-top:10px"><b>Trades you took:</b> ${st(took)}<br><b>Pinged trades you skipped:</b> ${st(skip)} <small>(if these lose more than the ones you take, your judgement is adding something)</small></div>`;
+  if(done.length){const rows=[...JN_GOOD,...JN_BAD].map(r=>{const a=took.filter(x=>x.why.includes(r));if(!a.length)return '';const w=Math.round(100*a.filter(x=>x.res.r>0).length/a.length),R=a.reduce((p,x)=>p+x.res.r,0);
+      return `<tr><td>${esc(r)}</td><td style="text-align:right">${a.length}</td><td style="text-align:right">${w}%</td><td style="text-align:right">${R>=0?'+':''}${R.toFixed(1)}R</td></tr>`}).join('');
+    if(rows)h+=`<table style="width:100%;font-size:12px;margin-top:6px"><tr><th style="text-align:left">When you ticked…</th><th>trades</th><th>won</th><th>total</th></tr>${rows}</table><small>Small numbers mean little: wait for 30+ results before trusting any line.</small>`}
+  const nRes=done.length;h+=`<div style="margin-top:8px"><b>${nRes} of 30</b> results logged. ${nRes>=30?'Ready: export the file and send it to Claude to test whether your reasons beat the desk.':'At 30, export the file and have it tested.'}</div>`;
+  const L=[...JN].sort((a,b)=>b.t-a.t).slice(0,15);
+  if(L.length)h+=`<div style="margin-top:8px">${L.map(x=>{const p=PAIRS[x.k];return `<div style="border-top:1px solid var(--line,#333);padding:4px 0"><b>${p?p.name:x.k} ${x.d>0?'BUY':'SELL'}</b> · ${new Date(x.t).toLocaleDateString([],{month:'short',day:'numeric'})} · ${x.took?'took':'skipped'} · ${x.res?(x.res.nofill?'limit not filled':(x.res.r>0?'✅ +':x.res.r<0?'❌ ':'➖ ')+x.res.r.toFixed(2)+'R'):'⏳ open'}<br><small>${x.why.map(esc).join(' · ')||'no reason ticked'}${x.note?' — '+esc(x.note):''}</small> <a href="#" onclick="jnOpen(null);jnEdit={...JN.find(y=>y.id==='${x.id}')};renderJN();return false">edit</a> · <a href="#" onclick="jnDel('${x.id}');return false">delete</a></div>`}).join('')}</div>`;
+  h+=`<div style="margin-top:8px"><button class="btn" onclick="jnExport()">⬇ Export journal</button> <label class="btn" style="cursor:pointer">⬆ Import<input type="file" accept=".json" style="display:none" onchange="jnImport(this)"></label><br><small>Saved in this browser only. Export now and then as a backup (and to move it to your phone).</small></div>`;
+  el.innerHTML=h}
 
 /* ---------- daily breakout reversal (EUR/USD, GBP/USD) ---------- */
 // The one idea that passed a fair test (Dec 2026): fade the 55-day breakout on DAILY candles. Found on 12 pairs 2019-2026, then

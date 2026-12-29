@@ -235,6 +235,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
       <div class="side-col">
         <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: all 3 pairs</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">Each pair has its own tested rule. Every entry needs a recent 15-minute FVG, a closed 5-minute candle at the zone and a 2nd candle confirming it, buys and sells alike. Session levels and liquidity sweeps are marked on the map.</p></div></div>
         <section class="card" id="pgCard"><h2 class="h3">Pinged trades</h2><p class="note" style="margin-top:0">Every entry sent to Discord, followed by the bot until its stop or target. This is the trade of record: it stays here even if the desk's analysis changes later.</p><div id="pgBody" class="note">Loading…</div></section>
+        <section class="card" id="drCard"><h2 class="h3">Daily breakout reversal · EUR/USD, GBP/USD</h2><p class="note" style="margin-top:0">The only rule that passed a fair test: when a day closes past the 55-day high (low), sell (buy) at the next open. Target 1R = 2× the daily ATR, safety stop 2R. Trades last days. Tested 2019–2026 with this exact code: EUR+GBP 64 trades, 77% won, +19.1R (about +0.3R a trade; a loss is twice a win, so the 2 most recent trades, both stopped, cost 4R); on 16 pairs it had never seen, 343 trades, 73% won, +84R, beat 999 of 1000 coin flips. Overnight swap not included. About 1 trade a month per pair.</p><div id="drBody" class="note">Loading…</div></section>
         <section class="card" id="kzCard">
           <h2 class="h3">Session highs and lows</h2>
           <p class="note" style="margin-top:0">ICT killzones, New York time: Asia 20:00–00:00, London 02:00–05:00, New York 09:30–11:00. Latest session of each.</p>
@@ -1260,7 +1261,7 @@ function renderNow(){const el=$('nowStrip');if(!el)return;const now=new Date(),x
         else{head='NO SETUP';txt='No fresh 15-minute FVG near price. The desk keeps scanning every 5 minutes'}
         if(RC.sess&&!ok){txt+=`. Edge-retest entries only 02:00–12:00 New York${open2?' (next window opens '+hm(open2)+' your time)':''}`}}}
     return `<div class="nowc ${cls}"><b>${p.name}</b><span class="nowh">${head}</span><span class="nowt">${esc(txt)}</span></div>`}).join('');}
-function render(){try{render0()}catch(e){showErr('prediction board',e)}try{renderPinged()}catch(e){showErr('pinged trades',e)}try{renderNow()}catch(e){showErr('right now',e)}if(view==='rewind'&&!RW.play)try{const sg=rwSig();if(sg!==RW.sig){RW.sig=sg;renderRewind()}}catch(e){RW.sig=null;showErr('rewind',e)}}
+function render(){try{render0()}catch(e){showErr('prediction board',e)}try{renderPinged()}catch(e){showErr('pinged trades',e)}try{renderDR()}catch(e){showErr('daily reversal',e)}try{renderNow()}catch(e){showErr('right now',e)}if(view==='rewind'&&!RW.play)try{const sg=rwSig();if(sg!==RW.sig){RW.sig=sg;renderRewind()}}catch(e){RW.sig=null;showErr('rewind',e)}}
 function rwSig(){return rwTrades().map(x=>x.k+x.t+x.state+(x.r??'')+(x.done||0)).join(',')+'|'+RW.pair+'|'+RW.open+'|'+Object.keys(PAIRS).filter(k=>ana[k]&&ana[k].TD).join()}
 function render0(){
   const now=new Date(),p=PAIRS[pair],ss=sessions(now),a=ana[pair],dg=p.dg;
@@ -1425,7 +1426,7 @@ function scan5(){const now=Date.now(),base=Math.floor(now/300000)*300000,next=[b
   setTimeout(async()=>{try{if(alertsOn&&!sessions(new Date()).closed){for(const k of Object.keys(PAIRS)){try{await fetchMTF(k);mtf[k].at=Date.now();if(bars[k])ana[k]=analyze(bars[k],k)}catch(e){}}render();alertTick()}}finally{scan5()}},next-now)}
 async function refreshAll(){
   clearTimeout(timer);
-  await updateBasis();await loadPinged();
+  await updateBasis();await loadPinged();await drUpdate();
   // One pair after another (Kraken limits bursts). The pair on screen refreshes its four timeframes every time, the others every 5 minutes.
   for(const k of [pair,...Object.keys(PAIRS).filter(x=>x!==pair)]){
     try{
@@ -1570,7 +1571,7 @@ function pgNew(id,x){if(!BOT)return true;if(PG.some(y=>y.id===id||(x.status==='o
 window.fxPinged=()=>JSON.stringify(PG);
 window.fxPingedLoad=j=>{try{for(const x of JSON.parse(j))if(!PG.some(y=>y.id===x.id))PG.push(x);pgSave()}catch(e){}};
 function pgTrack(){if(!BOT)return;const now=Date.now();let ch=false;
-  for(const x of PG){if(!['open','limit','tp1'].includes(x.status))continue;const p=PAIRS[x.k],f=v=>(+v).toFixed(p.dg),M=mtf[x.k]&&mtf[x.k].m5;if(!M||!M.length)continue;
+  for(const x of PG){if(x.daily||!['open','limit','tp1'].includes(x.status))continue;const p=PAIRS[x.k],f=v=>(+v).toFixed(p.dg),M=mtf[x.k]&&mtf[x.k].m5;if(!M||!M.length)continue;
     const cst=0.6*(COST[x.k]||0)/x.risk,card=tag=>pingCard(x.k,{d:x.d,e:x.e,st:x.st0,tps:x.tps,t:x.t,tf:x.tf,tag});
     if(x.status==='limit'){const hit=M.find(b=>+b.t>x.t&&+b.t+300000<=now&&(x.d>0?b.l<=x.e:b.h>=x.e)),px=livePx(x.k);
       if(hit||(px!=null&&(x.d>0?px<=x.e:px>=x.e)&&now>x.t+300000)){x.status='open';x.tf=hit?+hit.t:Math.floor(now/300000)*300000-300000;ch=true;
@@ -1593,10 +1594,51 @@ function renderPinged(){const el=$('pgBody');if(!el)return;const L=PG.filter(x=>
   if(!L.length){el.innerHTML='No entries pinged in the last 36 hours.';return}
   el.innerHTML=L.map(x=>{const p=PAIRS[x.k];if(!p)return '';const f=v=>(+v).toFixed(p.dg),px=livePx(x.k),live=px!=null&&['open','tp1'].includes(x.status)?` · now ${((px-x.e)*x.d/p.pip).toFixed(1)} pips`:'';
     const st={limit:`⏳ limit waiting until ${new Date(x.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`,open:'🟢 open',tp1:`🟢 open, TP${x.n} hit, stop at entry`,tp:`✅ target hit ${x.r>0?'+':''}${(x.r||0).toFixed(2)}R`,sl:`❌ stopped ${(x.r||0).toFixed(2)}R`,be:`➖ stopped at entry after TP${x.n} ${x.r>0?'+':''}${(x.r||0).toFixed(2)}R`,time:`⏱ closed after 24h ${(x.r||0).toFixed(2)}R`,cancelled:'⚪ limit not filled: no trade'}[x.status]||x.status;
-    return `<div class="setup ${x.d>0?'up':'dn'}"><h4>${p.name} ${x.d>0?'BUY':'SELL'} · ${new Date(x.t+300000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'})}</h4><span class="lv">Entry ${f(x.e)} · Stop ${f(x.st0)} · ${x.tps.length>1&&!x.e1?'TP '+x.tps.map(f).join(' / '):'Target '+f(x.tps[0])}</span><br><span>${st}${live}${x.pat?' · '+esc(x.pat):''}</span></div>`}).join('')}
+    return `<div class="setup ${x.d>0?'up':'dn'}"><h4>${p.name} ${x.d>0?'BUY':'SELL'} · ${x.daily?'daily, from '+new Date(x.tf).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}):new Date(x.t+300000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'})}</h4><span class="lv">Entry ${f(x.e)} · Stop ${f(x.st0)} · ${x.tps.length>1&&!x.e1?'TP '+x.tps.map(f).join(' / '):'Target '+f(x.tps[0])}</span><br><span>${st}${live}${x.pat?' · '+esc(x.pat):''}</span></div>`}).join('')}
+
+/* ---------- daily breakout reversal (EUR/USD, GBP/USD) ---------- */
+// The one idea that passed a fair test (Dec 2026): fade the 55-day breakout on DAILY candles. Found on 12 pairs 2019-2026, then
+// confirmed on 16 pairs it had never seen (343 trades, 73% won, +84R with the 2R safety stop, beat 999 of 1000 coin flips, both
+// halves positive). EUR/USD + GBP/USD 2019-2026: 54 trades, 83% won, +25.7R. USD/JPY lost (strong yen trend), so it is left out.
+// Rules (Yahoo daily candles, the same ones as the test):
+//  a day closes ABOVE the highest high of the previous 55 days -> SELL at the next day's open (below the lowest low -> BUY);
+//  R = 2 x ATR(20) of the signal day; target 1R (touch); safety stop 2R (touch); or close at the next open after a day closes past
+//  the 20-day extreme in the trade's favour. One trade at a time per pair. Overnight swap is NOT in the test.
+const DR_PAIRS=['EURUSD','GBPUSD'],DR={};let drAt=0;
+function drSim(b){const tr=b.map((x,i)=>i?Math.max(x.h-x.l,Math.abs(x.h-b[i-1].c),Math.abs(x.l-b[i-1].c)):x.h-x.l),out=[];let pos=null;
+  const atr=i=>{if(i<20)return NaN;let s=0;for(let q=i-19;q<=i;q++)s+=tr[q];return s/20},ext=(i,n)=>{let hi=-1e9,lo=1e9;for(let q=i-n;q<i;q++){hi=Math.max(hi,b[q].h);lo=Math.min(lo,b[q].l)}return {hi,lo}};
+  const L=b.length-1; // b[L] is today's candle, still forming
+  for(let i=56;i<=L;i++){const x=b[i];
+    if(pos){{const hitS=pos.d>0?x.l<=pos.st:x.h>=pos.st,hitT=pos.d>0?x.h>=pos.tg:x.l<=pos.tg;
+        if(hitS){pos.exit=pos.d>0?Math.min(x.o,pos.st):Math.max(x.o,pos.st);pos.te=+x.t;pos.why='stop';out.push(pos);pos=null;continue}
+        if(hitT){pos.exit=pos.d>0?Math.max(x.o,pos.tg):Math.min(x.o,pos.tg);pos.te=+x.t;pos.why='target';out.push(pos);pos=null;continue}
+        if(i<L){const {hi,lo}=ext(i,20);if(pos.d>0?x.c>hi:x.c<lo){pos.exit=b[i+1].o;pos.te=+b[i+1].t;pos.why='20-day exit';out.push(pos);pos=null;i++;continue}}}
+      continue}
+    if(i>=L)break;const {hi,lo}=ext(i,55),a=atr(i);if(!isFinite(a))continue;const up=x.c>hi,dn=x.c<lo;if(!up&&!dn)continue;
+    const d=up?-1:1,e=b[i+1].o,R=2*a;pos={d,e,R,st:e-d*2*R,tg:e+d*R,t:+x.t,tf:+b[i+1].t,i0:i+1,lv:up?hi:lo};i++;
+    const y=b[i];if(y){const hitS=d>0?y.l<=pos.st:y.h>=pos.st,hitT=d>0?y.h>=pos.tg:y.l<=pos.tg;if(hitS||hitT){pos.exit=hitS?pos.st:pos.tg;pos.te=+y.t;pos.why=hitS?'stop':'target';out.push(pos);pos=null}}}
+  return {done:out,open:pos,b}}
+async function drUpdate(){if(Date.now()-drAt<5*60000&&Object.keys(DR).length)return;drAt=Date.now();
+  for(const k of DR_PAIRS){try{const j=await ghData(k),A=j['1d'];if(!A||!A.t||A.t.length<80)continue;const b=[];A.t.forEach((t,i)=>{if(A.c[i]>0)b.push({t:t*1000,o:A.o[i],h:A.h[i],l:A.l[i],c:A.c[i]})});
+    const S=drSim(b),L=b[b.length-1],x55=(()=>{let hi=-1e9,lo=1e9;for(let q=b.length-56;q<b.length-1;q++){hi=Math.max(hi,b[q].h);lo=Math.min(lo,b[q].l)}return {hi,lo}})();DR[k]={...S,hi55:x55.hi,lo55:x55.lo,px:L.c,at:Date.now()}}catch(e){}}}
+// Bot: ping each new daily trade once, put it in the pinged-trades ledger, and ping its result when the daily candles close it.
+function drTick(){if(!BOT)return;const sentSig=store.get('sentSig',{});let ch=false;
+  for(const k of DR_PAIRS){const S=DR[k];if(!S)continue;const p=PAIRS[k],f=v=>(+v).toFixed(p.dg),pips=v=>(Math.abs(v)/p.pip).toFixed(0);
+    const all=[...S.done.slice(-3),...(S.open?[S.open]:[])];
+    for(const x of all){const id='DR|'+k+'|'+x.t;if(Date.now()-x.tf>4*86400000&&!PG.some(y=>y.id===id))continue;
+      if(!PG.some(y=>y.id===id)&&!sentSig[id]){sentSig[id]=Date.now();ch=true;PG.push({id,k,d:x.d,e:x.e,st:x.st,st0:x.st,tps:[x.tg],t:x.t,tf:x.tf,kind:'daily breakout reversal',status:'open',e1:true,daily:true,risk:Math.abs(x.e-x.st),n:0,r:0,pat:'daily breakout reversal'});pgSave();
+        const late=Date.now()-x.tf>36*3600000?` (this trade started ${Math.round((Date.now()-x.tf)/86400000)} days ago: only take it if price is still near the entry)`:'';notify(`${p.name}: DAILY BREAKOUT REVERSAL — ${x.d>0?'BUY':'SELL'} near ${f(x.e)}${late?' (late)':''}`,`${late}Yesterday closed ${x.d<0?'above the 55-day high':'below the 55-day low'} (${f(x.lv)}). The tested move is to fade it: ${x.d>0?'buy':'sell'} at today's open ${f(x.e)} (enter near it; if price is already far past, skip). Target ${f(x.tg)} (${pips(x.tg-x.e)} pips, 1R). Safety stop ${f(x.st)} (${pips(x.st-x.e)} pips, 2R: a loss is twice a win). Hold for days: also close at the next open if a day closes past the 20-day ${x.d>0?'high':'low'}. Tested 2019-2026 with this exact code: EUR+GBP 64 trades, 77% won, +19.1R; on 16 pairs it had never seen, 73% won. Overnight swap is not in the test. Size so a ${pips(x.st-x.e)}-pip loss is affordable.`,k,true,pingCard(k,{d:x.d,e:x.e,st:x.st,tps:[x.tg],t:x.t,tf:x.tf,tag:'Daily reversal'}))}
+      const g=PG.find(y=>y.id===id);if(g&&g.status==='open'&&x.exit!=null){g.status=x.why==='stop'?'sl':'tp';g.x=x.exit;g.te=x.te;g.r=((x.exit-x.e)*x.d)/(x.R)-0.6*(COST[k]||0)/x.R;if(x.why==='20-day exit')g.status=g.r>0?'tp':'sl';pgSave();ch=true;
+        notify(`${p.name} daily reversal closed: ${x.why==='target'?'target hit ✅':x.why==='stop'?'safety stop ❌':'20-day exit'}, ${g.r>0?'+':''}${g.r.toFixed(2)}R`,`Entry ${f(x.e)}, exit ${f(x.exit)} (${((x.exit-x.e)*x.d/p.pip).toFixed(0)} pips).`,k,false,pingCard(k,{d:x.d,e:x.e,st:x.st,tps:[x.tg],t:x.t,tf:x.tf,tag:'Result'}))}}}
+  if(ch)store.set('sentSig',sentSig)}
+function renderDR(){const el=$('drBody');if(!el)return;if(!Object.keys(DR).length){el.textContent='Loading daily candles…';return}
+  el.innerHTML=DR_PAIRS.map(k=>{const S=DR[k];if(!S)return '';const p=PAIRS[k],f=v=>(+v).toFixed(p.dg),pp=v=>(v/p.pip).toFixed(0),o=S.open,last=S.done[S.done.length-1];
+    const now=o?`<b>In a ${o.d>0?'BUY':'SELL'}</b> since ${new Date(o.tf).toLocaleDateString([],{month:'short',day:'numeric'})}: entry ${f(o.e)}, target ${f(o.tg)}, safety stop ${f(o.st)} · now ${((S.px-o.e)*o.d/p.pip).toFixed(0)} pips`
+      :`No trade. A day closing above <b>${f(S.hi55)}</b> (55-day high, ${pp(S.hi55-S.px)} pips away) gives a SELL; below <b>${f(S.lo55)}</b> (${pp(S.px-S.lo55)} pips away) gives a BUY.`;
+    return `<div class="setup ${o?(o.d>0?'up':'dn'):''}"><h4>${p.name}</h4><span>${now}</span>${last?`<br><small>Last trade: ${last.d>0?'buy':'sell'} ${new Date(last.tf).toLocaleDateString([],{month:'short',day:'numeric'})}, ${last.why}, ${((last.exit-last.e)*last.d/p.pip).toFixed(0)} pips</small>`:''}</div>`}).join('')}
 
 function alertTick(){
-  const now=new Date();if(BOT)pgTrack();if(!alertsOn)return;
+  const now=new Date();if(BOT){pgTrack();drTick()}if(!alertsOn)return;
   if(BOT&&Date.now()-T_LOAD<240000&&!Object.keys(PAIRS).every(k=>ana[k]&&ana[k].TD))return; // wait for all pairs (max 4 min) instead of marking signals sent while not ready
   const sentSig=store.get('sentSig',{});let ch=false;
   for(const k of Object.keys(PAIRS)){

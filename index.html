@@ -1608,17 +1608,21 @@ function jnSync(){let ch=false;for(const x of JN){if(!x.pid||(x.res&&x.res.how==
     if(g&&jnFinal[g.status]&&(!x.res||x.res.r!==g.r)){x.res={r:+(+g.r||0).toFixed(2),how:'auto'};ch=true}
     if(g&&g.status==='cancelled'&&!x.res){x.res={r:0,how:'auto',nofill:1};ch=true}}if(ch)jnSave()}
 window.jnOpen=(pid)=>{const g=pid?PG.find(y=>y.id===pid):null,ex=pid?JN.find(x=>x.pid===pid):null;
-  jnEdit=ex?{...ex}:{id:'j'+Date.now(),pid:pid||null,k:g?g.k:'EURUSD',d:g?g.d:1,e:g?g.e:null,st:g?g.st0:null,tg:g?g.tps[0]:null,t:g?g.t:Date.now(),took:true,why:[],note:'',res:null};renderJN();
+  jnEdit=ex?{...ex}:{id:'j'+Date.now(),pid:pid||null,k:g?g.k:'EURUSD',d:g?g.d:1,e:g?g.e:null,st:g?g.st0:null,tg:g?g.tps[0]:null,t:g?g.t:Date.now(),took:null,why:[],note:'',res:null};renderJN();
   const el=$('jnForm');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})};
-window.jnSet=(f,v)=>{if(!jnEdit)return;if(f==='why'){const i=jnEdit.why.indexOf(v);i<0?jnEdit.why.push(v):jnEdit.why.splice(i,1)}else jnEdit[f]=v;renderJN()};
-window.jnResult=(v)=>{if(!jnEdit)return;const r=parseFloat(v);jnEdit.res=v===''||isNaN(r)?null:{r,how:'manual'};renderJN()};
+// Autosave: every tick, choice, note keystroke and result is stored at once (no Save button).
+window.jnNoteIn=(v)=>{if(jnEdit){jnEdit.note=v;jnCommit()}};
+window.jnCommit=()=>{if(!jnEdit)return;const i=JN.findIndex(x=>x.id===jnEdit.id),c={...jnEdit,why:[...jnEdit.why]};i<0?JN.push(c):JN[i]=c;jnSync();jnSave();try{renderPinged()}catch(e){}};
+window.jnSet=(f,v)=>{if(!jnEdit)return;if(f==='why'){const i=jnEdit.why.indexOf(v);i<0?jnEdit.why.push(v):jnEdit.why.splice(i,1)}else jnEdit[f]=v;jnCommit();renderJN()};
+window.jnResult=(v)=>{if(!jnEdit)return;const r=parseFloat(v);jnEdit.res=v===''||isNaN(r)?null:{r,how:'manual'};jnCommit();renderJN()};
 window.jnStore=()=>{if(!jnEdit)return;jnEdit.note=($('jnNote')||{}).value||'';const i=JN.findIndex(x=>x.id===jnEdit.id);i<0?JN.push(jnEdit):JN[i]=jnEdit;jnEdit=null;jnSync();jnSave();renderJN();renderPinged()};
+window.jnEditId=(id)=>{const x=JN.find(y=>y.id===id);if(!x)return;jnEdit={...x,why:[...x.why]};renderJN();const el=$('jnForm');if(el)el.scrollIntoView({behavior:'smooth',block:'center'})};
 window.jnCancel=()=>{jnEdit=null;renderJN()};
 window.jnDel=(id)=>{if(!confirm('Delete this journal entry?'))return;JN=JN.filter(x=>x.id!==id);jnSave();renderJN();renderPinged()};
 window.jnExport=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(JN,null,1)],{type:'application/json'}));a.download='fx-desk-journal-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
 window.jnImport=(inp)=>{const f=inp.files&&inp.files[0];if(!f)return;f.text().then(t=>{const L=JSON.parse(t);if(!Array.isArray(L))throw 0;const have=new Set(JN.map(x=>x.id));let n=0;for(const x of L)if(x&&x.id&&!have.has(x.id)){JN.push(x);n++}jnSave();renderJN();alert(n+' entries added.')}).catch(()=>alert('That file is not a journal export.'))};
 function renderJN(){const el=$('jnBody');if(!el)return;const nt=$('jnNote');if(nt&&jnEdit)jnEdit.note=nt.value;jnSync();
-  const fm=(k,v)=>v==null||v===''?'–':fmtP(k,v),done=JN.filter(x=>x.res&&!x.res.nofill),took=done.filter(x=>x.took),skip=done.filter(x=>!x.took);
+  const fm=(k,v)=>v==null||v===''?'–':fmtP(k,v),done=JN.filter(x=>x.res&&!x.res.nofill),took=done.filter(x=>x.took===true),skip=done.filter(x=>x.took===false);
   const st=a=>a.length?`${a.length} trade${a.length===1?"":"s"}, ${Math.round(100*a.filter(x=>x.res.r>0).length/a.length)}% won, ${a.reduce((p,x)=>p+x.res.r,0)>=0?'+':''}${a.reduce((p,x)=>p+x.res.r,0).toFixed(1)}R`:'none yet';
   let h='';
   if(jnEdit){const x=jnEdit,p=PAIRS[x.k],chk=(r)=>`<label style="display:block;margin:2px 0"><input type="checkbox" ${x.why.includes(r)?'checked':''} onchange="jnSet('why',${esc(JSON.stringify(r)).replace(/"/g,'&quot;')})"> ${esc(r)}</label>`;
@@ -1626,21 +1630,21 @@ function renderJN(){const el=$('jnBody');if(!el)return;const nt=$('jnNote');if(n
       <h4>${x.pid?'Pinged trade: ':'New entry: '}${x.pid?p.name+' '+(x.d>0?'BUY':'SELL')+' at '+fm(x.k,x.e):''}</h4>
       ${x.pid?'':`<select onchange="jnSet('k',this.value)">${['EURUSD','GBPUSD','USDJPY'].map(k=>`<option value="${k}" ${k===x.k?'selected':''}>${PAIRS[k].name}</option>`).join('')}</select>
         <select onchange="jnSet('d',+this.value)"><option value="1" ${x.d>0?'selected':''}>BUY</option><option value="-1" ${x.d<0?'selected':''}>SELL</option></select><br>`}
-      <label><input type="radio" name="jnTook" ${x.took?'checked':''} onchange="jnSet('took',true)"> I took it</label> &nbsp;
-      <label><input type="radio" name="jnTook" ${x.took?'':'checked'} onchange="jnSet('took',false)"> I skipped it</label>
+      <label><input type="radio" name="jnTook" ${x.took===true?'checked':''} onchange="jnSet('took',true)"> I took it</label> &nbsp;
+      <label><input type="radio" name="jnTook" ${x.took===false?'checked':''} onchange="jnSet('took',false)"> I skipped it</label>
       <div style="margin-top:6px"><b>Why? Tick everything you saw</b><br><small>Looked good:</small>${JN_GOOD.map(chk).join('')}<small>Warning signs:</small>${JN_BAD.map(chk).join('')}</div>
-      <textarea id="jnNote" rows="2" style="width:100%;margin-top:4px" placeholder="Anything else you saw (optional)">${esc(x.note||'')}</textarea>
+      <textarea id="jnNote" rows="2" style="width:100%;margin-top:4px" placeholder="Anything else you saw (optional)" oninput="jnNoteIn(this.value)">${esc(x.note||'')}</textarea>
       <div style="margin-top:4px">Result in R ${x.pid?'<small>(filled in automatically when the bot closes the trade; type one only if yours was different)</small>':'<small>(1 = target, -1 = stop, 0 = break-even; leave empty until it closes)</small>'}:
         <input type="number" step="0.1" style="width:70px" value="${x.res&&x.res.how==='manual'?x.res.r:''}" onchange="jnResult(this.value)"></div>
-      <div style="margin-top:8px"><button class="btn" onclick="jnStore()">Save</button> <button class="btn" onclick="jnCancel()">Cancel</button></div></div>`}
+      <div style="margin-top:8px"><small>✓ Saved automatically as you tick.</small> <button class="btn" onclick="jnCancel()">Close</button></div></div>`}
   else h+=`<button class="btn" onclick="jnOpen(null)">+ Add a trade I took or skipped</button> <small>or press 📝 on a pinged trade above</small>`;
   h+=`<div style="margin-top:10px"><b>Trades you took:</b> ${st(took)}<br><b>Pinged trades you skipped:</b> ${st(skip)} <small>(if these lose more than the ones you take, your judgement is adding something)</small></div>`;
   if(done.length){const rows=[...JN_GOOD,...JN_BAD].map(r=>{const a=took.filter(x=>x.why.includes(r));if(!a.length)return '';const w=Math.round(100*a.filter(x=>x.res.r>0).length/a.length),R=a.reduce((p,x)=>p+x.res.r,0);
       return `<tr><td>${esc(r)}</td><td style="text-align:right">${a.length}</td><td style="text-align:right">${w}%</td><td style="text-align:right">${R>=0?'+':''}${R.toFixed(1)}R</td></tr>`}).join('');
     if(rows)h+=`<table style="width:100%;font-size:12px;margin-top:6px"><tr><th style="text-align:left">When you ticked…</th><th>trades</th><th>won</th><th>total</th></tr>${rows}</table><small>Small numbers mean little: wait for 30+ results before trusting any line.</small>`}
-  const nRes=done.length;h+=`<div style="margin-top:8px"><b>${nRes} of 30</b> results logged. ${nRes>=30?'Ready: export the file and send it to Claude to test whether your reasons beat the desk.':'At 30, export the file and have it tested.'}</div>`;
+  const nRes=took.length+skip.length;h+=`<div style="margin-top:8px"><b>${nRes} of 30</b> results logged. ${nRes>=30?'Ready: export the file and send it to Claude to test whether your reasons beat the desk.':'At 30, export the file and have it tested.'}</div>`;
   const L=[...JN].sort((a,b)=>b.t-a.t).slice(0,15);
-  if(L.length)h+=`<div style="margin-top:8px">${L.map(x=>{const p=PAIRS[x.k];return `<div style="border-top:1px solid var(--line,#333);padding:4px 0"><b>${p?p.name:x.k} ${x.d>0?'BUY':'SELL'}</b> · ${new Date(x.t).toLocaleDateString([],{month:'short',day:'numeric'})} · ${x.took?'took':'skipped'} · ${x.res?(x.res.nofill?'limit not filled':(x.res.r>0?'✅ +':x.res.r<0?'❌ ':'➖ ')+x.res.r.toFixed(2)+'R'):'⏳ open'}<br><small>${x.why.map(esc).join(' · ')||'no reason ticked'}${x.note?' — '+esc(x.note):''}</small> <a href="#" onclick="jnOpen(null);jnEdit={...JN.find(y=>y.id==='${x.id}')};renderJN();return false">edit</a> · <a href="#" onclick="jnDel('${x.id}');return false">delete</a></div>`}).join('')}</div>`;
+  if(L.length)h+=`<div style="margin-top:8px">${L.map(x=>{const p=PAIRS[x.k];return `<div style="border-top:1px solid var(--line,#333);padding:4px 0"><b>${p?p.name:x.k} ${x.d>0?'BUY':'SELL'}</b> · ${new Date(x.t).toLocaleDateString([],{month:'short',day:'numeric'})} · ${x.took===true?'took':x.took===false?'skipped':'took or skipped? not answered'} · ${x.res?(x.res.nofill?'limit not filled':(x.res.r>0?'✅ +':x.res.r<0?'❌ ':'➖ ')+x.res.r.toFixed(2)+'R'):'⏳ open'}<br><small>${x.why.map(esc).join(' · ')||'no reason ticked'}${x.note?' — '+esc(x.note):''}</small> <a href="#" onclick="jnEditId('${x.id}');return false">edit</a> · <a href="#" onclick="jnDel('${x.id}');return false">delete</a></div>`}).join('')}</div>`;
   h+=`<div style="margin-top:8px"><button class="btn" onclick="jnExport()">⬇ Export journal</button> <label class="btn" style="cursor:pointer">⬆ Import<input type="file" accept=".json" style="display:none" onchange="jnImport(this)"></label><br><small>Saved in this browser only. Export now and then as a backup (and to move it to your phone).</small></div>`;
   el.innerHTML=h}
 

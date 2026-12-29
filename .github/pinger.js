@@ -110,6 +110,34 @@ async function oaArchive() {
       out[k][m] = Object.values(OAR[k][m]).sort((a, b) => a[0] - b[0]); } }
   return out;
 }
+// FXCM archive (Dec 29 2026): candles older than the OANDA archive came from Yahoo and were off by up to ~8 pips on GBP/USD.
+// FXCM's free public 1-minute candles (one file per finished week) match TradingView's OANDA candles: 91-93% within 0.5 pip,
+// median 0.15 pip (checked on Dec 20-26 2026). Built into 5m and 15m mid-price candles for the last 28 days -> fxcm.json.
+// FXCM weeks start on Sunday; week 1 is the first Sunday on or after Jan 1 (week 51 of 2026 = Dec 20-26).
+const zlib = require('zlib');
+const FXW = {};
+function fxcmWeeks() { const out = [], now = Date.now();
+  for (let back = 0; back <= 5; back++) { const d = new Date(now - back * 7 * 86400000); const sun = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - d.getUTCDay());
+    const y = new Date(sun).getUTCFullYear(), j1 = Date.UTC(y, 0, 1), first = j1 + ((7 - new Date(j1).getUTCDay()) % 7) * 86400000;
+    if (sun < first) { const y0 = y - 1, j0 = Date.UTC(y0, 0, 1), f0 = j0 + ((7 - new Date(j0).getUTCDay()) % 7) * 86400000; out.push([y0, Math.round((sun - f0) / 604800000) + 1]); }
+    else out.push([y, Math.round((sun - first) / 604800000) + 1]); }
+  return out; }
+async function fxcmArchive() { const cut = Date.now() / 1000 - 28 * 86400, res = {};
+  for (const k of ['EURUSD', 'GBPUSD', 'USDJPY']) { const b5 = new Map();
+    for (const [y, w] of fxcmWeeks()) { const id = `${k}/${y}/${w}`;
+      if (!FXW[id]) { try { const r = await fetch(`https://candledata.fxcorporate.com/m1/${id}.csv.gz`); if (!r.ok) continue;
+          const raw = zlib.gunzipSync(Buffer.from(await r.arrayBuffer())), txt = raw[0] === 0xff || raw[1] === 0 ? raw.toString('utf16le') : raw.toString('utf8'), rows = [];
+          for (const ln of txt.split(/\r?\n/).slice(1)) { const c = ln.replace(/^\uFEFF/, '').split(','); if (c.length < 9) continue; const [mo, dd, yr] = c[0].slice(0, 10).split('/');
+            const t = Date.UTC(+yr, +mo - 1, +dd, +c[0].slice(11, 13), +c[0].slice(14, 16)) / 1000; if (!isFinite(t)) continue;
+            rows.push([t, (+c[1] + +c[5]) / 2, (+c[2] + +c[6]) / 2, (+c[3] + +c[7]) / 2, (+c[4] + +c[8]) / 2]); }
+          if (rows.length) FXW[id] = rows; await sleep(300); } catch (e) { log('FXCM ' + id + ' failed:', e.message); } }
+      for (const [t, o, h, l, c] of FXW[id] || []) { if (t < cut) continue; const s = Math.floor(t / 300) * 300, x = b5.get(s);
+        if (!x) b5.set(s, [s, o, h, l, c]); else { x[2] = Math.max(x[2], h); x[3] = Math.min(x[3], l); x[4] = c; } } }
+    const r5 = [...b5.values()].sort((a, b) => a[0] - b[0]), m15 = new Map();
+    for (const [t, o, h, l, c] of r5) { const s = Math.floor(t / 900) * 900, x = m15.get(s); if (!x) m15.set(s, [s, o, h, l, c]); else { x[2] = Math.max(x[2], h); x[3] = Math.min(x[3], l); x[4] = c; } }
+    const rd = a => a.map(([t, ...v]) => [t, ...v.map(p => +p.toFixed(k.includes('JPY') ? 4 : 6))]);
+    res[k] = { 5: rd(r5), 15: rd([...m15.values()]) }; }
+  return res; }
 async function publishData() {
   const repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN;
   if (!repo || !token) return;
@@ -130,6 +158,7 @@ async function publishData() {
       if (sig == null) { const r = await fetch(`https://raw.githubusercontent.com/${repo}/data/signals.json?t=${Date.now()}`); if (r.ok) sig = await r.text(); }
       if (sig != null) fs.writeFileSync(`${DIR}/signals.json`, sig); } catch (e) { log('signals write failed:', e.message); }
     try { fs.writeFileSync(`${DIR}/oanda.json`, JSON.stringify(await oaArchive())); } catch (e) { log('OANDA archive write failed:', e.message); }
+    try { fs.writeFileSync(`${DIR}/fxcm.json`, JSON.stringify(await fxcmArchive())); } catch (e) { log("FXCM archive write failed:", e.message); }
     let state = null; try { state = page ? JSON.parse(await page.evaluate(() => window.fxBotState ? window.fxBotState() : '[]')) : null; } catch (e) {}
     fs.writeFileSync(`${DIR}/status.json`, JSON.stringify({ at: new Date().toISOString(), runStarted: STARTED, aplusOnly: aplus, target: hookOk ? 'discord' : 'ntfy', pairs: state, log: LOG }, null, 1));
     sh('git checkout -q --orphan next'); sh('git add -A'); sh('git commit -q -m "candles"');

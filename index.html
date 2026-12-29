@@ -562,16 +562,20 @@ async function pollOanda(){
 }
 // OANDA archive: every finished OANDA 5m/15m candle the background bot saw (it polls TradingView's OANDA prices every 3 s, like this
 // page), published as oanda.json on the data branch. With it, older candles match TradingView too, not only ones seen on this device.
-const oaArc={};let oaArcAt=0;
+const oaArc={},fxArc={};let oaArcAt=0;
 async function loadOaArc(){if(Date.now()-oaArcAt<10*60000)return;oaArcAt=Date.now();
   try{const j=await (await fetch(GH_DATA+'oanda.json?t='+Math.floor(Date.now()/600000))).json();
-    for(const k in j){const A=oaArc[k]={};for(const m in j[k])for(const [t,o,h,l,c] of j[k][m])A[m+':'+t*1000]={o,h,l,c}}}catch(e){}}
-const oaGet=(k,m,t)=>{if(fxClosed(new Date(t)))return null;const r=oa[k]&&oa[k][m+':'+t];if(r&&r.seen>=t+m*60000-30000)return r;return oaArc[k]&&oaArc[k][m+':'+t]||null};
+    for(const k in j){const A=oaArc[k]={};for(const m in j[k])for(const [t,o,h,l,c] of j[k][m])A[m+':'+t*1000]={o,h,l,c}}}catch(e){}
+  // FXCM's finished weeks (last 28 days), for candles older than the OANDA archive: 91-93% within 0.5 pip of TradingView's OANDA
+  // candles (median 0.15 pip, Dec 2026 check), where the Yahoo feed was off by up to ~8 pips on GBP/USD.
+  try{const j=await (await fetch(GH_DATA+'fxcm.json?t='+Math.floor(Date.now()/600000))).json();
+    for(const k in j){const A=fxArc[k]={};for(const m in j[k])for(const [t,o,h,l,c] of j[k][m])A[m+':'+t*1000]={o,h,l,c,fx:1}}}catch(e){}}
+const oaGet=(k,m,t)=>{if(fxClosed(new Date(t)))return null;const r=oa[k]&&oa[k][m+':'+t];if(r&&r.seen>=t+m*60000-30000)return r;return oaArc[k]&&oaArc[k][m+':'+t]||fxArc[k]&&fxArc[k][m+':'+t]||null};
 // Replace feed candles by the checked OANDA ones (5 and 15 minutes); 1-hour candles are rebuilt from 12 OANDA 5-minute candles.
 function oaApply(k,b,m){if(!b)return b;const ms=m*60000;
   for(const x of b){const t=+x.t;let r=m<=15?oaGet(k,m,t):null;
     if(m===60){const p=[];for(let q=0;q<12;q++){const y=oaGet(k,5,t+q*300000);if(!y)break;p.push(y)}if(p.length===12)r={o:p[0].o,h:Math.max(...p.map(y=>y.h)),l:Math.min(...p.map(y=>y.l)),c:p[11].c}}
-    if(r){if(!x.oa)x.fc=x.c-(x.sh||0);x.o=r.o;x.h=r.h;x.l=r.l;x.c=r.c;x.oa=1;x.sh=0}}
+    if(r){if(!x.oa)x.fc=x.c-(x.sh||0);x.o=r.o;x.h=r.h;x.l=r.l;x.c=r.c;x.oa=1;x.sh=0;if(r.fx)x.fxc=1}}
   // published candles can be up to ~10 minutes behind: add the checked OANDA candles that came after them
   // and Yahoo sometimes stops for hours (USD/JPY on 25 Dec 2026): every OANDA candle after the feed's last one is added, gaps included,
   // so the chart and the analysis follow OANDA while Yahoo is silent.
@@ -1906,7 +1910,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
     const t=y(Math.max(b.o,b.c)),bh=Math.max(1,Math.abs(y(b.o)-y(b.c))),bw=Math.max(1,Math.round(cw*0.7));g.fillRect(Math.round(xc-bw/2),t,bw,bh)}
   window.mapGeo={B,lo,hi,H,W,R,cw,dg,tf,UP,DN,dk};
   // How many of the candles on screen are OANDA's own (the same prices TradingView shows for OANDA:EURUSD etc.)
-  {const nO=B.filter(b=>b.oa).length,gp=mtf[pair]&&mtf[pair].gap,t=gp&&tf!=='d'?`⚠ No ${PAIRS[pair].name} candles after ${gp.when} (holiday gap in the feed) · OANDA closed at ${gp.px}`:tf==='d'?'Daily candles: desk feed (OANDA check covers 5m, 15m and 1H)':nO===N?`✓ All ${N} candles are OANDA's, same as TradingView`:nO?`✓ ${nO} of ${N} candles are OANDA's (same as TradingView); the rest are from the desk's feed`:`Candles from the desk's feed, not yet checked against OANDA`;
+  {const nO=B.filter(b=>b.oa).length,gp=mtf[pair]&&mtf[pair].gap,t=gp&&tf!=='d'?`⚠ No ${PAIRS[pair].name} candles after ${gp.when} (holiday gap in the feed) · OANDA closed at ${gp.px}`:tf==='d'?'Daily candles: desk feed (OANDA check covers 5m, 15m and 1H)':nO===N?`✓ All ${N} candles match TradingView's OANDA candles (OANDA, or FXCM for older weeks)`:nO?`✓ ${nO} of ${N} candles match TradingView's OANDA candles (OANDA, or FXCM for older weeks); the rest are from the desk's feed`:`Candles from the desk's feed, not yet checked against OANDA`;
     g.font='bold 10px -apple-system,"Trebuchet MS",Roboto,sans-serif';const w=g.measureText(t).width+10;g.globalAlpha=.85;g.fillStyle=dk?'#131722':'#fff';g.fillRect(4,H-36,w,15);g.globalAlpha=1;
     g.fillStyle=gp&&tf!=='d'?'#ff9800':nO===N&&tf!=='d'?UP:dk?'#b2b5be':'#6a6d78';g.fillText(t,9,H-25);used.push({x0:4,x1:4+w,y:H-25})}
   // Pinged trades that are still live on this pair: entry, stop and target lines, labelled, so the chart always shows the trade that was sent.

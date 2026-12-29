@@ -125,6 +125,10 @@ async function publishData() {
       for (const [iv, range] of IV) { j[iv] = await yahoo(sym, iv, range); await sleep(500); }
       fs.writeFileSync(`${DIR}/${k}.json`, JSON.stringify(j));
     }
+    // Pinged trades: from the page, or (first publish of a run, before the page is open) carried over from the last published list.
+    try { let sig = null; try { if (page) sig = await page.evaluate(() => window.fxPinged ? window.fxPinged() : null); } catch (e) {}
+      if (sig == null) { const r = await fetch(`https://raw.githubusercontent.com/${repo}/data/signals.json?t=${Date.now()}`); if (r.ok) sig = await r.text(); }
+      if (sig != null) fs.writeFileSync(`${DIR}/signals.json`, sig); } catch (e) { log('signals write failed:', e.message); }
     try { fs.writeFileSync(`${DIR}/oanda.json`, JSON.stringify(await oaArchive())); } catch (e) { log('OANDA archive write failed:', e.message); }
     let state = null; try { state = page ? JSON.parse(await page.evaluate(() => window.fxBotState ? window.fxBotState() : '[]')) : null; } catch (e) {}
     fs.writeFileSync(`${DIR}/status.json`, JSON.stringify({ at: new Date().toISOString(), runStarted: STARTED, aplusOnly: aplus, target: hookOk ? 'discord' : 'ntfy', pairs: state, log: LOG }, null, 1));
@@ -164,6 +168,10 @@ let page = null, openedAt = 0;
       await discord(title, body, loud, card, png);
     });
     await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    // Pinged trades survive restarts: the last published list is handed back to the page, which keeps following open trades.
+    try { const r = await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/data/signals.json?t=${Date.now()}`);
+      if (r.ok) { const j = await r.text(); await page.waitForFunction(() => !!window.fxPingedLoad, { timeout: 60000 }); await page.evaluate((x) => window.fxPingedLoad(x), j); log('pinged trades restored'); }
+    } catch (e) { log('pinged trades restore failed:', e.message); }
     openedAt = Date.now();
     log('site opened in background mode');
   };

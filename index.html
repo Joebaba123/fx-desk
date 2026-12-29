@@ -201,6 +201,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
     <div>
       <h1>FX decision desk</h1>
       <p class="note">Buy and sell reads for EUR/USD, GBP/USD and USD/JPY: recent 15-minute FVGs by type, confirmed by closed 5-minute candles, buys and sells alike. Every win rate on this page comes from a test after costs, never a guess. No prediction is certain: size every trade so being wrong is affordable.</p>
+      <p class="trust" style="border-left-color:#f23645"><b>Honest 8-year test (Dec 2026):</b> the good 60-day figures below did not hold up. From 2019 to 2026 on FXCM candles, after costs, the A+ entries lost on all three pairs: EUR/USD 553 trades, 49% won, −71.7R; GBP/USD 625 trades, 48% won, −64.6R; USD/JPY 71 trades, 35% won, −13.9R. That is no better than choosing buy or sell with a coin flip. The candle patterns, filters and 1:3 targets tested on top did not fix it, and neither did daily trend following on 12 pairs. Use the pings for practice or on a demo account, not with money you need.</p>
     </div>
     <div class="tabs" id="tabs" role="group" aria-label="Instrument"></div>
   </header>
@@ -345,7 +346,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
         <p class="note" id="alertState"></p>
         <label for="watchSel">Watch for signals on</label>
         <select id="watchSel"><option value="current">The pair on screen</option><option value="all">All 3 pairs</option></select>
-        <p class="note">The desk only takes A+ setups: the daily and 4-hour trends both point the trade's way. In the 60-day replay (Oct 22 to Dec 18) A+ won 22 of 28 trades (+0.59R each); the standard setups it no longer takes won 57% (+0.11R each). That is about 3 trades a week over the 3 pairs. You get a heads-up when price reaches an A+ FVG, then the entry.</p>
+        <p class="note">The desk only takes A+ setups: the daily and 4-hour trends both point the trade's way. In the 60-day replay (Oct 22 to Dec 18) A+ won 22 of 28 trades (+0.59R each); the standard setups it no longer takes won 57% (+0.11R each). Over 2019 to 2026 the same A+ entries won about 48% and lost money on every pair (see the warning above). That is about 3 trades a week over the 3 pairs. You get a heads-up when price reaches an A+ FVG, then the entry.</p>
       </section>
       <section class="card">
         <h2 class="h3">Settings</h2>
@@ -843,6 +844,7 @@ const TD_TEST2={EURUSD:'45 trades, 58% won, +0.30R per trade (+13.4R in total)',
 // alone over ~1,300 rule pairs: stop >= 5x cost, London/NY hours, a same-way sweep and the news windows helped in both halves; pin-bar
 // wicks hurt; round-number stops, rollover and the liquidity check did nothing. The FVG edge retest with those filters was added to
 // EUR/USD and GBP/USD (positive in both halves there); it was break-even on USD/JPY and lost on NZD/USD, so those keep their rules.
+const Y8_TEST={EURUSD:'2019 to 2026 (FXCM candles): 553 A+ trades, 49% won, −0.13R per trade, −71.7R in total; no better than a coin flip',GBPUSD:'2019 to 2026 (FXCM candles): 625 A+ trades, 48% won, −0.10R per trade, −64.6R in total; no better than a coin flip',USDJPY:'2019 to 2026 (FXCM candles): 71 A+ trades, 35% won, −0.20R per trade, −13.9R in total; no better than a coin flip',NZDUSD:'not tested over 8 years'};
 const TD_TEST={EURUSD:'replaying this exact rule on the last 60 days of 5-minute candles: 44 trades (about 3 every 4 days), 73% won, +0.41R per trade; 74% won in the first 30 days and 71% in the last 30. Main setup: an FVG edge retest (any FVG: type 1, 2, 3 or a plain gap, which added 13 trades at a higher win rate; the first CLOSED 5-minute candle that touches its edge and closes back out; entry at that close; one target at 1× the risk; only 02:00–12:00 New York time, not in the usual news minutes, and only when the stop is at least 5× the trading cost). Plus the TJR setup (4 of the trades): liquidity sweep, 5-minute break of structure by a candle close, limit at the FVG edge, only with the 4-hour trend, target at the next liquidity pool. Still a small sample',
  GBPUSD:'replaying this exact rule on the last 60 days: 29 trades (about 3 a week), 76% won, +0.56R per trade; 77% won in the first 30 days and 75% in the last 30. Main setup: the FVG edge retest on any FVG type in London/New York hours with one target at 1× the risk (as on EUR/USD), plus the sweep setups and the TJR setup (3 of the trades). Still a small sample',
  USDJPY:'replaying this exact rule on the last 60 days: 5 trades, 3 won, +0.78R per trade (1 from the TJR setup; the rest type 1 FVG, 2nd-candle confirmation, stop past nearby liquidity, TPs at liquidity capped at 1.5R / 2.5R / 3.5R). The FVG edge retest was about break-even here and the sweep → strong FVG setup lost in both halves, so neither is used',
@@ -928,8 +930,8 @@ const PAIR_RULE={
 const ruleCfg=k=>Object.assign({zones:'both',entry:'limit',filt:'none',dir:'daily',exit:'tp3'},PAIR_RULE[k]||{});
 // lab28: rules that made money in BOTH halves of the 60 days. GBP/USD had 1 such setting out of 450 and USD/JPY 3 out of 433, so
 // they were picked after seeing all the data and may be luck; NZD/USD had none, so it gives no entries.
-const PAIR_WARN={GBPUSD:'GBP/USD: 29 trades in the 60-day replay (76% won). Still a small sample: risk little.',
-  USDJPY:'USD/JPY: replaying the exact rule on 60 days gave only 5 trades (3 won). A tiny sample: risk very little.',EURUSD:'EUR/USD: 44 trades in the 60-day replay (73% won). Still a small sample: risk little.',NZDUSD:'NZD/USD: the only trade in 60 days lost, and every other rule lost on this pair. Watch-only: risk very little or none.'};
+const PAIR_WARN={GBPUSD:'GBP/USD: 76% won in the 60-day replay, but 2019-2026: 625 trades, 48% won, −64.6R. Practice or demo only.',
+  USDJPY:'USD/JPY: 2019-2026: 71 trades, 35% won, −13.9R. Practice or demo only.',EURUSD:'EUR/USD: 73% won in the 60-day replay, but 2019-2026: 553 trades, 49% won, −71.7R. Practice or demo only.',NZDUSD:'NZD/USD: the only trade in 60 days lost, and every other rule lost on this pair. Watch-only: risk very little or none.'};
 // TJR model (lab40, from his boot camp): a liquidity sweep (1-hour swing, previous day or Asia high/low), then a 5-minute break of
 // structure = a candle CLOSE past the latest swing (a swing high is an up candle then a down candle, at the higher wick of the two; a
 // wick alone is not a break), then a limit at the near edge of any FVG that move left (type 1, 2, 3 or plain), ONLY when the 4-hour
@@ -953,12 +955,12 @@ function gradeM(M,t,d){if(!M||!M.d||!M.h1||M.h1.length<30)return null;let c=grad
     c={n:nn,h4,S4:tjStruct(h4).tr,D:tjStruct(M.d).tr};gradeC.set(M,c)}
   const at=(X,dur,tr)=>{for(let i=X.length-1;i>=0;i--)if(+X[i].t+dur<=+t+300000)return tr[i];return 0};
   const a4=at(c.h4,14400000,c.S4)===d,ad=at(M.d,86400000,c.D)===d;return {a:a4&&ad,a4,ad}}
-const gradeTxt=g=>' A+ setup: the daily and 4-hour trends both agree (in the replay 22 of 28 of these won).';
+const gradeTxt=g=>' A+ setup: the daily and 4-hour trends both agree (22 of 28 won in the 60-day replay, but only about 48% won over 2019-2026, a loss after costs: practice or demo only).';
 const onlyAplus=()=>true; // the desk only takes A+ setups
 // Liquidity on the other side swept in the 2 hours before the signal (power-of-three "manipulation"). Not a filter (it cut the total
 // profit: 15 trades instead of 28), but in the replay these A+ trades won 13 of 15, so the ping says so.
 function sfTxt(k,t,d){try{const M=mtf[k],PLs=M&&liqPools(M);if(!PLs)return '';const b=M.m5;let j=b.length-1;while(j>0&&+b[j].t>t)j--;
-  const w=PLs.P.filter(x=>x.s===-d&&x.taken>=0&&x.taken<=j&&x.taken>=j-24).pop();return w?` Extra: the ${w.name} on the other side was swept in the 2 hours before (in the replay A+ trades with that won 13 of 15).`:''}catch(e){return ''}}
+  const w=PLs.P.filter(x=>x.s===-d&&x.taken>=0&&x.taken<=j&&x.taken>=j-24).pop();return w?` Extra: the ${w.name} on the other side was swept in the 2 hours before (60-day replay only: A+ trades with that won 13 of 15).`:''}catch(e){return ''}}
 // Equilibrium (premium/discount): the 50% line between the latest confirmed 15-minute swing high and swing low (2 candles each side).
 // Sells are best placed in the premium (upper) half, buys in the discount (lower) half. Context, not a rule: in the 60-day replay (Oct 5 to
 // Dec 25) the 4 A+ trades in the right half all won and the other 18 won 13; as a filter on the standard trades it did nothing (60% won).
@@ -974,7 +976,7 @@ function eqOf(k,t){try{const X=mtf[k]&&mtf[k].m15;if(!X||X.length<30)return null
     if(hi-lo>=3*a15)return {eq:(hi+lo)/2,sh:{p:hi,t:hT},sl:{p:lo,t:lT}}}
   return null}catch(e){return null}}
 function eqTxt(k,t,d,e){const q=eqOf(k,t);if(!q||!isFinite(e))return '';const f=v=>fmtP(k,v),good=d<0?e>q.eq:e<q.eq;
-  return ` Equilibrium: the entry ${f(e)} is in the ${e>q.eq?'premium (upper)':'discount (lower)'} half of the last 15-minute swing ${f(q.sl.p)}–${f(q.sh.p)} (50% at ${f(q.eq)}), ${good?'the better half for a '+(d>0?'buy':'sell')+' (replay: A+ trades here won 4 of 4, few trades)':'not the ideal half for a '+(d>0?'buy':'sell')+' (replay: these A+ trades won 13 of 18)'}.`}
+  return ` Equilibrium: the entry ${f(e)} is in the ${e>q.eq?'premium (upper)':'discount (lower)'} half of the last 15-minute swing ${f(q.sl.p)}–${f(q.sh.p)} (50% at ${f(q.eq)}), ${good?'the better half for a '+(d>0?'buy':'sell')+' (60-day replay only: 4 of 4, too few to mean much)':'not the ideal half for a '+(d>0?'buy':'sell')+' (60-day replay only: 13 of 18)'}.`}
 function tjrScan(M,k){const b5=M.m5,n=b5.length,L=n-1,pip=PAIRS[k].pip,cost=COST[k],out=[];if(!M.h1||M.h1.length<30||n<60)return out;
   const T=b=>+b.t,h4=[];{let cur=null,key=null;for(const x of M.h1){const kk=Math.floor(T(x)/14400000);if(kk!==key){if(cur)h4.push(cur);key=kk;cur={t:kk*14400000,o:x.o,h:x.h,l:x.l,c:x.c}}else{cur.h=Math.max(cur.h,x.h);cur.l=Math.min(cur.l,x.l);cur.c=x.c}}if(cur)h4.push(cur)}
   const S4=tjStruct(h4),S5=tjStruct(b5),P=[],h1=M.h1;
@@ -1299,7 +1301,7 @@ function render0(){
         if(NW.length&&!(T.rc&&T.rc.f3))h+=`<div class="wl"><b>Newest 15-minute FVGs, both directions</b> <small>(to read where price is building; only ${b>0?'buy':'sell'} zones give entries here, because following each new FVG's direction lost money in the tests)</small><ul>${NW.map(z=>`<li><b>${z.d>0?'▲ Buy':'▼ Sell'} FVG ${fmtP(pair,z.bot)}–${fmtP(pair,z.top)}</b> · formed ${hmm(z.tInv)}${z.d!==b?' · <small>other direction: no entry</small>':''}</li>`).join('')}</ul></div>`;
         if(C.length)h+=`<div class="wl"><b>Could become ${b>0?'buy':'sell'} IFVGs</b> <small>(15-minute FVGs not closed through yet)</small><ul>${C.map(c=>`<li><b>FVG ${fmtP(pair,c.bot)}–${fmtP(pair,c.top)}</b><br><small>Becomes a ${b>0?'buy':'sell'} IFVG if a 15-minute candle closes ${b>0?'above '+fmtP(pair,c.top):'below '+fmtP(pair,c.bot)} before ${hmm(c.until)}.</small></li>`).join('')}</ul></div>`;
         return h})()
-      +`<p class="trust">Tested on 60 days of 5-minute prices after costs: ${esc(TD_TEST[pair])}. Not proven: risk 0.5% of your balance or less per trade.</p>`
+      +`<p class="trust">Tested on 60 days of 5-minute prices after costs: ${esc(TD_TEST[pair])}. But ${esc(Y8_TEST[pair]||'')}. The 60-day result was luck: practice or demo only.</p>`
       +`<details><summary>Details per timeframe</summary>${tdTab}</details>`+(both?`<details><summary>Other rules right now (not used)</summary>${both}</details>`:'');
   }
   const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction · ${esc(mode==='td'&&PAIR_RULE[pair]&&PAIR_RULE[pair].name||RULE_NAMES[mode])}</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}${TDv?tdUI:tdTab+both}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};  const lean=d=>mode==='ma'?(d>0?`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it.`:`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it.`)
@@ -1789,7 +1791,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
     if(LY.eq){if(aDir){const a1=Math.min(aDir<0?EQ.sh.p:EQ.eq,hi),a2=Math.max(aDir<0?EQ.eq:EQ.sl.p,lo);if(a1>a2){g.fillStyle=aDir<0?'rgba(213,70,58,.08)':'rgba(46,160,90,.08)';g.fillRect(xs,y(a1),W-R-xs,y(a2)-y(a1))}}
       if(vis(EQ.eq)){g.setLineDash([10,4]);g.strokeStyle='#b48cff';g.lineWidth=1.6;g.beginPath();g.moveTo(xs,y(EQ.eq));g.lineTo(W-R,y(EQ.eq));g.stroke();g.setLineDash([]);g.font='bold 10px "Instrument Sans",sans-serif';
         put(`EQ 50% ${fmtP(pair,EQ.eq)} · price in ${inP?'PREMIUM':'DISCOUNT'}${aDir?(ok?` ✓ right half for A+ ${sd}`:` · A+ ${sd} are better ${aDir<0?'above':'below'} this line`):''}`,Math.max(4,W-R-(narrow?250:320)),y(EQ.eq)+(inP?13:-4),'#b48cff');g.font='12px "Instrument Sans",sans-serif'}}
-    eqNote=` Equilibrium: the purple dashed line ${fmtP(pair,EQ.eq)} is the 50% of the last 15-minute swing ${fmtP(pair,EQ.sl.p)}–${fmtP(pair,EQ.sh.p)}; price is in the ${inP?'premium (upper)':'discount (lower)'} half.`+(aDir?` A+ ${sd} are best placed in the ${aDir<0?'premium half, above':'discount half, below'} the line (shaded), so ${ok?'price is in the right half now':`a ${aDir<0?'sell':'buy'} from here would be chasing: better if price pulls back across the line first`}. Context only, not a rule (replay: A+ trades in the right half won 4 of 4, the rest 13 of 18).`:'')}
+    eqNote=` Equilibrium: the purple dashed line ${fmtP(pair,EQ.eq)} is the 50% of the last 15-minute swing ${fmtP(pair,EQ.sl.p)}–${fmtP(pair,EQ.sh.p)}; price is in the ${inP?'premium (upper)':'discount (lower)'} half.`+(aDir?` A+ ${sd} are best placed in the ${aDir<0?'premium half, above':'discount half, below'} the line (shaded), so ${ok?'price is in the right half now':`a ${aDir<0?'sell':'buy'} from here would be chasing: better if price pulls back across the line first`}. Context only, not a rule (60-day replay only: right half 4 of 4, the rest 13 of 18; not a tested edge).`:'')}
   // Fib pullback zone 0.705–0.886 of the same 15m swing (world-champion "location" idea). Drawn only when the swing ran in the A+
   // direction (down for sells, up for buys), so the zone is a pullback against it. Context only: as an entry on its own it lost (-26R, 60 days).
   let fibNote='';if(EQ&&aDir){const legD=EQ.sh.t>EQ.sl.t?1:-1,Rg=EQ.sh.p-EQ.sl.p;

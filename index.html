@@ -234,6 +234,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
       </div>
       <div class="side-col">
         <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: all 3 pairs</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">Each pair has its own tested rule. Every entry needs a recent 15-minute FVG, a closed 5-minute candle at the zone and a 2nd candle confirming it, buys and sells alike. Session levels and liquidity sweeps are marked on the map.</p></div></div>
+        <section class="card" id="emCard"><h2 class="h3">EUR/USD morning sell · the best tested rule</h2><p class="note" style="margin-top:0">From the deep research (YouTube, trading sites, papers), 13 strategies were tested on 2019–2026 with real spreads and commission. This is the only one that made money in both halves and beat chance: <b>sell EUR/USD at the 02:00 New York open, close at the 08:00 open</b>, safety stop 2× the average 02:00–08:00 move of the last 20 days (about 40 pips). 1,937 trades, <b>51% won</b>, about +0.01R a trade, beat 1000 of 1000 coin flips. Same day, no overnight. It is a small statistical lean (academic finding: a currency tends to weaken in its own trading hours), <b>not a sure trade</b>: expect losing runs of 5–8 days. The bot pings it at 02:00 and the result at 08:00. Skip days with red-folder news between 02:00 and 08:00.</p><div id="emBody" class="note">Loading…</div></section>
         <section class="card" id="pgCard"><h2 class="h3">Pinged trades</h2><p class="note" style="margin-top:0">Every entry sent to Discord, followed by the bot until its stop or target. This is the trade of record: it stays here even if the desk's analysis changes later.</p><div id="pgBody" class="note">Loading…</div></section>
         <section class="card" id="jnCard"><h2 class="h3">My trade journal</h2><p class="note" style="margin-top:0">For every pinged trade, note whether you took it and why. After 30 results this shows whether your own reading of the chart beats the desk, and which of your reasons actually win. Those become the new A+ rules, but only if the numbers say so.</p><div id="jnBody" class="note"></div></section>
         <section class="card" id="drCard"><h2 class="h3">Daily breakout reversal · EUR/USD, GBP/USD</h2><p class="note" style="margin-top:0">The only rule that passed a fair test: when a day closes past the 55-day high (low), sell (buy) at the next open. Target 1R = 2× the daily ATR, safety stop 2R. Trades last days. Tested 2019–2026 with this exact code: EUR+GBP 64 trades, 77% won, +19.1R (about +0.3R a trade; a loss is twice a win, so the 2 most recent trades, both stopped, cost 4R); on 16 pairs it had never seen, 343 trades, 73% won, +84R, beat 999 of 1000 coin flips. Overnight swap not included. About 1 trade a month per pair. <b>Pings are off:</b> it only works when trades are held for days; a same-day 1:1 version was tested and failed. Shown for information only.</p><div id="drBody" class="note">Loading…</div></section>
@@ -1266,7 +1267,7 @@ function renderNow(){const el=$('nowStrip');if(!el)return;const now=new Date(),x
         else{head='NO SETUP';txt='No fresh 15-minute FVG near price. The desk keeps scanning every 5 minutes'}
         if(RC.sess&&!ok){txt+=`. Edge-retest entries only 02:00–12:00 New York${open2?' (next window opens '+hm(open2)+' your time)':''}`}}}
     return `<div class="nowc ${cls}"><b>${p.name}</b><span class="nowh">${head}</span><span class="nowt">${esc(txt)}</span></div>`}).join('');}
-function render(){try{render0()}catch(e){showErr('prediction board',e)}try{renderPinged()}catch(e){showErr('pinged trades',e)}try{if(!jnEdit)renderJN()}catch(e){showErr('journal',e)}try{renderDR()}catch(e){showErr('daily reversal',e)}try{renderNow()}catch(e){showErr('right now',e)}if(view==='rewind'&&!RW.play)try{const sg=rwSig();if(sg!==RW.sig){RW.sig=sg;renderRewind()}}catch(e){RW.sig=null;showErr('rewind',e)}}
+function render(){try{render0()}catch(e){showErr('prediction board',e)}try{renderPinged()}catch(e){showErr('pinged trades',e)}try{if(!jnEdit)renderJN()}catch(e){showErr('journal',e)}try{renderDR()}catch(e){showErr('daily reversal',e)}try{renderEM()}catch(e){showErr('EUR morning sell',e)}try{renderNow()}catch(e){showErr('right now',e)}if(view==='rewind'&&!RW.play)try{const sg=rwSig();if(sg!==RW.sig){RW.sig=sg;renderRewind()}}catch(e){RW.sig=null;showErr('rewind',e)}}
 function rwSig(){return rwTrades().map(x=>x.k+x.t+x.state+(x.r??'')+(x.done||0)).join(',')+'|'+RW.pair+'|'+RW.open+'|'+Object.keys(PAIRS).filter(k=>ana[k]&&ana[k].TD).join()}
 function render0(){
   const now=new Date(),p=PAIRS[pair],ss=sessions(now),a=ana[pair],dg=p.dg;
@@ -1431,7 +1432,7 @@ function scan5(){const now=Date.now(),base=Math.floor(now/300000)*300000,next=[b
   setTimeout(async()=>{try{if(alertsOn&&!sessions(new Date()).closed){for(const k of Object.keys(PAIRS)){try{await fetchMTF(k);mtf[k].at=Date.now();if(bars[k])ana[k]=analyze(bars[k],k)}catch(e){}}render();alertTick()}}finally{scan5()}},next-now)}
 async function refreshAll(){
   clearTimeout(timer);
-  await updateBasis();await loadPinged();await drUpdate();
+  await updateBasis();await loadPinged();await drUpdate();await emUpdate();
   // One pair after another (Kraken limits bursts). The pair on screen refreshes its four timeframes every time, the others every 5 minutes.
   for(const k of [pair,...Object.keys(PAIRS).filter(x=>x!==pair)]){
     try{
@@ -1696,8 +1697,37 @@ function renderDR(){const el=$('drBody');if(!el)return;if(!Object.keys(DR).lengt
       :`No trade. A day closing above <b>${f(S.hi55)}</b> (55-day high, ${pp(S.hi55-S.px)} pips away) gives a SELL; below <b>${f(S.lo55)}</b> (${pp(S.px-S.lo55)} pips away) gives a BUY.`;
     return `<div class="setup ${o?(o.d>0?'up':'dn'):''}"><h4>${p.name}</h4><span>${now}</span>${last?`<br><small>Last trade: ${last.d>0?'buy':'sell'} ${new Date(last.tf).toLocaleDateString([],{month:'short',day:'numeric'})}, ${last.why}, ${((last.exit-last.e)*last.d/p.pip).toFixed(0)} pips</small>`:''}</div>`}).join('')}
 
+// ---- EUR/USD morning sell (Dec 29 2026). The only rule left standing after the deep-research tests: Breedon & Ranaldo's
+// "a currency weakens in its own trading hours". Sell EUR/USD at the 02:00 New York open, close at the 08:00 open; safety stop
+// 2x the average 02:00-08:00 move of the last 20 days. FXCM 5m 2019-2026, spread + 0.5 pip commission: 1937 trades, 51% won,
+// +0.01R a trade (+10.0R 2019-22, +17.6R 2023-26), beat 1000 of 1000 coin flips. Small edge: about +0.4 pip a trade lately.
+const EM={ok:false,days:[]},emDF=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});let emAt=0;
+async function emUpdate(){if(Date.now()-emAt<60000&&EM.ok)return;emAt=Date.now();try{const j=await ghData('EURUSD'),A=j['60m'];if(!A||!A.t||A.t.length<200)return;
+  const D=new Map();A.t.forEach((t,i)=>{if(!(A.o[i]>0))return;const d=new Date(t*1000),n=ny(d);if(n.d==='Sat'||n.d==='Sun')return;const key=emDF.format(d);if(!D.has(key))D.set(key,[]);D.get(key).push({h:n.h,o:A.o[i],hi:A.h[i],lo:A.l[i],c:A.c[i]})});
+  const keys=[...D.keys()].sort(),mv=[],out=[],P=PAIRS.EURUSD.pip,cost=(COST.EURUSD||0)/P;
+  for(const key of keys){const B=D.get(key),a=B.find(x=>x.h===2),b=B.find(x=>x.h===8);if(!a)continue;
+    const avg=mv.length>=10?mv.slice(-20).reduce((x,y)=>x+y,0)/20:null,st=avg!=null?a.o+2*avg:null,win=B.filter(x=>x.h>=2&&x.h<8),hi=Math.max(...win.map(x=>x.hi)),last=win[win.length-1];
+    const day={key,e:a.o,avg,st,hi,px:last.c,closed:!!b,stopped:st!=null&&hi>=st};day.exit=day.stopped?st:b?b.o:null;day.pips=day.exit!=null?(a.o-day.exit)/P-cost:(a.o-last.c)/P;
+    out.push(day);if(b)mv.push(Math.abs(b.o-a.o))}
+  EM.days=out;EM.avg=mv.length>=20?mv.slice(-20).reduce((x,y)=>x+y,0)/20:null;EM.today=emDF.format(new Date());EM.ok=true}catch(e){}}
+function emTick(){if(!BOT||!EM.ok)return;const d=EM.days.find(x=>x.key===EM.today);if(!d||d.st==null)return;const sentSig=store.get('sentSig',{}),f=v=>(+v).toFixed(5),P=PAIRS.EURUSD.pip,n=ny(new Date());
+  const lots=v=>(45/((v)/P*10)).toFixed(2),sp=((d.st-d.e)/P).toFixed(0),id='EM|'+d.key;
+  if(!sentSig[id+'|open']&&!d.closed&&!d.stopped&&n.h===2){sentSig[id+'|open']=Date.now();store.set('sentSig',sentSig);
+    notify(`EUR/USD: MORNING SELL — sell now near ${f(d.e)}`,`Sell EUR/USD now (02:00 New York). Safety stop ${f(d.st)} (${sp} pips, 2× the average 02:00-08:00 move). No target: close it at 08:00 New York whatever it shows. With $45 risk that is ${lots(d.st-d.e)} lots. Tested 2019-2026 with costs: 1,937 trades, 51% won, about +0.01R a trade (beat 1000 of 1000 coin flips). It is a small statistical lean, not a sure trade: expect long losing runs. Skip it if a red-folder news event is between 02:00 and 08:00.`,'EURUSD',true)}
+  if(sentSig[id+'|open']&&!sentSig[id+'|close']&&(d.closed||d.stopped)){sentSig[id+'|close']=Date.now();store.set('sentSig',sentSig);
+    notify(`EUR/USD morning sell closed: ${d.stopped?'safety stop ❌':(d.pips>0?'✅':'❌')} ${d.pips>0?'+':''}${d.pips.toFixed(1)} pips`,`Entry ${f(d.e)}, exit ${f(d.exit)}${d.stopped?' (safety stop)':' (08:00 New York close)'}. Costs (about ${COST_TXT.EURUSD}) included.`,'EURUSD',false)}}
+function renderEM(){const el=$('emBody');if(!el)return;if(!EM.ok){el.textContent='Loading hourly candles…';return}const f=v=>(+v).toFixed(5),P=PAIRS.EURUSD.pip,n=ny(new Date()),d=EM.days.find(x=>x.key===EM.today);
+  const lots=v=>(45/((v)/P*10)).toFixed(2),wk=n.d==='Sat'||n.d==='Sun';let now;
+  if(wk)now='Weekend: no trade. Next one Monday 02:00 New York.';
+  else if(!d||n.h<2){const s=EM.avg?2*EM.avg/P:null;now=`Today's trade starts at <b>02:00 New York</b>: sell at that hour's open, safety stop about ${s?s.toFixed(0):'–'} pips above, close at 08:00. With $45 risk: about ${s?lots(2*EM.avg):'–'} lots.`}
+  else if(d.stopped)now=`<b>Today: safety stop hit</b> (${f(d.st)}), ${d.pips.toFixed(1)} pips.`;
+  else if(d.closed)now=`<b>Today: closed at 08:00</b> ${d.pips>0?'+':''}${d.pips.toFixed(1)} pips (entry ${f(d.e)}, exit ${f(d.exit)}).`;
+  else now=`<b>SELL open</b> since 02:00 at ${f(d.e)} · safety stop ${f(d.st)} (${((d.st-d.e)/P).toFixed(0)} pips, ${lots(d.st-d.e)} lots at $45 risk) · now ${((d.e-d.px)/P).toFixed(1)} pips · close at 08:00 New York.`;
+  const hist=EM.days.filter(x=>x.closed||x.stopped).filter(x=>x.st!=null).slice(-10),w=hist.filter(x=>x.pips>0).length,tot=hist.reduce((s,x)=>s+x.pips,0);
+  el.innerHTML=`<div class="setup ${d&&!d.closed&&!d.stopped&&n.h>=2&&!wk?'dn':''}"><h4>EUR/USD</h4><span>${now}</span>${hist.length?`<br><small>Last ${hist.length} days: ${w} won, ${tot>0?'+':''}${tot.toFixed(1)} pips after costs · ${hist.map(x=>`${x.key.slice(5)} ${x.pips>0?'+':''}${x.pips.toFixed(0)}`).join(' · ')}</small>`:''}</div>`}
+
 function alertTick(){
-  const now=new Date();if(BOT){pgTrack();drTick()}if(!alertsOn)return;
+  const now=new Date();if(BOT){pgTrack();drTick();emTick()}if(!alertsOn)return;
   if(BOT&&Date.now()-T_LOAD<240000&&!Object.keys(PAIRS).every(k=>ana[k]&&ana[k].TD))return; // wait for all pairs (max 4 min) instead of marking signals sent while not ready
   const sentSig=store.get('sentSig',{});let ch=false;
   for(const k of Object.keys(PAIRS)){

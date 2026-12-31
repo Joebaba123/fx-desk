@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FX decision desk</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0a0d12">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FX Desk">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -1523,7 +1531,7 @@ function choose(k){pair=k;store.set('pair',k);$('ruleSel').value=ruleOf(k);tdClo
 // Background mode (?bot=1#ntfy=TOPIC): run by the GitHub workflow in a headless browser so pings reach the phone even when the
 // site is closed. It watches all three pairs and sends each ping to the ntfy app. The first pass after loading is silent, so a
 // restart doesn't repeat pings that were already sent.
-const BOT=/[?&]bot=1/.test(location.search),NTFY=(location.hash.match(/ntfy=([A-Za-z0-9_-]{8,64})/)||[])[1]||'';let botReady=true;const T_LOAD=Date.now();
+const BOT=/[?&]bot=1/.test(location.search),_sw=!BOT&&'serviceWorker' in navigator&&location.protocol==='https:'&&navigator.serviceWorker.register('sw.js').catch(()=>{}),NTFY=(location.hash.match(/ntfy=([A-Za-z0-9_-]{8,64})/)||[])[1]||'';let botReady=true;const T_LOAD=Date.now();
 let alertsOn=BOT||store.get('alerts',false),audio=null;const lastSig={},nearSent={};
 function beep(){try{if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.35)}catch(e){}}
 function notify(title,body,k,loud,card){

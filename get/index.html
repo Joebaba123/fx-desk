@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Get FX Desk</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#0a0d12">
+<link rel="icon" type="image/png" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FX Desk">
+<style>
+:root{--bg:#0a0d12;--card:#131923;--line:#232c3a;--fg:#e8ecf1;--mut:#8b95a5;--green:#22c55e}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:440px;margin:0 auto;padding:40px 22px calc(40px + env(safe-area-inset-bottom));text-align:center}
+.logo{width:112px;height:112px;border-radius:26px;box-shadow:0 12px 40px #0008}
+h1{font-size:30px;margin:18px 0 4px;letter-spacing:.5px}.sub{color:var(--mut);margin:0 0 28px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:17px;border:0;border-radius:16px;background:var(--green);color:#04130a;font-size:18px;font-weight:800;text-decoration:none;cursor:pointer}
+.btn.alt{background:var(--card);color:var(--fg);border:1px solid var(--line);font-weight:600;font-size:15px;padding:13px;margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;text-align:left;margin-top:8px}
+.step{display:flex;gap:14px;align-items:center;padding:10px 0}.n{flex:none;width:32px;height:32px;border-radius:50%;background:var(--green);color:#04130a;font-weight:800;display:grid;place-items:center}
+.ico{display:inline-block;vertical-align:-5px;width:22px;height:22px}
+.note{color:var(--mut);font-size:13px;margin-top:22px}.ok{color:var(--green);font-weight:700}
+.arrow{position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:42px;animation:b 1s infinite;color:var(--green)}
+.arrow.top{bottom:auto;top:6px;left:auto;right:18px;transform:none}
+@keyframes b{50%{translate:0 -10px}}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="../icons/icon-512.png" alt="">
+  <h1>FX Desk</h1>
+  <p class="sub">EUR/USD · GBP/USD · USD/JPY desk. Updates by itself: nothing to renew or reinstall.</p>
+
+  <!-- already installed / opened from the home screen -->
+  <section id="done" hidden><p class="ok">✓ FX Desk is installed.</p><a class="btn" href="../index.html">Open FX Desk</a></section>
+
+  <!-- Android, Windows, Mac Chrome/Edge: one tap -->
+  <section id="oneTap" hidden>
+    <button class="btn" id="install">⬇ Install FX Desk</button>
+    <p class="note">One tap: it goes straight to your home screen.</p>
+  </section>
+
+  <!-- Android while the browser gets ready, or browsers without the prompt -->
+  <section id="android" hidden>
+    <div class="card">
+      <div class="step"><span class="n">1</span><span>Tap the <b>⋮</b> menu at the top right of Chrome</span></div>
+      <div class="step"><span class="n">2</span><span>Tap <b>Install app</b> (or <b>Add to Home screen</b>)</span></div>
+    </div>
+    <a class="btn alt" href="https://github.com/Joebaba123/fx-desk/releases/download/app-latest/FXDesk.apk">Or download the Android app file (APK)</a>
+  </section>
+
+  <!-- iPhone / iPad in Safari: Apple allows no one-tap install, so show exactly where to tap -->
+  <section id="ios" hidden>
+    <div class="card">
+      <div class="step"><span class="n">1</span><span>Tap the Share button <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg> <span id="where">at the bottom of the screen</span></span></div>
+      <div class="step"><span class="n">2</span><span>Scroll down and tap <b>Add to Home Screen</b> <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8M8 12h8"/></svg>, then <b>Add</b></span></div>
+    </div>
+    <p class="note">Apple only lets websites onto the home screen this way (2 taps). After that it opens full screen like any app and updates itself.</p>
+    <div class="arrow" id="arrow">⬇</div>
+  </section>
+
+  <!-- iPhone / iPad but not in Safari -->
+  <section id="iosOther" hidden>
+    <div class="card"><p style="margin:0">On iPhone and iPad, apps can only be added from <b>Safari</b>. Copy this page's link and open it in Safari:</p></div>
+    <button class="btn alt" id="copy">Copy link</button>
+  </section>
+
+  <p class="note">Same link for every phone, tablet and computer: <b id="link"></b></p>
+</main>
+<script>
+const ua=navigator.userAgent,iOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
+  iPad=/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
+  safari=iOS&&!/CriOS|FxiOS|EdgiOS|OPiOS|GSA|Instagram|FBAN|FBAV|Line|Messenger/.test(ua),
+  android=/Android/.test(ua),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+const show=id=>{for(const s of document.querySelectorAll('main section'))s.hidden=s.id!==id};
+document.getElementById('link').textContent=location.host+location.pathname.replace(/index\.html$/,'');
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});
+let prompt=null;
+if(standalone)show('done');
+else if(iOS){if(safari){show('ios');if(iPad){document.getElementById('where').textContent='at the top right of the screen';document.getElementById('arrow').classList.add('top');document.getElementById('arrow').textContent='⬆'}}else show('iosOther')}
+else show(android?'android':'oneTap');
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;if(!standalone)show('oneTap')});
+window.addEventListener('appinstalled',()=>show('done'));
+document.getElementById('install').onclick=async()=>{if(!prompt){show('android');return}prompt.prompt();const r=await prompt.userChoice;prompt=null;if(r.outcome==='accepted')show('done')};
+document.getElementById('copy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(location.href);document.getElementById('copy').textContent='Copied: now open Safari and paste it'};
+</script>
+</body>
+</html>

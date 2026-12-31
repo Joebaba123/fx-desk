@@ -243,6 +243,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
       </div>
       <div class="side-col">
         <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: all 3 pairs</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">Each pair has its own tested rule. Every entry needs a recent 15-minute FVG, a closed 5-minute candle at the zone and a 2nd candle confirming it, buys and sells alike. Session levels and liquidity sweeps are marked on the map.</p></div></div>
+        <section class="card" id="pushCard"><h2 class="h3">🔔 Phone notifications</h2><p class="note" style="margin-top:0">Get every entry and result on this phone or tablet like an Instagram or Messenger notification, also when FX Desk is closed. They are sent at the same moment as the Discord ping.</p><div id="pushBody" class="note">Tap the button to turn them on.</div><button type="button" class="btn" id="pushBtn" onclick="pushOn()" style="margin-top:8px">🔔 Turn on notifications</button></section>
         <section class="card" id="emCard"><h2 class="h3">EUR/USD morning sell · the best tested rule</h2><p class="note" style="margin-top:0">From the deep research (YouTube, trading sites, papers), 13 strategies were tested on 2019–2026 with real spreads and commission. This is the only one that made money in both halves and beat chance: <b>sell EUR/USD at the 02:00 New York open, close at the 08:00 open</b>, safety stop 2× the average 02:00–08:00 move of the last 20 days (about 40 pips). 1,937 trades, <b>51% won</b>, about +0.01R a trade, beat 1000 of 1000 coin flips. Same day, no overnight. It is a small statistical lean (academic finding: a currency tends to weaken in its own trading hours), <b>not a sure trade</b>: expect losing runs of 5–8 days. The bot pings it at 02:00 and the result at 08:00. Skip days with red-folder news between 02:00 and 08:00.</p><div id="emBody" class="note">Loading…</div></section>
         <section class="card" id="pgCard"><h2 class="h3">Pinged trades</h2><p class="note" style="margin-top:0">Every entry sent to Discord, followed by the bot until its stop or target. This is the trade of record: it stays here even if the desk's analysis changes later.</p><div id="pgBody" class="note">Loading…</div></section>
         <section class="card" id="jnCard"><h2 class="h3">My trade journal</h2><p class="note" style="margin-top:0">For every pinged trade, note whether you took it and why. After 30 results this shows whether your own reading of the chart beats the desk, and which of your reasons actually win. Those become the new A+ rules, but only if the numbers say so.</p><div id="jnBody" class="note"></div></section>
@@ -1756,6 +1757,31 @@ function renderEM(){const el=$('emBody');if(!el)return;if(!EM.ok){el.textContent
   else now=`<b>SELL open</b> since 02:00 at ${f(d.e)} · safety stop ${f(d.st)} (${((d.st-d.e)/P).toFixed(0)} pips, ${lots(d.st-d.e)} lots at $45 risk) · now ${((d.e-d.px)/P).toFixed(1)} pips · close at 08:00 New York.`;
   const hist=EM.days.filter(x=>x.closed||x.stopped).filter(x=>x.st!=null).slice(-10),w=hist.filter(x=>x.pips>0).length,tot=hist.reduce((s,x)=>s+x.pips,0);
   el.innerHTML=`<div class="setup ${d&&!d.closed&&!d.stopped&&n.h>=2&&!wk?'dn':''}"><h4>EUR/USD</h4><span>${now}</span>${hist.length?`<br><small>Last ${hist.length} days: ${w} won, ${tot>0?'+':''}${tot.toFixed(1)} pips after costs · ${hist.map(x=>`${x.key.slice(5)} ${x.pips>0?'+':''}${x.pips.toFixed(0)}`).join(' · ')}</small>`:''}</div>`}
+
+// ---- Phone notifications (Web Push): the installed app gets every ping, also when it is closed. The push address goes to the bot
+// through an ntfy relay topic; the bot sends each ping to it at the same moment as Discord.
+const VAPID_PUBLIC='BLeaFUbRFf6CpyDb40MCyvB4ILiOXqYrD-BCIvtA8grgpoWapmdGK-hdoJk-6eBw3Vd6jw7A7FpnfxQKfGamPqc',SUB_TOPIC='fxdesk-sub-9e4c48aa40ea81eec1d41620';
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isStandalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+function pushMsg(html,on){const el=$('pushBody');if(el)el.innerHTML=html;const b=$('pushBtn');if(b){b.textContent=on?'Send a test / re-connect':'🔔 Turn on notifications';b.dataset.on=on?1:''}}
+async function pushSend(sub){await fetch('https://ntfy.sh/'+SUB_TOPIC,{method:'POST',body:JSON.stringify(sub)});store.set('pushSent',Date.now())}
+window.pushOn=async()=>{try{
+  if(IN_APP)return pushMsg('This Android app file cannot show notifications by itself. Install FX Desk from <b>joebaba123.github.io/fx-desk/get</b> (one tap) and turn them on there.');
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))
+    return pushMsg(isIOS&&!isStandalone?'On iPhone and iPad, notifications work once FX Desk is on your Home Screen: open <b>joebaba123.github.io/fx-desk/get</b> in Safari, add it, then open it from the Home Screen and tap this button there.':'This browser cannot show notifications. Use Chrome (Android, computer) or the Home Screen app (iPhone, iPad).');
+  const perm=await Notification.requestPermission();
+  if(perm!=='granted')return pushMsg('Notifications are blocked. Allow them in your phone settings (Settings → Notifications → FX Desk, or Chrome → Site settings), then tap again.');
+  pushMsg('Connecting…');const reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUBLIC)});
+  await pushSend(sub);store.set('pushOn',1);
+  pushMsg('<b>On ✅</b> A "notifications are on" message arrives within about a minute. From now on every entry and result comes to this device like any app notification, also when FX Desk is closed.',true)
+}catch(e){pushMsg('Could not turn on notifications: '+esc(e.message||String(e)))}};
+// quietly re-send the address once a day so the bot never loses this device
+async function pushCheck(){if(BOT||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return;
+  if(Notification.permission!=='granted'){if(isIOS&&!isStandalone)pushMsg('iPhone/iPad: add FX Desk to your Home Screen first (Safari → Share → Add to Home Screen), then open it from there and turn notifications on.');return}
+  try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(!sub)return;pushMsg('<b>On ✅</b> Entries and results arrive on this device, also when FX Desk is closed.',true);
+    if(Date.now()-store.get('pushSent',0)>86400000)await pushSend(sub)}catch(e){}}
+setTimeout(pushCheck,1500);
 
 function alertTick(){
   const now=new Date();if(BOT){pgTrack();pgRecheck();drTick();emTick()}if(!alertsOn)return;

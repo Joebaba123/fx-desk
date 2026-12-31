@@ -34,11 +34,12 @@ jobs:
         with:
           node-version: 20
       - name: Install browser driver
-        run: npm install --no-save --no-audit --no-fund puppeteer-core@22
+        run: npm install --no-save --no-audit --no-fund puppeteer-core@22 web-push@3
       - name: Watch the market and ping
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          VAPID_PRIVATE: ${{ secrets.VAPID_PRIVATE }}  # phone notifications (Web Push) for the FX Desk app
           PING_TEST: ${{ inputs.test }}
           PING_APLUS: ${{ vars.PING_APLUS }}  # repo variable: true = ping only A+ setups
           GH_TOKEN: ${{ github.token }}

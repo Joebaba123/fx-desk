@@ -157,7 +157,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
 .zoomrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0 0 10px}.zoomrow .mini{min-width:44px;min-height:38px;font-size:15px}.zoomrow .note{font-size:12px;margin:0 0 0 6px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0}.legend i{display:inline-block;width:14px;height:8px;margin-right:6px;vertical-align:middle;border-radius:2px}
 *{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 25%,transparent) transparent}
-@media(max-width:980px){.hero .side-col{order:-1}}
+@media(max-width:980px){.hero .main-col{display:contents}#mapCard{order:-2}.hero .side-col{order:-1}} /* phones: structure map first, then the live box and cards, then the TradingView chart */
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 @media(max-width:600px){#board th:nth-child(4),#board td:nth-child(4),#board th:nth-child(5),#board td:nth-child(5),#board th:nth-child(6),#board td:nth-child(6){display:none}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 /* Rewind */
@@ -1892,8 +1892,13 @@ function crossDraw(cv){const G=window.mapGeo,g=cv.getContext('2d'),dpr=window.de
   g.fillStyle=c;g.fillText(`${ch>=0?'+':''}${ch.toFixed(dg)} (${(ch/b.o*100).toFixed(2)}%)`,lx,ly)}
 document.addEventListener('pointermove',e=>{const cv=e.target;if(!cv||cv.id!=='map'||e.pointerType!=='mouse'||e.buttons)return;const r=cv.getBoundingClientRect();xPos={x:e.clientX-r.left,y:e.clientY-r.top};crossDraw(cv)});
 document.addEventListener('pointerout',e=>{if(e.target&&e.target.id==='map'&&xPos){xPos=null;crossDraw(e.target)}});
+function mapMsg(cv,m){const W=cv.clientWidth;if(!W)return;const dpr=window.devicePixelRatio||1,H=W<600?360:400;cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  g.fillStyle=dark()?'#131722':'#fff';g.fillRect(0,0,W,H);g.fillStyle=dark()?'#b2b5be':'#131722';g.font='14px -apple-system,Roboto,sans-serif';
+  const words=String(m).split(' '),lines=[];let l='';for(const w of words){if(g.measureText(l+w).width>W-40&&l){lines.push(l);l=''}l+=w+' '}lines.push(l);lines.forEach((t,i)=>g.fillText(t.trim(),20,H/2-lines.length*10+i*20));
+  $('mapNote').textContent=m}
 function drawMap(){
-  const cv=$('map'),a=ana[pair];if(!cv||!a||a.err||view!=='predict')return;
+  const cv=$('map'),a=ana[pair];if(!cv||view!=='predict')return;
+  if(!a||a.err){mapMsg(cv,a?a.err:'Loading candles…');return} // say why instead of leaving the map blank
   const C=a.chart,B=C.b,N=B.length,dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientWidth<600?360:400;
   if(!W)return;cv.width=W*dpr;cv.height=H*dpr;cv.style.height=H+'px';const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
   const probe=document.getElementById('mapProbe')||Object.assign(document.body.appendChild(document.createElement('span')),{id:'mapProbe',hidden:true}),col=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color||'#888'},ink=col('--ink'),mute=col('--mute'),go=col('--go'),red=col('--red'),line=col('--line');

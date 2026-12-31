@@ -1576,16 +1576,35 @@ function pgSave(){PG=PG.filter(x=>Date.now()-x.t<4*86400000);if(BOT)store.set('p
 function pgNew(id,x){if(!BOT)return true;if(PG.some(y=>y.id===id||(x.status==='open'&&y.k===x.k&&y.t===x.t&&y.id.includes('|L|'))))return false;PG.push({id,...x,risk:Math.abs(x.e-x.st),st0:x.st,n:0,r:0});pgSave();return true}
 window.fxPinged=()=>JSON.stringify(PG);
 window.fxPingedLoad=j=>{try{for(const x of JSON.parse(j))if(!PG.some(y=>y.id===x.id))PG.push(x);pgSave()}catch(e){}};
+// Stops, targets and limit fills are judged on OANDA's own 5-minute candles (what MT5/TradingView show), never on the Kraken backup
+// feed: on 30 Dec 2026 a Kraken spike "hit" a EUR/USD sell's stop (1.06261) that OANDA never reached (high 1.06210); the trade then
+// hit TP1, TP2 and TP3. With no OANDA candle yet the bot waits; only after 10 minutes without one does it fall back to the feed candle.
+function pgBar(k,b,now){const t=+b.t,r=oaGet(k,5,t);if(r)return {t,h:r.h,l:r.l};if(now-(t+300000)<10*60000)return null;return {t,h:b.h,l:b.l}}
+// Re-check trades closed in the last 3 days against OANDA's candles and correct (with a ping) any result that came from a bad feed candle.
+function pgRecheck(){if(!BOT)return;const now=Date.now();let ch=false;
+  for(const x of PG){if(x.daily||x.ck||!['sl','be','tp','time'].includes(x.status)||!x.tf||now-(x.te||0)>3*86400000)continue;
+    const last=x.e1||x.tps.length<2?1:3,tg=i=>x.tps[Math.min(i,x.tps.length-1)],y={st:x.st0,n:0,r:0};let end=null,miss=0;
+    for(let t=Math.floor(x.tf/300000)*300000+300000;t<x.tf+24*3600000&&t+300000<=now;t+=300000){if(fxClosed(new Date(t)))continue;const r=oaGet(x.k,5,t);if(!r){miss++;continue}
+      if(x.d>0?r.l<=y.st:r.h>=y.st){end={why:y.n?'be':'sl',px:y.st};break}
+      while(y.n<last&&(x.d>0?r.h>=tg(last===1?0:y.n):r.l<=tg(last===1?0:y.n))){const tp=tg(last===1?0:y.n);y.r+=(tp-x.e)*x.d/x.risk/last;y.n++;if(y.n<last)y.st=x.e}
+      if(y.n>=last){end={why:'tp',px:tg(last===1?0:last-1)};break}}
+    if(miss>6)continue; // not enough OANDA candles to judge: leave it
+    if(!end){if(now<x.tf+24*3600000)continue;end={why:'time',px:x.x}}
+    x.ck=1;ch=true;if(end.why===x.status&&y.n===(x.n||0))continue;
+    const p=PAIRS[x.k],f=v=>(+v).toFixed(p.dg),old=x.status,oldR=x.r||0;if(end.why!=='tp')y.r+=(end.px-x.e)*x.d/x.risk*(last-y.n)/last;y.r-=0.6*(COST[x.k]||0)/x.risk;
+    Object.assign(x,{status:end.why,n:y.n,r:y.r,x:end.px,st:y.st,fixed:old});
+    notify(`${p.name} ${x.d>0?'buy':'sell'} CORRECTION: ${end.why==='tp'?'target hit ✅':end.why==='be'?'stopped at entry after TP'+y.n:end.why==='sl'?'stopped out ❌':'closed on time'}, ${y.r>0?'+':''}${y.r.toFixed(2)}R`,`The earlier result (${old}, ${oldR.toFixed(2)}R) came from a bad candle in the backup feed. On OANDA's candles (what MT5 and TradingView show) the trade ${end.why==='tp'?'reached all its targets':end.why==='be'?'hit TP'+y.n+' and then came back to entry':'ended as shown'}. Entry ${f(x.e)}, exit ${f(end.px)}.`,x.k,false)}
+  if(ch)pgSave()}
 function pgTrack(){if(!BOT)return;const now=Date.now();let ch=false;
   for(const x of PG){if(x.daily||!['open','limit','tp1'].includes(x.status))continue;const p=PAIRS[x.k],f=v=>(+v).toFixed(p.dg),M=mtf[x.k]&&mtf[x.k].m5;if(!M||!M.length)continue;
     const cst=0.6*(COST[x.k]||0)/x.risk,card=tag=>pingCard(x.k,{d:x.d,e:x.e,st:x.st0,tps:x.tps,t:x.t,tf:x.tf,tag});
-    if(x.status==='limit'){const hit=M.find(b=>+b.t>x.t&&+b.t+300000<=now&&(x.d>0?b.l<=x.e:b.h>=x.e)),px=livePx(x.k);
+    if(x.status==='limit'){const hit=M.find(b0=>{if(+b0.t<=x.t||+b0.t+300000>now)return false;const b=pgBar(x.k,b0,now);return b&&(x.d>0?b.l<=x.e:b.h>=x.e)}),px=livePx(x.k);
       if(hit||(px!=null&&(x.d>0?px<=x.e:px>=x.e)&&now>x.t+300000)){x.status='open';x.tf=hit?+hit.t:Math.floor(now/300000)*300000-300000;ch=true;
         notify(`${p.name}: ${x.d>0?'BUY':'SELL'} LIMIT FILLED at ${f(x.e)}`,`The limit from the earlier ping filled. Stop ${f(x.st)}, ${x.tps.length>1&&!x.e1?`TP1 ${f(x.tps[0])}, TP2 ${f(x.tps[1])}, TP3 ${f(x.tps[2])}`:`target ${f(x.tps[0])}`}. The bot follows this trade until it ends.`,x.k,true,card('Limit filled'))}
       else if(now>x.exp){x.status='cancelled';ch=true;notify(`${p.name}: cancel the ${x.d>0?'buy':'sell'} limit at ${f(x.e)}`,`Price did not come back to ${f(x.e)} in time, so there is no trade. Delete the pending order if you placed it.`,x.k,false)}
       continue}
     const last=x.e1||x.tps.length<2?1:3,tg=i=>x.tps[Math.min(i,x.tps.length-1)];let end=null;
-    for(const b of M){if(+b.t<=x.tf||+b.t+300000>now)continue;
+    for(const b0 of M){if(+b0.t<=x.tf||+b0.t+300000>now)continue;const b=pgBar(x.k,b0,now);if(!b)break;
       if(x.d>0?b.l<=x.st:b.h>=x.st){end={why:x.n?'stop at entry':'stop',px:x.st};break}
       while(x.n<last&&(x.d>0?b.h>=tg(last===1?0:x.n):b.l<=tg(last===1?0:x.n))){const tp=tg(last===1?0:x.n);x.r+=(tp-x.e)*x.d/x.risk/(last);x.n++;
         if(x.n<last){x.st=x.e;ch=true;notify(`${p.name}: TP${x.n} hit (${f(tp)})`,`Close ⅓ of the ${x.d>0?'buy':'sell'} and move the stop to entry ${f(x.e)}.`,x.k,false)}}
@@ -1727,7 +1746,7 @@ function renderEM(){const el=$('emBody');if(!el)return;if(!EM.ok){el.textContent
   el.innerHTML=`<div class="setup ${d&&!d.closed&&!d.stopped&&n.h>=2&&!wk?'dn':''}"><h4>EUR/USD</h4><span>${now}</span>${hist.length?`<br><small>Last ${hist.length} days: ${w} won, ${tot>0?'+':''}${tot.toFixed(1)} pips after costs · ${hist.map(x=>`${x.key.slice(5)} ${x.pips>0?'+':''}${x.pips.toFixed(0)}`).join(' · ')}</small>`:''}</div>`}
 
 function alertTick(){
-  const now=new Date();if(BOT){pgTrack();drTick();emTick()}if(!alertsOn)return;
+  const now=new Date();if(BOT){pgTrack();pgRecheck();drTick();emTick()}if(!alertsOn)return;
   if(BOT&&Date.now()-T_LOAD<240000&&!Object.keys(PAIRS).every(k=>ana[k]&&ana[k].TD))return; // wait for all pairs (max 4 min) instead of marking signals sent while not ready
   const sentSig=store.get('sentSig',{});let ch=false;
   for(const k of Object.keys(PAIRS)){

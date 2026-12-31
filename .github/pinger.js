@@ -59,28 +59,22 @@ const DATA_PAIRS = { USDJPY: 'USDJPY=X', EURUSD: 'EURUSD=X', GBPUSD: 'GBPUSD=X' 
 const IV = [['5m', '5d'], ['15m', '5d'], ['60m', '1mo'], ['1d', '2y']];
 const DIR = '/tmp/fxdata';
 // ---- Phone notifications (Web Push) for the installed FX Desk app, also when the app is closed (Android; iPhone/iPad 16.4+ from
-// the home screen). The app sends its push address to an ntfy relay topic; the bot collects them, keeps them encrypted on the data
-// branch (subs.enc, key from the VAPID_PRIVATE secret) and sends every ping to each phone at the same moment as Discord.
+// the home screen). The app saves its push address in the fx-desk-push Supabase project (insert only); the bot reads the list with
+// a token derived from the VAPID_PRIVATE secret (bot_subs) and sends every ping to each phone at the same moment as Discord.
 const VAPID_PUBLIC = 'BLeaFUbRFf6CpyDb40MCyvB4ILiOXqYrD-BCIvtA8grgpoWapmdGK-hdoJk-6eBw3Vd6jw7A7FpnfxQKfGamPqc';
-const SUB_TOPIC = 'fxdesk-sub-9e4c48aa40ea81eec1d41620';
+const SB_URL = 'https://lixuaybnfloiqnfkqvcu.supabase.co', SB_KEY = 'sb_publishable_qhQjN9DGeWbHLlJTrt6yxQ_Q2aanjtz';
 const VAPID_PRIVATE = (process.env.VAPID_PRIVATE || '').trim();
 let webpush = null; try { webpush = require('web-push'); if (VAPID_PRIVATE) webpush.setVapidDetails('https://joebaba123.github.io/fx-desk/', VAPID_PUBLIC, VAPID_PRIVATE); else webpush = null; } catch (e) { webpush = null; }
-const SUBS = new Map(); let subsLoaded = false;
-const subKey = () => require('crypto').createHash('sha256').update('fxdesk-subs|' + VAPID_PRIVATE).digest();
-function subsEnc() { const c = require('crypto'), iv = c.randomBytes(12), ci = c.createCipheriv('aes-256-gcm', subKey(), iv);
-  const d = Buffer.concat([ci.update(JSON.stringify([...SUBS.values()])), ci.final()]); return Buffer.concat([iv, ci.getAuthTag(), d]).toString('base64'); }
-function subsDec(b64) { const c = require('crypto'), b = Buffer.from(b64, 'base64'), de = c.createDecipheriv('aes-256-gcm', subKey(), b.subarray(0, 12)); de.setAuthTag(b.subarray(12, 28));
-  return JSON.parse(Buffer.concat([de.update(b.subarray(28)), de.final()]).toString()); }
-function addSub(x) { try { const j = typeof x === 'string' ? JSON.parse(x) : x; if (!j || !/^https:\/\//.test(j.endpoint) || !j.keys || !j.keys.p256dh || !j.keys.auth) return false;
-  if (SUBS.has(j.endpoint)) return false; SUBS.set(j.endpoint, { endpoint: j.endpoint, keys: { p256dh: j.keys.p256dh, auth: j.keys.auth } }); return true; } catch (e) { return false; } }
-async function loadSubs() { if (subsLoaded || !webpush) return; try { const r = await fetch(`https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY}/data/subs.enc?t=${Date.now()}`); if (r.ok) for (const x of subsDec((await r.text()).trim())) addSub(x); subsLoaded = true; log('phones with notifications:', SUBS.size); } catch (e) { subsLoaded = true; log('subs load failed:', e.message); } }
-async function pollSubs() { if (!webpush) return; await loadSubs(); try { const r = await fetch(`https://ntfy.sh/${SUB_TOPIC}/json?poll=1&since=all`); if (!r.ok) return; let n = 0;
-    const welcome = [];
-    for (const ln of (await r.text()).split('\n')) { if (!ln.trim()) continue; try { const m = JSON.parse(ln); if (m.event === 'message' && addSub(m.message)) { n++; welcome.push(SUBS.get(JSON.parse(m.message).endpoint)); } } catch (e) {} }
-    if (n) { log('new phone(s) for notifications:', n, 'total', SUBS.size); fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(`${DIR}/subs.enc`, subsEnc());
-      for (const sub of welcome) pushOne(sub, { title: 'FX Desk notifications are on ✅', body: 'Entries and trade results will arrive here, also when the app is closed.', tag: 'welcome' }); } } catch (e) {} }
+const SUBS = new Map(); let subsFirst = true;
+const subTok = () => require('crypto').createHash('sha256').update('fxdesk-read|' + VAPID_PRIVATE).digest('hex');
+const sbRpc = async (fn, body) => { const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(fn + ' ' + r.status); const t = await r.text(); return t ? JSON.parse(t) : null; };
+async function pollSubs() { if (!webpush) return; try { const rows = await sbRpc('bot_subs', { token: subTok() }), fresh = [];
+    for (const x of rows || []) if (!SUBS.has(x.endpoint)) { const sub = { endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }; SUBS.set(x.endpoint, sub); if (!subsFirst && Date.now() - Date.parse(x.created_at) < 15 * 60000) fresh.push(sub); }
+    if (subsFirst) log('phones with notifications:', SUBS.size); subsFirst = false;
+    for (const sub of fresh) { log('new phone for notifications, total', SUBS.size); pushOne(sub, { title: 'FX Desk notifications are on ✅', body: 'Entries and trade results will arrive here, also when the app is closed.', tag: 'welcome' }); }
+  } catch (e) { log('subs read failed:', e.message); } }
 async function pushOne(sub, p) { try { await webpush.sendNotification(sub, JSON.stringify(p), { TTL: 900, urgency: 'high', topic: (p.tag || 'fx').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) }); }
-  catch (e) { if (e.statusCode === 404 || e.statusCode === 410) { SUBS.delete(sub.endpoint); try { fs.writeFileSync(`${DIR}/subs.enc`, subsEnc()); } catch (x) {} } else log('push failed:', e.statusCode || e.message); } }
+  catch (e) { if (e.statusCode === 404 || e.statusCode === 410) { SUBS.delete(sub.endpoint); try { await sbRpc('bot_del_sub', { token: subTok(), ep: sub.endpoint }); } catch (x) {} } else log('push failed:', e.statusCode || e.message); } }
 function pushAll(title, body, loud) { if (!webpush || !SUBS.size) return; const p = { title: String(title).slice(0, 120), body: String(body).replace(/\s+/g, ' ').slice(0, 400), loud: !!loud, tag: 'p' + Date.now() };
   for (const sub of [...SUBS.values()]) pushOne(sub, p); }
 const sh = c => execSync(c, { cwd: DIR, stdio: 'pipe' });
@@ -186,7 +180,6 @@ async function publishData() {
     try { fs.writeFileSync(`${DIR}/fxcm.json`, JSON.stringify(await fxcmArchive())); } catch (e) { log("FXCM archive write failed:", e.message); }
     let state = null; try { state = page ? JSON.parse(await page.evaluate(() => window.fxBotState ? window.fxBotState() : '[]')) : null; } catch (e) {}
     fs.writeFileSync(`${DIR}/status.json`, JSON.stringify({ at: new Date().toISOString(), runStarted: STARTED, aplusOnly: aplus, target: hookOk ? 'discord' : 'ntfy', pairs: state, log: LOG }, null, 1));
-    if (webpush && SUBS.size) fs.writeFileSync(`${DIR}/subs.enc`, subsEnc());
     sh('git checkout -q --orphan next'); sh('git add -A'); sh('git commit -q -m "candles"');
     try { sh('git branch -D data'); } catch (e) {}
     sh('git branch -m data'); sh('git push -q -f origin data');

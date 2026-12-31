@@ -26,6 +26,9 @@ jobs:
           M=android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.INTERNET' $M || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' $M
           sed -i 's#android:label="[^"]*"#android:label="FX Desk"#' $M
+          # the Android lint check crashes on webview_flutter_android's generated Kotlin (a lint bug): skip it for release builds
+          if [ -f android/build.gradle.kts ]; then printf '\nsubprojects { tasks.configureEach { if (name.startsWith("lintVital")) enabled = false } }\n' >> android/build.gradle.kts;
+          else printf '\nsubprojects { tasks.configureEach { if (name.startsWith("lintVital")) enabled = false } }\n' >> android/build.gradle; fi
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
       - run: dart run flutter_native_splash:create

@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
+.inapp #menu{display:none!important}.inapp .wrap{padding-top:max(8px,env(safe-area-inset-top))}
 /* VOICE: a calm trading desk — states the signal and its record, never promises outcomes.
    LOOK: dark-first glass-and-slate desk: layered rounded cards, soft depth, pill controls, smooth transitions.
    COLOUR and TYPE: slate surfaces, green for buy, red for sell, blue for FVGs, amber for warnings; Sofia Sans Condensed + Instrument Sans.
@@ -440,10 +441,13 @@ function loadWidgets(){
 /* ---------- main menu ---------- */
 const VIEWS=['predict','rewind','board','tests','news','tools'];
 let view=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'predict';
+// Inside the FX Desk phone/tablet app (?app=1) the app's own tabs replace this menu; each view change is told to the app.
+const IN_APP=/[?&]app=1/.test(location.search);if(IN_APP)document.documentElement.classList.add('inapp');
 function showView(v){
   view=v;for(const el of document.querySelectorAll('.view'))el.hidden=el.dataset.view!==v;
   for(const b of document.querySelectorAll('#menu button'))b.setAttribute('aria-current',b.dataset.view===v?'page':'false');
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
+  if(IN_APP&&window.FXApp)try{FXApp.postMessage(v)}catch(e){}
   loadWidgets();render();window.scrollTo(0,0);
 }
 

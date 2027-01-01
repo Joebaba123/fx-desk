@@ -495,7 +495,7 @@ async function ghData(k){const c=ghCache[k],y=isBotY();if(c&&Date.now()-c.got<(y
   const j=y?JSON.parse(await window.fxBars(k)):await (await fetch(GH_DATA+k+'.json?t='+Math.floor(Date.now()/60000))).json();ghCache[k]={j,got:Date.now()};return j}
 function aggBars(b,min){const ms=min*60000,out=[];for(const x of b){const t=Math.floor(+x.t/ms)*ms,l=out[out.length-1];if(l&&+l.t===t){l.h=Math.max(l.h,x.h);l.l=Math.min(l.l,x.l);l.c=x.c}else out.push({t:new Date(t),o:x.o,h:x.h,l:x.l,c:x.c,v:0})}return out}
 async function fetchRaw(k,min){
-  if(PAIRS[k].gh||isBotY()&&Date.now()-(botY[k]||0)<30*60000){const j=await ghData(k),A=j[{5:'5m',15:'15m',60:'60m',240:'60m',1440:'1d'}[min]];if(!A||!A.t.length)throw new Error('No data yet');
+  if(PAIRS[k].gh||Date.now()-(botY[k]||0)<30*60000){const j=await ghData(k),A=j[{5:'5m',15:'15m',60:'60m',240:'60m',1440:'1d'}[min]];if(!A||!A.t.length)throw new Error('No data yet');
     const age=Date.now()/1000-j.at;if(age>30*60&&!fxClosed(new Date()))throw new Error(`${PAIRS[k].name} candles are ${Math.round(age/60)} minutes old: the GitHub "Phone pings" job that publishes them seems to be stopped.`);
     const seen=new Map();A.t.forEach((t,i)=>seen.set(t,{t:new Date(t*1000),o:A.o[i],h:A.h[i],l:A.l[i],c:A.c[i],v:0})); // one candle per time
     let b=[...seen.values()].sort((p,q)=>p.t-q.t).filter(x=>!fxClosed(x.t));
@@ -520,7 +520,7 @@ async function fetchRaw(k,min){
     const z=basis[k]||0;
     out=j.result[key].map(x=>({t:new Date(x[0]*1000),o:+x[1]+z,h:+x[2]+z,l:+x[3]+z,c:+x[4]+z,v:+x[6]})).filter(keep);
     const lt=out.length?+out[out.length-1].t:0;if(min<1440&&!fxClosed(new Date())&&Date.now()-lt>min*60000+15*60000)throw new Error('last candle '+Math.round((Date.now()-lt)/60000)+' min old');
-  }catch(e){if(isBotY()){botY[k]=Date.now();botLog('Kraken '+k+' '+min+'m failed ('+e.message+'): using Yahoo for 30 min');return fetchRaw(k,min)}throw e}
+  }catch(e){botY[k]=Date.now();botLog('Kraken '+k+' '+min+'m failed ('+e.message+'): using Yahoo for 30 min');return fetchRaw(k,min)} // every visitor, not only the bot: Kraken can be blocked in a country, stall on a holiday (1 Jan 2027: a friend's fresh phone showed 'Could not load') or lag
   // Kraken trades all weekend and keeps only its last 720 candles, so after a weekend its 5-minute history is about 16 weekday hours.
   // Older candles are filled in from Yahoo (published by the pinger on the "data" branch; in background mode straight from the pinger).
   if(min<=15&&out.length<600){try{const j=await ghData(k),A=j[min===5?'5m':'15m'],f0=out.length?+out[0].t:Infinity,old=[];
@@ -604,7 +604,7 @@ function oaApply(k,b,m){if(!b)return b;const ms=m*60000;
   // published candles can be up to ~10 minutes behind: add the checked OANDA candles that came after them
   // and Yahoo sometimes stops for hours (USD/JPY on 25 Dec 2026): every OANDA candle after the feed's last one is added, gaps included,
   // so the chart and the analysis follow OANDA while Yahoo is silent.
-  if(PAIRS[k].gh&&b.length){const last=+b[b.length-1].t,add=new Map(),src=m===60?5:m;
+  if((PAIRS[k].gh||Date.now()-(botY[k]||0)<30*60000)&&b.length){const last=+b[b.length-1].t,add=new Map(),src=m===60?5:m;
     for(const A of [oa[k]||{},oaArc[k]||{}])for(const id in A){const [mm,t]=id.split(':').map(Number);if(mm!==src||t<=last)continue;
       if(m!==60){const r=oaGet(k,m,t);if(r&&t+ms<=Date.now())add.set(t,r);continue}
       const h=Math.floor(t/ms)*ms;if(h<=last||add.has(h)||h+ms>Date.now())continue;const p=[];for(let q=0;q<12;q++){const y=oaGet(k,5,h+q*300000);if(y)p.push(y)}

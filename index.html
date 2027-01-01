@@ -13,12 +13,12 @@
 <meta name="apple-mobile-web-app-title" content="FX Desk">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 .inapp #menu{display:none!important}.inapp .wrap{padding-top:max(8px,env(safe-area-inset-top))}
 /* VOICE: a calm trading desk — states the signal and its record, never promises outcomes.
    LOOK: dark-first glass-and-slate desk: layered rounded cards, soft depth, pill controls, smooth transitions.
-   COLOUR and TYPE: slate surfaces, green for buy, red for sell, blue for FVGs, amber for warnings; Sofia Sans Condensed + Instrument Sans.
+   COLOUR and TYPE: slate surfaces, green for buy, red for sell, blue for FVGs, amber for warnings; Inter Tight + Inter.
    LAYOUT: pair switcher, sticky menu, chart + prediction, then a grid of cards. */
 :root{color-scheme:light dark;
   --bg:light-dark(#f2f4f7,#0a0d12);--bg2:light-dark(#e8ecf1,#0f131a);
@@ -29,10 +29,10 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth}
-body{margin:0;color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;
+body{margin:0;color:var(--ink);font:16px/1.55 "Inter",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;
   background:radial-gradient(1200px 600px at 85% -10%,color-mix(in srgb,var(--acc) 12%,transparent),transparent 60%),radial-gradient(900px 500px at -10% 10%,color-mix(in srgb,var(--go) 8%,transparent),transparent 60%),var(--bg);background-attachment:fixed}
 ::selection{background:color-mix(in srgb,var(--acc) 35%,transparent)}
-h1,.big,.h3{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0;letter-spacing:-.01em}
+h1,.big,.h3{font-family:"Inter Tight",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0;letter-spacing:-.01em}
 h1{font-size:clamp(34px,5vw,52px);background:linear-gradient(90deg,var(--ink),color-mix(in srgb,var(--ink) 55%,var(--acc)));-webkit-background-clip:text;background-clip:text;color:transparent}
 .h3{font-size:22px;margin-bottom:10px}
 .wrap{padding:clamp(16px,3vw,36px) max(4vw,16px);max-width:1440px;margin:0 auto}
@@ -42,7 +42,7 @@ h1{font-size:clamp(34px,5vw,52px);background:linear-gradient(90deg,var(--ink),co
 /* pair switcher: one segmented pill */
 .tabs{display:flex;gap:4px;flex-wrap:wrap}
 #tabs{padding:5px;background:var(--card);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow)}
-.tabs button,.btn{font:600 15px "Instrument Sans",sans-serif;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:var(--card2);color:var(--ink);cursor:pointer;
+.tabs button,.btn{font:600 15px "Inter",sans-serif;min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:999px;background:var(--card2);color:var(--ink);cursor:pointer;
   transition:background-color .2s var(--ease),color .2s var(--ease),border-color .2s var(--ease),transform .15s var(--ease),box-shadow .2s var(--ease)}
 #tabs button{border-color:transparent;background:transparent;color:var(--mute)}
 .tabs button:hover,.btn:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
@@ -72,7 +72,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .verdict p{margin:0 0 6px;font-size:15px}
 #vBody{animation:fadeUp .4s var(--ease)}
 .liveline{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;font-size:13px;padding-bottom:12px;border-bottom:1px solid #ffffff22;font-variant-numeric:tabular-nums}
-.liveline .px{font:800 28px "Sofia Sans Condensed",sans-serif;border-radius:8px;padding:0 4px}
+.liveline .px{font:800 28px "Inter Tight",sans-serif;border-radius:8px;padding:0 4px}
 .liveline i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5dffb5;box-shadow:0 0 0 0 #5dffb588;margin-right:6px;animation:pulse 2s infinite}
 .liveline .flash{animation:flash .7s var(--ease)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #5dffb588}70%{box-shadow:0 0 0 8px #5dffb500}100%{box-shadow:0 0 0 0 #5dffb500}}
@@ -93,7 +93,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .ticket{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 10px}
 .ticket div{background:#00000038;border:1px solid #ffffff18;border-radius:var(--r2);padding:9px 11px;min-width:0}
 .ticket span{display:block;font-size:11.5px;color:#ffffffc0;letter-spacing:.02em}
-.ticket b{display:block;font:800 23px "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.ticket b{display:block;font:800 23px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums}
 .ticket small{font-size:12px;color:#ffffffc0}
 .trust{font-size:13px;border-left:3px solid #ffffff70;padding:4px 0 4px 12px;margin:12px 0 0;color:#ffffffe0}
 .verdict details{margin-top:12px;border-top:1px solid #ffffff22;padding-top:8px}
@@ -106,15 +106,15 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .rulepick .note{color:#ffffffa8;font-size:12.5px;margin-top:12px!important;padding-top:10px;border-top:1px solid #ffffff1a}
 .ta{height:440px;border-radius:var(--r2);overflow:hidden}
 label{display:block;font-size:13.5px;color:var(--mute);margin-top:14px;margin-bottom:4px}
-select,input{width:100%;font:16px "Instrument Sans",sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card2);color:var(--ink);transition:border-color .2s,box-shadow .2s}
+select,input{width:100%;font:16px "Inter",sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card2);color:var(--ink);transition:border-color .2s,box-shadow .2s}
 select:hover,input:hover{border-color:color-mix(in srgb,var(--ink) 25%,var(--line))}
 input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent);outline:none}
 .checks{list-style:none;padding:0;margin:0}
 .checks li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
 .checks b{flex:none;width:22px;text-align:center}
 .ok{color:var(--go)}.bad{color:var(--red)}
-.out{font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:clamp(28px,4vw,40px);white-space:nowrap}
-.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}.kpis div{background:var(--card2);border:1px solid var(--line);border-radius:var(--r2);padding:10px 12px;font-size:13.5px;color:var(--mute)}.kpis b{display:block;font:800 28px "Sofia Sans Condensed",sans-serif;color:var(--ink)}
+.out{font-family:"Inter Tight",sans-serif;font-weight:800;font-size:clamp(28px,4vw,40px);white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}.kpis div{background:var(--card2);border:1px solid var(--line);border-radius:var(--r2);padding:10px 12px;font-size:13.5px;color:var(--mute)}.kpis b{display:block;font:800 28px "Inter Tight",sans-serif;color:var(--ink)}
 table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:12px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
@@ -128,7 +128,7 @@ tr.past{opacity:.45}tr.soon td{background:color-mix(in srgb,var(--red) 14%,trans
 .sess span.on{border-color:var(--go);color:var(--go);font-weight:600;background:color-mix(in srgb,var(--go) 10%,transparent)}
 .warnbox{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;width:min(560px,calc(100% - 32px));border:1px solid color-mix(in srgb,var(--red) 50%,var(--line));border-left:5px solid var(--red);border-radius:var(--r);padding:14px 18px;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 20px 50px -15px rgb(0 0 0/.6);animation:fadeUp .35s var(--ease)}
 .form7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;align-items:end}
-.mini{font:600 14px "Instrument Sans",sans-serif;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card2);color:var(--ink);cursor:pointer;margin:2px;transition:background-color .2s,border-color .2s,transform .15s}
+.mini{font:600 14px "Inter",sans-serif;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--card2);color:var(--ink);cursor:pointer;margin:2px;transition:background-color .2s,border-color .2s,transform .15s}
 .mini:hover{border-color:color-mix(in srgb,var(--ink) 30%,var(--line));transform:translateY(-1px)}
 a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verdict a{color:#fff}ol{padding-left:18px;margin:0}
 .scroll{overflow-x:auto}
@@ -136,28 +136,28 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
 .cdrow{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:12px 0;border-bottom:1px solid #ffffff22;font-size:14px}
 .cdrow label{margin:0;color:#ffffffc0;font-size:14px}
 .cdrow select{width:auto;min-height:34px;background:#ffffff12;color:#fff;border:1px solid #ffffff40;border-radius:999px;padding:0 12px}.cdrow option{color:#111}
-.cdrow output{font:800 26px "Sofia Sans Condensed",sans-serif;font-variant-numeric:tabular-nums;margin-left:auto}
+.cdrow output{font:800 26px "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;margin-left:auto}
 /* sticky glass menu */
 .menu{position:sticky;top:0;z-index:10;display:flex;gap:4px;overflow-x:auto;margin:20px calc(-1*max(4vw,16px)) 0;padding:10px max(4vw,16px);
   background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid var(--line);scrollbar-width:none}
 .menu::-webkit-scrollbar{display:none}
-.menu button{font:600 15px "Instrument Sans",sans-serif;min-height:40px;padding:0 18px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--mute);cursor:pointer;white-space:nowrap;transition:color .2s,background-color .25s var(--ease),border-color .25s}
+.menu button{font:600 15px "Inter",sans-serif;min-height:40px;padding:0 18px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--mute);cursor:pointer;white-space:nowrap;transition:color .2s,background-color .25s var(--ease),border-color .25s}
 .menu button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .menu button[aria-current=page]{color:var(--ink);background:var(--card);border-color:var(--line);box-shadow:var(--shadow)}
 .view:not([hidden]){animation:fadeUp .35s var(--ease)}
 .side-col{display:flex;flex-direction:column;gap:22px}
-.h4{font:800 18px "Sofia Sans Condensed",sans-serif;margin:18px 0 6px}
+.h4{font:800 18px "Inter Tight",sans-serif;margin:18px 0 6px}
 .setup{border-left:3px solid var(--line);border-radius:0 var(--r2) var(--r2) 0;padding:9px 12px;margin:0 0 10px;background:var(--card2)}
 .setup.up{border-left-color:var(--go)}.setup.dn{border-left-color:var(--red)}
 .setup.near{background:color-mix(in srgb,#c9a227 14%,var(--card2))}
-.setup h4{margin:0 0 2px;font:600 15px "Instrument Sans",sans-serif;color:var(--ink)}
+.setup h4{margin:0 0 2px;font:600 15px "Inter",sans-serif;color:var(--ink)}
 .setup .lv{font-variant-numeric:tabular-nums;color:var(--ink)}
 .setup .tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;margin-left:6px;border:1px solid currentColor;border-radius:999px}
 #map{width:100%;display:block;background:var(--card2);border:1px solid var(--line);border-radius:var(--r2);touch-action:pan-y;cursor:grab;user-select:none}#map:active{cursor:grabbing}
 .zoomrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin:0 0 10px}.zoomrow .mini{min-width:44px;min-height:38px;font-size:15px}.zoomrow .note{font-size:12px;margin:0 0 0 6px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0}.legend i{display:inline-block;width:14px;height:8px;margin-right:6px;vertical-align:middle;border-radius:2px}
 *{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--ink) 25%,transparent) transparent}
-@media(max-width:980px){.hero .main-col{display:contents}#mapCard{order:-2}.hero .side-col{order:-1}} /* phones: structure map first, then the live box and cards, then the TradingView chart */
+ /* phones: structure map first, then the live box and cards, then the TradingView chart */
 @media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 @media(max-width:600px){#board th:nth-child(4),#board td:nth-child(4),#board th:nth-child(5),#board td:nth-child(5),#board th:nth-child(6),#board td:nth-child(6){display:none}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
 /* Rewind */
@@ -192,7 +192,7 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
 .pchead{display:flex;gap:10px;align-items:center;font-size:20px;margin-bottom:4px}.pctag{color:var(--mute);font-size:14px}.pctime{margin-left:auto;color:var(--mute);font-size:13px}
 .menu{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.menu::-webkit-scrollbar{display:none}.menu button{flex:none;white-space:nowrap}
 .layers{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0 6px}.layers .note{margin:0 4px 0 0;font-size:13px}
-.layers .chip{min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--mute);font:500 13px "Instrument Sans",sans-serif;cursor:pointer;transition:all .2s var(--ease)}
+.layers .chip{min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--mute);font:500 13px "Inter",sans-serif;cursor:pointer;transition:all .2s var(--ease)}
 .layers .chip[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 18%,var(--card2));border-color:color-mix(in srgb,var(--acc) 60%,var(--line));color:var(--ink)}
 .layers .chip[aria-pressed=true]::before{content:'✓ ';color:var(--acc)}
 #tvLayers{margin-top:16px}
@@ -201,6 +201,143 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
 .nowc b{font-size:15px}.nowh{font-weight:700;font-size:13px;letter-spacing:.04em}.nowt{font-size:13px;color:var(--mute);line-height:1.4}
 .nowc.buy{border-left-color:var(--go)}.nowc.buy .nowh{color:var(--go)}.nowc.sell{border-left-color:var(--red)}.nowc.sell .nowh{color:var(--red)}
 .nowc.wait{border-left-color:var(--warn)}.nowc.wait .nowh{color:var(--warn)}.nowc.watch{border-left-color:var(--acc)}.nowc.watch .nowh{color:var(--acc)}
+/* ---- Jan 2027 redesign: calm and flat. Charts side by side, the trade plan under them, then the journal. ---- */
+:root{--r:14px;--r2:10px;--shadow:none;
+  --bg:light-dark(#f4f5f7,#0b0e13);--card:light-dark(#ffffff,#12161d);--card2:light-dark(#f4f6f9,#171c24);--line:light-dark(#e3e7ec,#1f2630)}
+body{background:var(--bg);font-size:15px}
+h1{font:700 22px/1.2 "Inter",system-ui,sans-serif;background:none;color:var(--ink);-webkit-background-clip:initial;background-clip:initial;letter-spacing:-.01em}
+.h3{font:600 16px/1.3 "Inter",system-ui,sans-serif;letter-spacing:0;margin-bottom:12px}
+.h3 .sub{display:block;font-weight:400;font-size:13px;color:var(--mute);margin-top:2px}
+.top{align-items:center}
+.about{margin-top:4px;font-size:13px;color:var(--mute);max-width:760px}.about summary{cursor:pointer;font-size:13px;color:var(--mute);list-style:none}.about summary::after{content:" ›"}.about[open] summary::after{content:" ⌄"}
+.about .trust{color:var(--mute);border-left-color:var(--line)!important}
+.card{background:var(--card);box-shadow:none;padding:18px;border-radius:var(--r)}
+.card:hover{border-color:var(--line)}
+.tabs button,.btn,.mini,.menu button{font-weight:500}
+.tabs button:hover,.btn:hover,.mini:hover{transform:none}
+#tabs{box-shadow:none}
+.tabs button[aria-pressed=true],#tabs button[aria-pressed=true]{box-shadow:none}
+.menu{background:color-mix(in srgb,var(--bg) 88%,transparent);margin-top:14px}
+.menu button[aria-current=page]{box-shadow:none}
+/* charts: side by side on every screen; ⤢ makes one full width */
+.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:16px;align-items:start}
+.chartcard{padding:12px;display:flex;flex-direction:column}
+.chartcard.big{grid-column:1/-1}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.chead .h3{margin:0}
+.grow{flex:none;width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--mute);font-size:16px;line-height:1;cursor:pointer;transition:color .2s,border-color .2s}
+.grow:hover{color:var(--ink);border-color:var(--mute)}
+.chart{min-height:0;flex:none;border-radius:var(--r2);box-shadow:none}
+#tvCard .chart{height:470px}
+#map{border-radius:var(--r2)}
+.zoomrow{margin:0 0 8px}.zoomrow .mini{min-width:36px;min-height:32px;font-size:13px;padding:0 10px;margin:0}
+.maptf{margin:0 0 8px}.maptf button{min-height:32px;font-size:13px;padding:0 12px}
+#mapLayers,#tvLayers{margin-top:8px}
+.how{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}.how summary{cursor:pointer;font-size:13px;color:var(--mute);font-weight:500;list-style:none;min-height:auto}
+.how summary::after{content:" ›"}.how[open] summary::after{content:" ⌄"}.how .note{font-size:13px}
+/* the trade plan: live signal + A+ card side by side on a computer, stacked on a phone */
+.plan{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;margin-top:12px;align-items:start}
+.verdict{border-radius:var(--r);background:#161c26;border-color:#ffffff14;box-shadow:none!important;padding:18px}
+.verdict.go::before{background:linear-gradient(180deg,#0f7a50,#0b5a3c)}.verdict.sell::before{background:linear-gradient(180deg,#a82a23,#7a1d18)}
+.verdict .big{font-size:clamp(34px,5vw,46px);text-shadow:none}
+.ticket b{font-size:21px}
+#jnCard{margin-top:12px}
+.cards{gap:12px;margin-top:12px}
+/* alerts: two simple switches */
+.tog{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.tog:first-of-type{border-top:0;padding-top:0}
+.tog b{display:block;font-weight:600;font-size:14px}.tog .note{display:block;font-size:13px;margin-top:2px}
+.switch{flex:none;position:relative;width:50px;height:30px;border-radius:999px;border:0;padding:0;cursor:pointer;background:color-mix(in srgb,var(--mute) 35%,transparent);transition:background-color .25s var(--ease)}
+.switch i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgb(0 0 0/.3);transition:transform .25s var(--ease)}
+.switch[aria-checked=true]{background:var(--go)}.switch[aria-checked=true] i{transform:translateX(20px)}
+@media(max-width:900px){.plan{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){
+  .wrap{padding-left:10px;padding-right:10px}
+  .charts{gap:6px}.chartcard{padding:6px}.chartcard .h3{font-size:12px}.grow{width:28px;height:28px;font-size:14px}
+  .maptf button{min-height:28px;font-size:11px;padding:0 6px}.zoomrow .mini{min-width:28px;min-height:28px;font-size:12px;padding:0 6px}
+  .chartcard:not(.big) .zoomrow .mini[data-z=back],.chartcard:not(.big) .zoomrow .mini[data-z=reset]{display:none}
+  .chartcard:not(.big) #mapLayers,.chartcard:not(.big) #tvLayers,.chartcard:not(.big) #mapNote,.chartcard:not(.big) .how{display:none}
+  .chartcard:not(.big) #mapZoom{display:none}.chartcard:not(.big) .maptf{flex-wrap:nowrap;gap:2px}.chartcard:not(.big) .maptf button{padding:0 5px;font-size:10.5px}
+  #tvCard .chart{height:396px}#tvCard.big .chart{height:480px}
+  .menu{margin-left:-10px;margin-right:-10px;padding-left:10px;padding-right:10px}
+}
+/* order on the Predict page: charts, trade plan, pair status, journal, the rest */
+.view[data-view=predict]:not([hidden]){display:flex;flex-direction:column}
+#charts{order:1}.plan{order:2}#nowStrip{order:3;margin-top:12px}#jnCard{order:4}.view[data-view=predict]>.cards{order:5}
+.chart>.tradingview-widget-container,.chart iframe{width:100%!important;height:100%!important;display:block}
+.vlab{margin:0 0 2px;font-size:13px;color:#ffffffb0;letter-spacing:.02em}
+.oldread{margin-top:14px;border-top:1px solid #ffffff22;padding-top:8px}.oldread summary{font-size:13px;font-weight:500;color:#ffffffb0}
+.oldread p{font-size:13px;color:#ffffffc8}
+label.btn{display:inline-flex;align-items:center}
+@media(min-width:701px){.charts{align-items:stretch}#tvCard .chart{flex:1 1 auto;height:auto;min-height:470px}}
+.rulepick .note{display:none}
+/* ==== Design (Jan 2027): a control-room desk. Steel and white by day, near-black at night; Inter Tight + Inter;
+   green and red mean buy and sell only; one alarm red for the live price. No glow, no gradients, no emoji. ==== */
+:root{
+  --bg:light-dark(#d5dbe0,#16191c);--bg2:light-dark(#c9d0d6,#121417);
+  --card:light-dark(#ffffff,#1e2226);--card2:light-dark(#eef1f3,#262a2f);
+  --ink:light-dark(#0b0d0f,#f1f3f4);--mute:light-dark(#56606a,#98a1a9);--line:light-dark(#c4cbd1,#2d3237);
+  --go:light-dark(#0a7d4f,#34c384);--red:light-dark(#d8281d,#ff5247);--alarm:#e8251a;--warn:light-dark(#9a5b00,#f0b04a);
+  --acc:var(--ink);--r:12px;--r2:8px;--ease:cubic-bezier(.2,.7,.2,1)}
+body{background:var(--bg);font:15px/1.55 Inter,system-ui,sans-serif;letter-spacing:-.005em;font-feature-settings:"cv11","ss01"}
+h1,.h3,.big,.out,.h4{font-family:"Inter Tight",Inter,system-ui,sans-serif}
+h1{font-size:clamp(26px,3vw,34px);font-weight:700;letter-spacing:-.025em;line-height:1.05}
+.h3{font-size:17px;font-weight:600;letter-spacing:-.015em;margin-bottom:14px}
+.h3 .sub{font-family:Inter,sans-serif;font-weight:400;font-size:13px;letter-spacing:0}
+.note{color:var(--mute)}
+a{color:var(--ink);text-decoration-color:color-mix(in srgb,var(--ink) 35%,transparent)}
+.wrap{max-width:1320px}
+.top{padding-bottom:4px}
+/* cards: flat white panels on steel, one hairline */
+.card,.chartcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 1px 0 rgb(0 0 0/.04)}
+.card{padding:20px}
+/* controls: quiet until chosen, chosen = solid ink */
+#tabs{background:var(--card);border-color:var(--line);padding:4px}
+#tabs button{min-height:38px;font-weight:600}
+.tabs button[aria-pressed=true],#tabs button[aria-pressed=true],.rwchips button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.btn,.mini,.tabs button{background:var(--card);border-color:var(--line);font-weight:500}
+.btn:hover,.mini:hover,.tabs button:hover{border-color:var(--ink)}
+.layers .chip{font:500 12.5px Inter,sans-serif;min-height:30px;padding:0 11px;background:transparent;color:var(--mute);border-color:var(--line)}
+.layers .chip[aria-pressed=true]{background:var(--card2);border-color:color-mix(in srgb,var(--ink) 45%,var(--line));color:var(--ink)}
+.layers .chip[aria-pressed=true]::before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ink);margin-right:7px;vertical-align:1px}
+.menu{background:color-mix(in srgb,var(--bg) 90%,transparent);border-bottom-color:var(--line)}
+.menu button{font-weight:500;color:var(--mute)}
+.menu button[aria-current=page]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+/* the readout: a black panel in both themes, tinted only when there is a trade */
+.verdict{background:#0e1012;border:1px solid #ffffff12;color:#f1f3f4}
+.verdict::before{transition:opacity .4s var(--ease)}
+.verdict.go::before{background:#0a4b31}.verdict.sell::before{background:#5c1612}
+.verdict.lean-up::before,.verdict.lean-dn::before{opacity:0}
+.verdict .big{font-weight:700;letter-spacing:-.03em;font-size:clamp(34px,4.4vw,48px);margin:2px 0 10px}
+.liveline{border-bottom-color:#ffffff1a}
+.liveline .px{font:700 30px "Inter Tight",sans-serif;letter-spacing:-.02em;color:#fff}
+.liveline i{background:var(--alarm);box-shadow:none;animation:none}
+.cdrow{border-bottom-color:#ffffff1a}.cdrow output{font:700 26px "Inter Tight",sans-serif;letter-spacing:-.02em}
+.ticket div{background:#ffffff0d;border:1px solid #ffffff1a;border-radius:var(--r2);padding:10px 12px}
+.ticket span{font-size:12px;color:#ffffffa0}
+.ticket b{font:700 22px "Inter Tight",sans-serif;letter-spacing:-.02em}
+.vlab{color:#ffffff90;font-size:12.5px}
+/* lists of setups: a small dot says buy or sell, no side bars */
+.setup{border-left:0;border-radius:var(--r2);background:var(--card2);padding:11px 13px}
+.setup h4{display:flex;align-items:center;gap:8px;font:600 14px Inter,sans-serif}
+.setup.up h4::before,.setup.dn h4::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--go)}
+.setup.dn h4::before{background:var(--red)}
+.pill{display:inline-block;font-style:normal;font-size:12px;font-weight:600;line-height:1;padding:5px 9px;border-radius:999px;background:var(--card2);color:var(--mute);border:1px solid var(--line);vertical-align:1px}
+.pill.win{color:var(--go);border-color:color-mix(in srgb,var(--go) 45%,var(--line))}
+.pill.loss{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
+.pill.live{color:var(--ink);border-color:var(--ink)}
+.pill.wait{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+#sbfBody ul{list-style:none;padding:0!important}#sbfBody li{padding:10px 0;border-top:1px solid var(--line)}#sbfBody li:first-child{border-top:0;padding-top:0}
+#sbfBody small{color:var(--mute)}
+/* the old FVG status strip repeats the A+ card with older rules: hidden */
+#nowStrip{display:none}
+/* switches */
+.switch{width:46px;height:28px;background:color-mix(in srgb,var(--mute) 40%,transparent)}
+.switch i{width:22px;height:22px;top:3px;left:3px;box-shadow:0 1px 2px rgb(0 0 0/.35)}
+.switch[aria-checked=true]{background:var(--ink)}.switch[aria-checked=true] i{transform:translateX(18px);background:var(--card)}
+.tog b{font-size:14.5px}
+table th{font-size:12px;letter-spacing:0;text-transform:none}
+@media(prefers-reduced-motion:reduce){.switch i{transition:none}}
+@media(max-width:700px){.chartcard:not(.big) .maptf button{font-size:0!important;white-space:nowrap;padding:0 7px}.chartcard:not(.big) .maptf button::after{content:attr(data-s);font-size:11.5px}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -208,9 +345,9 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
 <div class="wrap">
   <header class="top">
     <div>
-      <h1>FX decision desk</h1>
-      <p class="note">Buy and sell reads for EUR/USD, GBP/USD and USD/JPY: recent 15-minute FVGs by type, confirmed by closed 5-minute candles, buys and sells alike. Every win rate on this page comes from a test after costs, never a guess. No prediction is certain: size every trade so being wrong is affordable.</p>
-      <p class="trust" style="border-left-color:#f23645"><b>A+ changed (Dec 31 2026):</b> A+ is now your model on 15-minute candles: sweep → break of structure → FVG/IFVG → limit at the Fib 0.705 pullback, 1:2 (the ⭐ card). 8 years, after costs: 387 trades, 39% won, −3R, about break-even and not proven, but far better than the old FVG A+ below. Only it is pinged as A+ now.<br><b>Honest 8-year test (Dec 2026):</b> the good 60-day figures below did not hold up. From 2019 to 2026 on FXCM candles, after costs, the old FVG A+ entries lost on all three pairs: EUR/USD 553 trades, 49% won, −71.7R; GBP/USD 625 trades, 48% won, −64.6R; USD/JPY 71 trades, 35% won, −13.9R. That is no better than choosing buy or sell with a coin flip. The candle patterns, filters and 1:3 targets tested on top did not fix it, and neither did daily trend following on 12 pairs. Trading them with real money: risk a small fixed amount per trade (on a $5,000 prop account about $45), stop for the day after one loss, skip red-folder news, and give the EUR/USD morning sell (the one rule that passed) priority.</p>
+      <h1>FX Desk</h1>
+      <details class="about"><summary>About the numbers</summary><p class="note">Buy and sell reads for EUR/USD, GBP/USD and USD/JPY: recent 15-minute FVGs by type, confirmed by closed 5-minute candles, buys and sells alike. Every win rate on this page comes from a test after costs, never a guess. No prediction is certain: size every trade so being wrong is affordable.</p>
+      <p class="trust" style="border-left-color:#f23645"><b>A+ changed (Dec 31 2026):</b> A+ is now your model on 15-minute candles: sweep → break of structure → FVG/IFVG → limit at the Fib 0.705 pullback, 1:2 (the ⭐ card). 8 years, after costs: 387 trades, 39% won, −3R, about break-even and not proven, but far better than the old FVG A+ below. Only it is pinged as A+ now.<br><b>Honest 8-year test (Dec 2026):</b> the good 60-day figures below did not hold up. From 2019 to 2026 on FXCM candles, after costs, the old FVG A+ entries lost on all three pairs: EUR/USD 553 trades, 49% won, −71.7R; GBP/USD 625 trades, 48% won, −64.6R; USD/JPY 71 trades, 35% won, −13.9R. That is no better than choosing buy or sell with a coin flip. The candle patterns, filters and 1:3 targets tested on top did not fix it, and neither did daily trend following on 12 pairs. Trading them with real money: risk a small fixed amount per trade (on a $5,000 prop account about $45), stop for the day after one loss, skip red-folder news, and give the EUR/USD morning sell (the one rule that passed) priority.</p></details>
     </div>
     <div class="tabs" id="tabs" role="group" aria-label="Instrument"></div>
   </header>
@@ -227,41 +364,38 @@ a{color:var(--acc);text-decoration-thickness:1px;text-underline-offset:2px}.verd
   <!-- PREDICT -->
   <div class="view" data-view="predict">
     <div class="nowstrip" id="nowStrip" aria-live="polite"></div>
-    <div class="hero">
-      <div class="main-col">
-      <section class="card" id="mapCard">
-        <h2 class="h3">Structure map</h2>
-        <div class="tabs maptf" id="mapTf" role="group" aria-label="Chart timeframe" hidden><button type="button" data-tf="d">Daily</button><button type="button" data-tf="h1">1 hour</button><button type="button" data-tf="m15">15 min</button><button type="button" data-tf="m5">5 min</button></div>
-        <div class="zoomrow" id="mapZoom"><button type="button" class="mini" data-z="out" aria-label="Zoom out">−</button><button type="button" class="mini" data-z="in" aria-label="Zoom in">+</button><button type="button" class="mini" data-z="back">◀ Back</button><button type="button" class="mini" data-z="reset">Latest ▶</button><span class="note">Drag or swipe to scroll back, pinch or mouse wheel to zoom, double-tap for the latest candles. Hover with a mouse to read a candle's open, high, low and close. These candles come from the desk's own feed, so a wick can differ by a pip or two from TradingView; the TradingView chart further down shows OANDA's exact candles.</span></div>
+    <div class="charts" id="charts">
+      <section class="card chartcard" id="mapCard">
+        <div class="chead"><h2 class="h3">Structure map</h2><button type="button" class="grow" data-grow="mapCard" aria-label="Make this chart full width">⤢</button></div>
+        <div class="tabs maptf" id="mapTf" role="group" aria-label="Chart timeframe" hidden><button type="button" data-tf="d" data-s="D">Daily</button><button type="button" data-tf="h1" data-s="1H">1 hour</button><button type="button" data-tf="m15" data-s="15m">15 min</button><button type="button" data-tf="m5" data-s="5m">5 min</button></div>
+        <div class="zoomrow" id="mapZoom"><button type="button" class="mini" data-z="out" aria-label="Zoom out">−</button><button type="button" class="mini" data-z="in" aria-label="Zoom in">+</button><button type="button" class="mini" data-z="back">◀ Back</button><button type="button" class="mini" data-z="reset">Latest ▶</button></div>
         <canvas id="map" height="380" aria-label="Chart of recent candles with swing points, structure breaks, the open fair value gap and the next entry levels"></canvas>
         <div class="layers" id="mapLayers" role="group" aria-label="Map layers"></div>
-        <p class="note" style="margin-top:8px" id="mapNote">The last 120 candles the desk is reading.</p>
-        <p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(120,140,210,.55)"></i>FVG in use (15m; dashed line = 50%)</span><span class="onlytd"><i style="background:rgba(46,160,90,.45)"></i>Buy zone in use</span><span class="onlytd"><i style="background:rgba(213,70,58,.45)"></i>Sell zone in use</span><span class="onlytd"><i style="background:#a98bff;opacity:.6"></i>Asia</span><span class="onlytd"><i style="background:#4fc3f7;opacity:.6"></i>London</span><span class="onlytd"><i style="background:#ff7eb6;opacity:.6"></i>New York session (box, high and low)</span><span class="onlytd"><b style="color:#ffd166">⚡</b>Liquidity sweep (wick through a level, closed back)</span><span class="onlytd"><i style="background:#ffd166;height:2px"></i>Previous day high/low</span><span class="onlytd"><i style="background:#f2a33a;height:2px"></i>VWAP</span><span class="onlytd"><i style="background:#4fc3f7;height:2px"></i>EMA9</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>TP1 / TP2 / TP3</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p>
-      </section>
-      <div class="layers" id="tvLayers" role="group" aria-label="Chart indicators"></div>
-      <div class="chart" id="chart"></div>
-      </div>
-      <div class="side-col">
-        <div class="pingbar"><button type="button" class="btn" id="pingBtn">🔔 Ping me on entries: all 3 pairs</button><span class="note" id="pingState"></span></div><div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">Each pair has its own tested rule. Every entry needs a recent 15-minute FVG, a closed 5-minute candle at the zone and a 2nd candle confirming it, buys and sells alike. Session levels and liquidity sweeps are marked on the map.</p></div></div>
-        <section class="card" id="pushCard"><h2 class="h3">🔔 Phone notifications</h2><p class="note" style="margin-top:0">Get every entry and result on this phone or tablet like an Instagram or Messenger notification, also when FX Desk is closed. They are sent at the same moment as the Discord ping.</p><div id="pushBody" class="note">Tap the button to turn them on.</div><button type="button" class="btn" id="pushBtn" onclick="pushOn()" style="margin-top:8px">🔔 Turn on notifications</button></section>
-        <section class="card" id="sbfCard" style="border-color:#c9a227"><h2 class="h3">⭐ A+ setup · sweep → BOS → FVG/IFVG → Fib 0.705 (15 min)</h2><p class="note" style="margin-top:0">Your model, the only A+ pinged now. A 15-minute candle sweeps the previous day's or a 1-hour swing high/low (03:00–12:00 New York), a candle then <b>closes</b> past the last swing (BOS) while the sweep holds, and the move leaves an FVG or closes through one (IFVG). The limit sits at the <b>Fib 0.705</b> pullback of that move, only inside/past the FVG/IFVG, for 8 candles. Stop 1 pip past the sweep, target 1:2, closed at 16:00 New York. <b>8-year test (2019–2026, real costs): 387 trades, 39% won, −3R in total</b>: about break-even (2019–22 +8.8R, 2023–26 −11.8R). The old FVG A+ lost −150R over the same years. Better, not proven: risk little ($45).</p><div id="sbfBody" class="note">Loading…</div></section>
-        <section class="card" id="emCard"><h2 class="h3">EUR/USD morning sell · the best tested rule</h2><p class="note" style="margin-top:0">From the deep research (YouTube, trading sites, papers), 13 strategies were tested on 2019–2026 with real spreads and commission. This is the only one that made money in both halves and beat chance: <b>sell EUR/USD at the 02:00 New York open, close at the 08:00 open</b>, safety stop 2× the average 02:00–08:00 move of the last 20 days (about 40 pips). 1,937 trades, <b>51% won</b>, about +0.01R a trade, beat 1000 of 1000 coin flips. Same day, no overnight. It is a small statistical lean (academic finding: a currency tends to weaken in its own trading hours), <b>not a sure trade</b>: expect losing runs of 5–8 days. The bot pings it at 02:00 and the result at 08:00. Skip days with red-folder news between 02:00 and 08:00.</p><div id="emBody" class="note">Loading…</div></section>
-        <section class="card" id="pgCard"><h2 class="h3">Pinged trades</h2><p class="note" style="margin-top:0">Every entry sent to Discord, followed by the bot until its stop or target. This is the trade of record: it stays here even if the desk's analysis changes later.</p><div id="pgBody" class="note">Loading…</div></section>
-        <section class="card" id="jnCard"><h2 class="h3">My trade journal</h2><p class="note" style="margin-top:0">For every pinged trade, note whether you took it and why. After 30 results this shows whether your own reading of the chart beats the desk, and which of your reasons actually win. Those become the new A+ rules, but only if the numbers say so.</p><div id="jnBody" class="note"></div></section>
-        <section class="card" id="drCard"><h2 class="h3">Daily breakout reversal · EUR/USD, GBP/USD</h2><p class="note" style="margin-top:0">The only rule that passed a fair test: when a day closes past the 55-day high (low), sell (buy) at the next open. Target 1R = 2× the daily ATR, safety stop 2R. Trades last days. Tested 2019–2026 with this exact code: EUR+GBP 64 trades, 77% won, +19.1R (about +0.3R a trade; a loss is twice a win, so the 2 most recent trades, both stopped, cost 4R); on 16 pairs it had never seen, 343 trades, 73% won, +84R, beat 999 of 1000 coin flips. Overnight swap not included. About 1 trade a month per pair. <b>Pings are off:</b> it only works when trades are held for days; a same-day 1:1 version was tested and failed. Shown for information only.</p><div id="drBody" class="note">Loading…</div></section>
-        <section class="card" id="kzCard">
-          <h2 class="h3">Session highs and lows</h2>
-          <p class="note" style="margin-top:0">ICT killzones, New York time: Asia 20:00–00:00, London 02:00–05:00, New York 09:30–11:00. Latest session of each.</p>
-          <div id="kzBody" class="note">Loading…</div>
-        </section>
-        <section class="card" id="aheadCard">
-          <h2 class="h3">Setups ahead</h2>
-          <p class="note" style="margin-top:0">Where your rule will enter next, before it happens. Levels update with every price tick.</p>
-          <div id="aheadBody" class="note">Loading…</div>
-        </section>
-      </div>
+        
+        
+      <details class="how"><summary>How to read the map</summary><p class="note" style="margin-top:8px" id="mapNote">The last 120 candles the desk is reading.</p><p class="note">Drag or swipe to scroll back, pinch or mouse wheel to zoom, double-tap for the latest candles. Hover with a mouse to read a candle's open, high, low and close. These candles come from the desk's own feed, so a wick can differ by a pip or two from TradingView; the TradingView chart further down shows OANDA's exact candles.</p><p class="legend note" id="mapLegend"><span><i style="background:var(--go)"></i>Swing high/low</span><span class="onlytd"><b style="font-size:11px">CHoCH / BOS</b> structure turned / continued</span><span class="onlytd"><i style="background:rgba(120,140,210,.55)"></i>FVG in use (15m; dashed line = 50%)</span><span class="onlytd"><i style="background:rgba(46,160,90,.45)"></i>Buy zone in use</span><span class="onlytd"><i style="background:rgba(213,70,58,.45)"></i>Sell zone in use</span><span class="onlytd"><i style="background:#a98bff;opacity:.6"></i>Asia</span><span class="onlytd"><i style="background:#4fc3f7;opacity:.6"></i>London</span><span class="onlytd"><i style="background:#ff7eb6;opacity:.6"></i>New York session (box, high and low)</span><span class="onlytd"><b style="color:#ffd166">⚡</b>Liquidity sweep (wick through a level, closed back)</span><span class="onlytd"><i style="background:#ffd166;height:2px"></i>Previous day high/low</span><span class="onlytd"><i style="background:#f2a33a;height:2px"></i>VWAP</span><span class="onlytd"><i style="background:#4fc3f7;height:2px"></i>EMA9</span><span class="nottd"><i style="background:#888;height:2px"></i>Break of structure</span><span class="nottd"><i style="background:#3a7bd5;opacity:.35"></i>Fair value gap</span><span><i style="background:#c9a227;height:2px"></i>Next entry</span><span><i style="background:var(--red);height:2px"></i>Stop</span><span><i style="background:var(--go);height:2px"></i>TP1 / TP2 / TP3</span><span class="nottd"><i style="background:#7a6cff;height:2px"></i>50 / 200 average</span></p></details></section>
+      <section class="card chartcard" id="tvCard"><div class="chead"><h2 class="h3">TradingView · OANDA</h2><button type="button" class="grow" data-grow="tvCard" aria-label="Make this chart full width">⤢</button></div><div class="layers" id="tvLayers" role="group" aria-label="Chart indicators"></div><div class="chart" id="chart"></div></section>
     </div>
+    <div class="plan">
+      <div class="verdict" id="verdict"><div id="liveLine" class="liveline">Connecting…</div><div class="cdrow"><label for="cdSel">Candle closes in</label><select id="cdSel"><option value="1">1 min</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="240">4 hours</option><option value="1440">1 day</option></select><output id="cdOut">–</output></div><div id="vBody" aria-live="polite"><p>Loading live prices…</p></div><div class="rulepick"><select id="ruleSel" hidden><option value="td">td</option></select><p class="note" style="margin:0">Each pair has its own tested rule. Every entry needs a recent 15-minute FVG, a closed 5-minute candle at the zone and a 2nd candle confirming it, buys and sells alike. Session levels and liquidity sweeps are marked on the map.</p></div></div>
+      <section class="card" id="sbfCard"><h2 class="h3">A+ setup <span class="sub">sweep → BOS → FVG → Fib 0.705 · 15 min</span></h2><div id="sbfBody" class="note">Loading…</div><details class="how"><summary>How it works</summary><p class="note">Your model, the only A+ pinged now. A 15-minute candle sweeps the previous day's or a 1-hour swing high/low (03:00–12:00 New York), a candle then <b>closes</b> past the last swing (BOS) while the sweep holds, and the move leaves an FVG or closes through one (IFVG). The limit sits at the <b>Fib 0.705</b> pullback of that move, only inside/past the FVG/IFVG, for 8 candles. Stop 1 pip past the sweep, target 1:2, closed at 16:00 New York. <b>8-year test (2019–2026, real costs): 387 trades, 39% won, −3R in total</b>: about break-even (2019–22 +8.8R, 2023–26 −11.8R). The old FVG A+ lost −150R over the same years. Better, not proven: risk little ($45).</p></details></section>
+    </div>
+    <section class="card" id="jnCard"><h2 class="h3">Journal</h2><div id="jnBody" class="note"></div><details class="how"><summary>How it works</summary><p class="note">For every pinged trade, note whether you took it and why. After 30 results this shows whether your own reading of the chart beats the desk, and which of your reasons actually win. Those become the new A+ rules, but only if the numbers say so.</p></details></section>
     <div class="cards">
+      <section class="card" id="pushCard"><h2 class="h3">Alerts</h2><div class="tog"><div><b>On this screen</b><span class="note" id="pingState"></span></div><button type="button" class="switch" id="pingBtn" role="switch" aria-checked="false" aria-label="Alerts on this screen"><i></i></button></div><div class="tog"><div><b>Phone notifications</b><span class="note" id="pushBody">Every entry and result, even when the app is closed.</span></div><button type="button" class="switch" id="pushBtn" role="switch" aria-checked="false" aria-label="Phone notifications" onclick="pushOn()"><i></i></button></div></section>
+      <section class="card" id="pgCard"><h2 class="h3">Pinged trades</h2><div id="pgBody" class="note">Loading…</div><details class="how"><summary>How it works</summary><p class="note">Every entry sent to Discord, followed by the bot until its stop or target. This is the trade of record: it stays here even if the desk's analysis changes later.</p></details></section>
+      <section class="card" id="emCard"><h2 class="h3">Morning sell <span class="sub">EUR/USD · best tested rule</span></h2><div id="emBody" class="note">Loading…</div><details class="how"><summary>How it works</summary><p class="note">From the deep research (YouTube, trading sites, papers), 13 strategies were tested on 2019–2026 with real spreads and commission. This is the only one that made money in both halves and beat chance: <b>sell EUR/USD at the 02:00 New York open, close at the 08:00 open</b>, safety stop 2× the average 02:00–08:00 move of the last 20 days (about 40 pips). 1,937 trades, <b>51% won</b>, about +0.01R a trade, beat 1000 of 1000 coin flips. Same day, no overnight. It is a small statistical lean (academic finding: a currency tends to weaken in its own trading hours), <b>not a sure trade</b>: expect losing runs of 5–8 days. The bot pings it at 02:00 and the result at 08:00. Skip days with red-folder news between 02:00 and 08:00.</p></details></section>
+      <section class="card" id="aheadCard">
+          <h2 class="h3">Setups ahead</h2>
+          
+          <div id="aheadBody" class="note">Loading…</div>
+        <details class="how"><summary>How it works</summary><p class="note">Where your rule will enter next, before it happens. Levels update with every price tick.</p></details></section>
+      <section class="card" id="kzCard">
+          <h2 class="h3">Session highs and lows</h2>
+          
+          <div id="kzBody" class="note">Loading…</div>
+        <details class="how"><summary>How it works</summary><p class="note">ICT killzones, New York time: Asia 20:00–00:00, London 02:00–05:00, New York 09:30–11:00. Latest session of each.</p></details></section>
+      <section class="card" id="drCard"><h2 class="h3">Daily breakout reversal <span class="sub">EUR/USD, GBP/USD</span></h2><div id="drBody" class="note">Loading…</div><details class="how"><summary>How it works</summary><p class="note">The only rule that passed a fair test: when a day closes past the 55-day high (low), sell (buy) at the next open. Target 1R = 2× the daily ATR, safety stop 2R. Trades last days. Tested 2019–2026 with this exact code: EUR+GBP 64 trades, 77% won, +19.1R (about +0.3R a trade; a loss is twice a win, so the 2 most recent trades, both stopped, cost 4R); on 16 pairs it had never seen, 343 trades, 73% won, +84R, beat 999 of 1000 coin flips. Overnight swap not included. About 1 trade a month per pair. <b>Pings are off:</b> it only works when trades are held for days; a same-day 1:1 version was tested and failed. Shown for information only.</p></details></section>
       <section class="card wide">
         <h2 class="h3">Why this prediction</h2>
         <div id="whyBody" class="note">Loading…</div>
@@ -1335,7 +1469,7 @@ function render0(){
       +`<p class="trust">Tested on 60 days of 5-minute prices after costs: ${esc(TD_TEST[pair])}. But ${esc(Y8_TEST[pair]||'')}. The 60-day result was luck: practice or demo only.</p>`
       +`<details><summary>Details per timeframe</summary>${tdTab}</details>`+(both?`<details><summary>Other rules right now (not used)</summary>${both}</details>`:'');
   }
-  const set=(cls,big,txt,extra='')=>{v.className='verdict '+cls;const h=`<p style="margin-top:10px">${esc(p.name)} prediction · ${esc(mode==='td'&&PAIR_RULE[pair]&&PAIR_RULE[pair].name||RULE_NAMES[mode])}</p><div class="big">${esc(big)}</div><p>${esc(txt)}</p>${extra}${TDv?tdUI:tdTab+both}`;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};  const lean=d=>mode==='ma'?(d>0?`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it.`:`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it.`)
+  const set=(cls,big,txt,extra='')=>{const ap=apPlan(pair);v.className='verdict '+(ap?ap.cls:'');const old=`<details class="oldread"><summary>Old FVG read: ${esc(big)}</summary><p>${esc(txt)}</p>${extra}${TDv?tdUI:tdTab+both}</details>`;const h=ap?ap.html+old:`<p class="vlab">${esc(p.name)} · A+</p><div class="big">No A+ setup</div><p>Waiting for a sweep, then a break of structure and an FVG/IFVG (03:00–12:00 New York). The entry, stop and target show here the moment it forms.</p>`+old;if(h!==vHtml){vHtml=h;$('vBody').innerHTML=h}};  const lean=d=>mode==='ma'?(d>0?`Averages stacked up (50 > 100 > 200). A Buy fires when a candle dips to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes green above it.`:`Averages stacked down (50 < 100 < 200). A Sell fires when a candle rises to the 10-candle average (${a.ma[10].toFixed(dg)}) and the next closes red below it.`)
     :mode==='rsi'?(d>0?`Uptrend (price and the 50 above the 200). A Buy fires when RSI dips below 40 and turns back up (RSI now ${a.rsi.toFixed(0)}).`:`Downtrend (price and the 50 below the 200). A Sell fires when RSI rises above 60 and turns back down (RSI now ${a.rsi.toFixed(0)}).`)
     :mode==='fvg'?(d>0?`Structure is bullish (last break was above a swing high). A Buy fires when price dips into a bullish fair value gap and a candle closes green back above it.`:`Structure is bearish (last break was below a swing low). A Sell fires when price rises into a bearish fair value gap and a candle closes red back below it.`)+gapTxt
       :mode==='qb'?`Market is quiet (ADX under 20). A ${d>0?'buy-stop':'sell-stop'} waits at ${d>0?a.qbLv.hh.toFixed(dg)+', the last 20 candles\' high':a.qbLv.ll.toFixed(dg)+', the last 20 candles\' low'}: the ${d>0?'Buy':'Sell'} starts the moment price touches it. See Setups ahead for the stop and target.`
@@ -1565,8 +1699,8 @@ function alertState(){
   const perm=window.Notification?Notification.permission:'unsupported';
   $('alertBtn').textContent=alertsOn?'Turn off alerts':'Turn on alerts';
   $('alertState').textContent=!alertsOn?'Alerts are off.':perm==='granted'?'On: notifications and sound.':'On: sound and an on-page banner (this browser did not allow pop-up notifications).';
-  $('pingBtn').textContent=alertsOn?'🔔 Pinging you: all 3 pairs (tap to stop)':'🔔 Ping me on entries: all 3 pairs';$('pingBtn').parentNode.classList.toggle('on',alertsOn);
-  $('pingState').textContent=!alertsOn?'Off. Turn on to get a ping when any of the three pairs has an entry.':(perm==='granted'?'On, with pop-up notifications.':'On, sound and banner only: allow notifications for this site to get pop-ups.')+' Keep this page open (another tab is fine).';
+  $('pingBtn').setAttribute('aria-checked',alertsOn?'true':'false');
+  $('pingState').textContent=!alertsOn?'Sound and a pop-up when any pair has an entry.':(perm==='granted'?'On · keep this page open':'On · sound only (pop-ups blocked by this browser)');
 }
 // For the pinger's public status file (data branch, status.json): what the background page sees for each pair.
 if(BOT)window.fxBotState=()=>{try{return JSON.stringify(Object.keys(PAIRS).map(k=>{const M=mtf[k],b=M&&M.m5,a=ana[k],T=a&&a.TD,g=d=>!!(gradeOf(k,Date.now()-300000,d)||{}).a;
@@ -1642,8 +1776,8 @@ async function loadPinged(){if(BOT||Date.now()-pgAt<30000)return;pgAt=Date.now()
 function renderPinged(){const el=$('pgBody');if(!el)return;const L=PG.filter(x=>Date.now()-x.t<36*3600000).sort((a,b)=>b.t-a.t);
   if(!L.length){el.innerHTML='No entries pinged in the last 36 hours.';return}
   el.innerHTML=L.map(x=>{const p=PAIRS[x.k];if(!p)return '';const f=v=>(+v).toFixed(p.dg),px=livePx(x.k),live=px!=null&&['open','tp1'].includes(x.status)?` · now ${((px-x.e)*x.d/p.pip).toFixed(1)} pips`:'';
-    const st={limit:`⏳ limit waiting until ${new Date(x.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`,open:'🟢 open',tp1:`🟢 open, TP${x.n} hit, stop at entry`,tp:`✅ target hit ${x.r>0?'+':''}${(x.r||0).toFixed(2)}R`,sl:`❌ stopped ${(x.r||0).toFixed(2)}R`,be:`➖ stopped at entry after TP${x.n} ${x.r>0?'+':''}${(x.r||0).toFixed(2)}R`,time:`⏱ ${x.sbf?'closed at 16:00 New York':'closed after 24h'} ${(x.r||0).toFixed(2)}R`,cancelled:'⚪ limit not filled: no trade'}[x.status]||x.status;
-    return `<div class="setup ${x.d>0?'up':'dn'}"><h4>${p.name} ${x.d>0?'BUY':'SELL'} · ${x.daily?'daily, from '+new Date(x.tf).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}):new Date(x.t+300000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'})}</h4><span class="lv">Entry ${f(x.e)} · Stop ${f(x.st0)} · ${x.tps.length>1&&!x.e1?'TP '+x.tps.map(f).join(' / '):'Target '+f(x.tps[0])}</span><br><span>${st}${live}${x.pat?' · '+esc(x.pat):''}</span><br><a href="#" onclick="jnOpen('${x.id}');return false">📝 ${JN.some(y=>y.pid===x.id)?'Journal entry saved (edit)':'Journal: did you take it? why?'}</a></div>`}).join('')}
+    const st={limit:`<i class="pill wait">Limit waiting</i> until ${new Date(x.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`,open:'<i class="pill live">Open</i>',tp1:`<i class="pill live">Open</i> TP${x.n} hit, stop at entry`,tp:`<i class="pill win">Target ${x.r>0?'+':''}${(x.r||0).toFixed(2)}R</i>`,sl:`<i class="pill loss">Stopped ${(x.r||0).toFixed(2)}R</i>`,be:`<i class="pill">Break-even after TP${x.n} ${x.r>0?'+':''}${(x.r||0).toFixed(2)}R</i>`,time:`<i class="pill">${x.sbf?'Closed 16:00':'Closed after 24h'} ${(x.r||0).toFixed(2)}R</i>`,cancelled:'<i class="pill">Not filled</i>'}[x.status]||x.status;
+    return `<div class="setup ${x.d>0?'up':'dn'}"><h4>${p.name} ${x.d>0?'BUY':'SELL'} · ${x.daily?'daily, from '+new Date(x.tf).toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'}):new Date(x.t+300000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'})}</h4><span class="lv">Entry ${f(x.e)} · Stop ${f(x.st0)} · ${x.tps.length>1&&!x.e1?'TP '+x.tps.map(f).join(' / '):'Target '+f(x.tps[0])}</span><br><span>${st}${live}${x.pat?' · '+esc(x.pat):''}</span><br><a href="#" onclick="jnOpen('${x.id}');return false">${JN.some(y=>y.pid===x.id)?'Edit journal entry':'Add to journal'}</a></div>`}).join('')}
 
 /* ---------- my trade journal (kept in this browser; export to back it up or to have it tested) ---------- */
 // The user's own reasons for taking or skipping a trade. After 30+ results, test whether their choices beat the desk's.
@@ -1685,7 +1819,7 @@ function renderJN(){const el=$('jnBody');if(!el)return;const nt=$('jnNote');if(n
       <div style="margin-top:4px">Result in R ${x.pid?'<small>(filled in automatically when the bot closes the trade; type one only if yours was different)</small>':'<small>(1 = target, -1 = stop, 0 = break-even; leave empty until it closes)</small>'}:
         <input type="number" step="0.1" style="width:70px" value="${x.res&&x.res.how==='manual'?x.res.r:''}" onchange="jnResult(this.value)"></div>
       <div style="margin-top:8px"><small>✓ Saved automatically as you tick.</small> <button class="btn" onclick="jnCancel()">Close</button></div></div>`}
-  else h+=`<button class="btn" onclick="jnOpen(null)">+ Add a trade I took or skipped</button> <small>or press 📝 on a pinged trade above</small>`;
+  else h+=`<button class="btn" onclick="jnOpen(null)">+ Add a trade I took or skipped</button> <small>or press “Add to journal” on a pinged trade</small>`;
   h+=`<div style="margin-top:10px"><b>Trades you took:</b> ${st(took)}<br><b>Pinged trades you skipped:</b> ${st(skip)} <small>(if these lose more than the ones you take, your judgement is adding something)</small></div>`;
   if(done.length){const rows=[...JN_GOOD,...JN_BAD].map(r=>{const a=took.filter(x=>x.why.includes(r));if(!a.length)return '';const w=Math.round(100*a.filter(x=>x.res.r>0).length/a.length),R=a.reduce((p,x)=>p+x.res.r,0);
       return `<tr><td>${esc(r)}</td><td style="text-align:right">${a.length}</td><td style="text-align:right">${w}%</td><td style="text-align:right">${R>=0?'+':''}${R.toFixed(1)}R</td></tr>`}).join('');
@@ -1693,7 +1827,7 @@ function renderJN(){const el=$('jnBody');if(!el)return;const nt=$('jnNote');if(n
   const nRes=took.length+skip.length;h+=`<div style="margin-top:8px"><b>${nRes} of 30</b> results logged. ${nRes>=30?'Ready: export the file and send it to Claude to test whether your reasons beat the desk.':'At 30, export the file and have it tested.'}</div>`;
   const L=[...JN].sort((a,b)=>b.t-a.t).slice(0,15);
   if(L.length)h+=`<div style="margin-top:8px">${L.map(x=>{const p=PAIRS[x.k];return `<div style="border-top:1px solid var(--line,#333);padding:4px 0"><b>${p?p.name:x.k} ${x.d>0?'BUY':'SELL'}</b> · ${new Date(x.t).toLocaleDateString([],{month:'short',day:'numeric'})} · ${x.took===true?'took':x.took===false?'skipped':'took or skipped? not answered'} · ${x.res?(x.res.nofill?'limit not filled':(x.res.r>0?'✅ +':x.res.r<0?'❌ ':'➖ ')+x.res.r.toFixed(2)+'R'):'⏳ open'}<br><small>${x.why.map(esc).join(' · ')||'no reason ticked'}${x.note?' — '+esc(x.note):''}</small> <a href="#" onclick="jnEditId('${x.id}');return false">edit</a> · <a href="#" onclick="jnDel('${x.id}');return false">delete</a></div>`}).join('')}</div>`;
-  h+=`<div style="margin-top:8px"><button class="btn" onclick="jnExport()">⬇ Export journal</button> <label class="btn" style="cursor:pointer">⬆ Import<input type="file" accept=".json" style="display:none" onchange="jnImport(this)"></label><br><small>Saved in this browser only. Export now and then as a backup (and to move it to your phone).</small></div>`;
+  h+=`<div style="margin-top:8px"><button class="btn" onclick="jnExport()">Export</button> <label class="btn" style="cursor:pointer">Import<input type="file" accept=".json" style="display:none" onchange="jnImport(this)"></label><br><small>Saved in this browser only. Export now and then as a backup (and to move it to your phone).</small></div>`;
   el.innerHTML=h}
 
 /* ---------- daily breakout reversal (EUR/USD, GBP/USD) ---------- */
@@ -1774,7 +1908,7 @@ function renderEM(){const el=$('emBody');if(!el)return;if(!EM.ok){el.textContent
 const VAPID_PUBLIC='BLeaFUbRFf6CpyDb40MCyvB4ILiOXqYrD-BCIvtA8grgpoWapmdGK-hdoJk-6eBw3Vd6jw7A7FpnfxQKfGamPqc',SB_URL='https://lixuaybnfloiqnfkqvcu.supabase.co',SB_KEY='sb_publishable_qhQjN9DGeWbHLlJTrt6yxQ_Q2aanjtz';
 const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isStandalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const b64u=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
-function pushMsg(html,on){const el=$('pushBody');if(el)el.innerHTML=html;const b=$('pushBtn');if(b){b.textContent=on?'Send a test / re-connect':'🔔 Turn on notifications';b.dataset.on=on?1:''}}
+function pushMsg(html,on){const el=$('pushBody');if(el)el.innerHTML=html;const b=$('pushBtn');if(b){b.setAttribute('aria-checked',on?'true':'false');b.title=on?'On · tap to send a test':'Turn on';b.dataset.on=on?1:''}}
 async function pushSend(sub){const j=sub.toJSON(),r=await fetch(SB_URL+'/rest/v1/rpc/add_sub',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({ep:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth})});if(!r.ok)throw new Error('could not save this device ('+r.status+')');store.set('pushSent',Date.now())}
 window.pushOn=async()=>{try{
   if(IN_APP)return pushMsg('This Android app file cannot show notifications by itself. Install FX Desk from <b>joebaba123.github.io/fx-desk/get</b> (one tap) and turn them on there.');
@@ -1795,6 +1929,8 @@ async function pushCheck(){if(BOT||!('serviceWorker' in navigator)||!('PushManag
 setTimeout(pushCheck,1500);
 
 const OLD_AP_PINGS=false; // Dec 31 2026: the user switched A+ to the sweep → BOS → FVG/IFVG → Fib model (sbfTick); the old FVG setups are no longer pinged
+function apPlan(k){const L=(SBF[k]||[]).filter(x=>['limit','open'].includes(x.state));const S=L[L.length-1];if(!S)return null;const p=PAIRS[k],f=v=>(+v).toFixed(p.dg),pp=p.pip,B=S.d>0?'Buy':'Sell',lots=(45/((S.sd/pp)*p.per)).toFixed(2),open=S.state==='open';
+  return {cls:S.d>0?'go':'sell',html:`<p class="vlab">${esc(p.name)} · A+</p><div class="big">${open?B+' · in trade':B+' limit'}</div><div class="ticket"><div><span>Entry</span><b>${f(S.e)}</b></div><div><span>Stop</span><b>${f(S.st)}</b><small>${(S.sd/pp).toFixed(1)} pips</small></div><div><span>Target 1:2</span><b>${f(S.tg)}</b></div></div><p>${open?'Filled. Close at 16:00 New York if neither is hit.':`Place a ${B.toLowerCase()} limit. Cancel if not filled by ${new Date(S.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`} $45 risk = ${lots} lots.</p><p class="met">Swept the ${esc(S.lvName)} → BOS → ${S.gap.kind} → Fib 0.705</p>`}}
 /* ---------- A+ (Dec 31 2026): the user's model on 15-minute candles ----------
    Sweep of an untaken previous-day or 1-hour swing high/low (03:00-12:00 New York) -> within 8 candles a candle CLOSES past the
    last swing point before the sweep (BOS) while the sweep extreme holds -> the move left an FVG (or closed through an opposite FVG:
@@ -1856,7 +1992,7 @@ function sbfTick(){if(!BOT)return;sbfAll();const sentSig=store.get('sentSig',{})
         notify(`${p.name} A+ ${dirTxt} closed: ${S.state==='tp'?'target ✅':S.state==='sl'?'stopped ❌':'16:00 close '+(S.r>0?'✅':'❌')} ${S.r>0?'+':''}${S.r.toFixed(2)}R`,`Entry ${f(S.e)}, exit ${f(S.exit)} (${((S.exit-S.e)*S.d/pp).toFixed(1)} pips). Costs included.`,k,false)}}}
   if(ch){store.set('sentSig',sentSig);pgSave()}}
 function renderSBF(){const el=$('sbfBody');if(!el)return;sbfAll();const rows=[];
-  const lab={limit:'⏳ limit waiting',open:'🟢 open',tp:'✅ target',sl:'❌ stopped',time:'⏱ closed 16:00',cancelled:'⚪ not filled',skip:'⚪ Fib outside the zone: no trade'};
+  const lab={limit:'<i class="pill wait">Limit waiting</i>',open:'<i class="pill live">Open</i>',tp:'<i class="pill win">Target</i>',sl:'<i class="pill loss">Stopped</i>',time:'<i class="pill">Closed 16:00</i>',cancelled:'<i class="pill">Not filled</i>',skip:'<i class="pill">No trade</i>'};
   for(const k of Object.keys(PAIRS)){const L=SBF[k],p=PAIRS[k],f=v=>(+v).toFixed(p.dg);if(!L){rows.push(`<li><b>${p.name}</b>: loading candles…</li>`);continue}
     const last=L.slice(-4).reverse();if(!last.length){rows.push(`<li><b>${p.name}</b>: no setup in the last few days. Waiting for a sweep (03:00–12:00 New York).</li>`);continue}
     rows.push(`<li><b>${p.name}</b><br>`+last.map(S=>`${new Date(S.tBos+900000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'})} · <b>${S.d>0?'BUY':'SELL'}</b> limit ${f(S.e)} · stop ${f(S.st)} · target ${f(S.tg)} · ${lab[S.state]||S.state}${S.r!=null?` ${S.r>0?'+':''}${S.r.toFixed(2)}R`:''}<br><small>Swept the ${esc(S.lvName)} → BOS → ${S.gap.kind} → Fib 0.705</small>`).join('<br>')+'</li>')}
@@ -1995,7 +2131,7 @@ function drawMap(){
   if(lv)for(const v of [lv.e,lv.st,lv.tg]){hi=Math.max(hi,v);lo=Math.min(lo,v)}
   const pad=(hi-lo)*0.05;hi+=pad;lo-=pad;
   const R=64,cw=(W-R)/N,y=v=>H-18-(v-lo)/(hi-lo)*(H-28),x=i=>i*cw+cw/2;
-  g.clearRect(0,0,W,H);g.font='12px "Instrument Sans",sans-serif';
+  g.clearRect(0,0,W,H);g.font='12px "Inter",sans-serif';
   // price grid
   g.strokeStyle=line;g.fillStyle=mute;g.lineWidth=1;
   for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;g.beginPath();g.moveTo(0,y(v));g.lineTo(W-R,y(v));g.stroke();g.fillText(v.toFixed(dg),W-R+4,y(v)+4)}
@@ -2009,7 +2145,7 @@ function drawMap(){
   for(let i=0;i<N;i++){const b=B[i],upC=b.c>=b.o;g.strokeStyle=g.fillStyle=upC?go:red;g.lineWidth=1;g.beginPath();g.moveTo(x(i),y(b.h));g.lineTo(x(i),y(b.l));g.stroke();
     const t=y(Math.max(b.o,b.c)),bh=Math.max(1,Math.abs(y(b.o)-y(b.c)));g.fillRect(x(i)-Math.max(1,cw*0.35),t,Math.max(2,cw*0.7),bh)}
   // breaks of structure
-  g.font='bold 11px "Instrument Sans",sans-serif';
+  g.font='bold 11px "Inter",sans-serif';
   for(const k of C.breaks){const i0=Math.max(0,k.from-C.off),i1=k.i-C.off;g.strokeStyle=ink;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x(i0),y(k.p));g.lineTo(x(i1),y(k.p));g.stroke();g.setLineDash([]);g.fillStyle=ink;g.fillText('BOS',x(i1)+3,y(k.p)+(k.d>0?-4:12))}
   // swing points
   for(const s of C.swings){const i=s.i-C.off,yy=y(s.p)+(s.hi?-8:8);g.fillStyle=s.hi?red:go;g.beginPath();if(s.hi){g.moveTo(x(i)-4,yy-4);g.lineTo(x(i)+4,yy-4);g.lineTo(x(i),yy+2)}else{g.moveTo(x(i)-4,yy+4);g.lineTo(x(i)+4,yy+4);g.lineTo(x(i),yy-2)}g.fill()}
@@ -2052,7 +2188,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
     for(let i=0;i<N;i++){if((i+off)%kk)continue;const t=new Date(+B[i].t),dd=md.format(t),xx=Math.round(x(i))+.5;g.strokeStyle=GR;g.beginPath();g.moveTo(xx,0);g.lineTo(xx,H-18);g.stroke();
       const lab=tf==='d'||dd!==pd?dd:hm.format(t);pd=dd;g.fillStyle=AX;g.font=(lab===dd&&tf!=='d'?'bold ':'')+'11px -apple-system,"Trebuchet MS",Roboto,sans-serif';const w=g.measureText(lab).width;if(xx-w/2>0&&xx+w/2<W-R)g.fillText(lab,xx-w/2,H-4)}
     g.strokeStyle=SEP;g.beginPath();g.moveTo(W-R+.5,0);g.lineTo(W-R+.5,H);g.moveTo(0,H-17.5);g.lineTo(W,H-17.5);g.stroke()}
-  g.font='12px "Instrument Sans",sans-serif';
+  g.font='12px "Inter",sans-serif';
   // Labels step up or down when they would overlap one already drawn.
   const used=[],put=(t,x0,yy,c)=>{const w=g.measureText(t).width;let y1=yy,k=0;while(k<12&&used.some(u=>x0<u.x1&&x0+w>u.x0&&Math.abs(u.y-y1)<13)){k++;y1=yy+(k%2?-1:1)*13*Math.ceil(k/2)}used.push({x0,x1:x0+w,y:y1});g.fillStyle=c;g.fillText(t,x0,y1)};
   used.push({x0:0,x1:420,y:16}); // the A+ banner, top-left
@@ -2070,8 +2206,8 @@ function drawTD(cv,g,W,H,K,a,S,dg){
       tq=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a2=0,z=N-1;while(a2<z){const m=(a2+z+1)>>1;if(+B[m].t<=t)a2=m;else z=m-1}return x(a2)},xs=tq(Math.min(EQ.sh.t,EQ.sl.t)),
       ok=aDir<0?inP:aDir>0?!inP:null,sd=aDir<0?'sells':'buys';
     if(LY.eq){if(aDir){const a1=Math.min(aDir<0?EQ.sh.p:EQ.eq,hi),a2=Math.max(aDir<0?EQ.eq:EQ.sl.p,lo);if(a1>a2){g.fillStyle=aDir<0?'rgba(213,70,58,.08)':'rgba(46,160,90,.08)';g.fillRect(xs,y(a1),W-R-xs,y(a2)-y(a1))}}
-      if(vis(EQ.eq)){g.setLineDash([10,4]);g.strokeStyle='#b48cff';g.lineWidth=1.6;g.beginPath();g.moveTo(xs,y(EQ.eq));g.lineTo(W-R,y(EQ.eq));g.stroke();g.setLineDash([]);g.font='bold 10px "Instrument Sans",sans-serif';
-        put(`EQ 50% ${fmtP(pair,EQ.eq)} · price in ${inP?'PREMIUM':'DISCOUNT'}${aDir?(ok?` ✓ right half for A+ ${sd}`:` · A+ ${sd} are better ${aDir<0?'above':'below'} this line`):''}`,Math.max(4,W-R-(narrow?250:320)),y(EQ.eq)+(inP?13:-4),'#b48cff');g.font='12px "Instrument Sans",sans-serif'}}
+      if(vis(EQ.eq)){g.setLineDash([10,4]);g.strokeStyle='#b48cff';g.lineWidth=1.6;g.beginPath();g.moveTo(xs,y(EQ.eq));g.lineTo(W-R,y(EQ.eq));g.stroke();g.setLineDash([]);g.font='bold 10px "Inter",sans-serif';
+        put(`EQ 50% ${fmtP(pair,EQ.eq)} · price in ${inP?'PREMIUM':'DISCOUNT'}${aDir?(ok?` ✓ right half for A+ ${sd}`:` · A+ ${sd} are better ${aDir<0?'above':'below'} this line`):''}`,Math.max(4,W-R-(narrow?250:320)),y(EQ.eq)+(inP?13:-4),'#b48cff');g.font='12px "Inter",sans-serif'}}
     eqNote=` Equilibrium: the purple dashed line ${fmtP(pair,EQ.eq)} is the 50% of the last 15-minute swing ${fmtP(pair,EQ.sl.p)}–${fmtP(pair,EQ.sh.p)}; price is in the ${inP?'premium (upper)':'discount (lower)'} half.`+(aDir?` A+ ${sd} are best placed in the ${aDir<0?'premium half, above':'discount half, below'} the line (shaded), so ${ok?'price is in the right half now':`a ${aDir<0?'sell':'buy'} from here would be chasing: better if price pulls back across the line first`}. Context only, not a rule (60-day replay only: right half 4 of 4, the rest 13 of 18; not a tested edge).`:'')}
   // Fib pullback zone 0.705–0.886 of the same 15m swing (world-champion "location" idea). Drawn only when the swing ran in the A+
   // direction (down for sells, up for buys), so the zone is a pullback against it. Context only: as an entry on its own it lost (-26R, 60 days).
@@ -2080,9 +2216,9 @@ function drawTD(cv,g,W,H,K,a,S,dg){
         past=aDir<0?pxN>zt:pxN<zb,inZ=pxN>=zb&&pxN<=zt,t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],
         tq=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a2=0,z=N-1;while(a2<z){const m=(a2+z+1)>>1;if(+B[m].t<=t)a2=m;else z=m-1}return x(a2)},xs=tq(Math.min(EQ.sh.t,EQ.sl.t));
       if(LY.fib&&zt>=lo&&zb<=hi){const yT=y(Math.min(zt,hi)),yB=y(Math.max(zb,lo));g.fillStyle='rgba(245,166,35,.13)';g.fillRect(xs,yT,W-R-xs,yB-yT);
-        g.font='bold 10px "Instrument Sans",sans-serif';for(const f of [0.705,0.786,0.886]){const v=fv(f);if(!vis(v))continue;g.setLineDash(f===0.786?[2,3]:[]);g.strokeStyle='#f5a623';g.lineWidth=1;g.beginPath();g.moveTo(xs,y(v));g.lineTo(W-R,y(v));g.stroke();g.setLineDash([]);
+        g.font='bold 10px "Inter",sans-serif';for(const f of [0.705,0.786,0.886]){const v=fv(f);if(!vis(v))continue;g.setLineDash(f===0.786?[2,3]:[]);g.strokeStyle='#f5a623';g.lineWidth=1;g.beginPath();g.moveTo(xs,y(v));g.lineTo(W-R,y(v));g.stroke();g.setLineDash([]);
           g.fillStyle='#f5a623';g.fillText(f.toFixed(3),W-R-34,y(v)+(aDir<0?-3:11))}
-        put(`Fib ${aDir<0?'sell':'buy'} zone ${fmtP(pair,zb)}–${fmtP(pair,zt)}${inZ?' · price IN the zone':past?' · price beyond 0.886: pullback idea broken':''}`,Math.max(4,Math.min(xs+4,W-R-300)),aDir<0?y(Math.min(zt,hi))-4:y(Math.max(zb,lo))+12,'#f5a623');g.font='12px "Instrument Sans",sans-serif'}
+        put(`Fib ${aDir<0?'sell':'buy'} zone ${fmtP(pair,zb)}–${fmtP(pair,zt)}${inZ?' · price IN the zone':past?' · price beyond 0.886: pullback idea broken':''}`,Math.max(4,Math.min(xs+4,W-R-300)),aDir<0?y(Math.min(zt,hi))-4:y(Math.max(zb,lo))+12,'#f5a623');g.font='12px "Inter",sans-serif'}
       fibNote=` Fib zone: the orange band ${fmtP(pair,zb)}–${fmtP(pair,zt)} is the 0.705–0.886 pullback of the last 15-minute ${aDir<0?'drop':'rise'}, where a deep pullback ${aDir<0?'up':'down'} would be "good location" for an A+ ${aDir<0?'sell':'buy'}; ${inZ?'price is inside it now':past?'price has gone past 0.886, which breaks that pullback idea until a new swing forms':'price has not reached it'}. Context only: used as an entry on its own it lost money in the 60-day test.`}
     else fibNote=` Fib zone: none right now, because the last 15-minute swing ran ${legD>0?'up':'down'}, against the A+ ${aDir<0?'sells':'buys'}.`}
   // candles
@@ -2098,7 +2234,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
     for(const [v,c,lb] of L2){if(v<lo||v>hi)continue;const yy=Math.round(y(v))+.5;g.strokeStyle=c;g.lineWidth=1.5;g.setLineDash([6,3]);g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);g.font='bold 11px -apple-system,"Trebuchet MS",Roboto,sans-serif';g.fillStyle=c;g.fillText(lb,W-R-g.measureText(lb).width-6,yy-4)}}
   // 15-minute IFVGs (5m, 15m and 1H views): live ones run to the right edge; used or dead ones stop where they ended
   if(LY.fvg&&tf!=='d'&&T.zones){const t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],tz=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a2=0,z=N-1;while(a2<z){const m=(a2+z+1)>>1;if(+B[m].t<=t)a2=m;else z=m-1}return x(a2)};
-    g.font='bold 10px "Instrument Sans",sans-serif';
+    g.font='bold 10px "Inter",sans-serif';
     const pxNow=B[N-1].c;
     // Only the FVG in use (open trade, pending order, or the next entry zone) unless "All FVGs" is on: unused ones are clutter.
     const f3=T.rc&&T.rc.f3,used=[T.S.open&&T.S.open.zone,T.pending&&T.pending.zone,T.waitC&&T.waitC.zone,T.zone,watchZone(pair,T,pxNow,aDir)].filter(Boolean),ZL=!LY.allfvg?[...new Set(used)]:f3?[...new Set([...(T.fl||[]),...(T.act||[]),...used])]:T.zones;
@@ -2114,14 +2250,14 @@ function drawTD(cv,g,W,H,K,a,S,dg){
             const yy=q===0?y(z.c1x):q===2?y(z.c3x):null;if(yy!=null){g.strokeStyle=cc;g.lineWidth=2;g.beginPath();g.moveTo(xa-cw/2,yy);g.lineTo(Math.max(xb,xa+4),yy);g.stroke()}
             g.fillStyle=cc;g.fillText(String(q+1),xm-3,q===0?(up?y(z.c1x)+12:y(z.c1x)-4):q===2?(up?y(z.c3x)-4:y(z.c3x)+12):(up?y(z.top)-14:y(z.bot)+22))}}
         if(f3&&z.ft===1&&isFl&&!narrow){g.setLineDash([3,3]);g.strokeStyle='rgb(120,140,210)';g.lineWidth=1;g.beginPath();g.moveTo(x0,y(z.mid));g.lineTo(W-R,y(z.mid));g.stroke();g.setLineDash([])}}}
-    if(LY.fvg&&far.length){g.font='bold 10px "Instrument Sans",sans-serif';const pp=PAIRS[pair].pip;for(const d of [1,-1]){const L2=far.filter(z=>z.d===d).sort((p,q)=>d>0?q.top-p.top:p.bot-q.bot);if(!L2.length)continue;const z=L2[0];
+    if(LY.fvg&&far.length){g.font='bold 10px "Inter",sans-serif';const pp=PAIRS[pair].pip;for(const d of [1,-1]){const L2=far.filter(z=>z.d===d).sort((p,q)=>d>0?q.top-p.top:p.bot-q.bot);if(!L2.length)continue;const z=L2[0];
       put(`${d>0?'▼':'▲'} ${d>0?'Buy':'Sell'} ${zn(z)} ${fmtP(pair,z.bot)}–${fmtP(pair,z.top)}, ${(Math.abs(d>0?pxNow-z.top:z.bot-pxNow)/pp).toFixed(0)} pips ${d>0?'below':'above'} (only if price comes back)${L2.length>1?` +${L2.length-1} more`:''}`,Math.max(4,W-R-420),d>0?H-6:40,d>0?K.go:K.red)}}
     for(const c of (LY.allfvg?T.cand||[]:[])){if(c.top<lo||c.bot>hi||c.tFvg>tE)continue;const x0=tz(c.tFvg);g.setLineDash([4,3]);g.strokeStyle=c.d>0?K.go:K.red;g.lineWidth=1;g.strokeRect(x0,y(Math.min(c.top,hi)),Math.max(3,W-R-x0),Math.max(2,y(Math.max(c.bot,lo))-y(Math.min(c.top,hi))));g.setLineDash([]);
       if(!narrow)put('FVG: '+(c.d>0?'buy':'sell')+' IFVG if a 15m close '+(c.d>0?'above '+c.top.toFixed(dg):'below '+c.bot.toFixed(dg)),Math.max(4,Math.min(x0+3,W-R-230)),c.d>0?y(c.top)-4:y(c.bot)+12,c.d>0?K.go:K.red)}
-    g.font='12px "Instrument Sans",sans-serif'}
+    g.font='12px "Inter",sans-serif'}
   // ICT killzones (5m, 15m and 1H views): session boxes, and each session's high and low until price trades through it
   if(tf!=='d'){const kz=killzones(M.m5),t0=+B[0].t,tE=+B[N-1].t+TF_MS[tf],tx=t=>{if(t<=t0)return 0;if(t>=tE)return W-R;let a=0,z=N-1;while(a<z){const m=(a+z+1)>>1;if(+B[m].t<=t)a=m;else z=m-1}return x(a)};
-    g.font='10px "Instrument Sans",sans-serif';
+    g.font='10px "Inter",sans-serif';
     if(LY.kz)for(const s of kz){if(s.end<t0)continue;const x0=tx(s.start),x1=tx(s.end);
       if(vis(s.hi)||vis(s.lo)){g.globalAlpha=.12;g.fillStyle=s.z.col;g.fillRect(x0,y(Math.min(s.hi,hi)),Math.max(2,x1-x0),y(Math.max(s.lo,lo))-y(Math.min(s.hi,hi)));g.globalAlpha=1}
       if(s.live)continue;
@@ -2129,11 +2265,11 @@ function drawTD(cv,g,W,H,K,a,S,dg){
         g.strokeStyle=s.z.col;g.lineWidth=1;g.setLineDash(T?[2,3]:[]);g.beginPath();g.moveTo(x1,y(v));g.lineTo(xe,y(v));g.stroke();g.setLineDash([]);
         if(!T&&!narrow)put(s.z.name+' '+lab+' '+v.toFixed(dg),Math.max(4,W-R-120),y(v)+(lab==='H'?-3:11),s.z.col)}}
     // liquidity: untouched previous-day high/low, and every sweep (wick through an untouched level, close back inside) marked with ⚡
-    const Q=LY.liq?liqSweeps(pair):null;if(Q){g.font='bold 10px "Instrument Sans",sans-serif';
+    const Q=LY.liq?liqSweeps(pair):null;if(Q){g.font='bold 10px "Inter",sans-serif';
       for(const x of [...Q.above,...Q.below])if(x.sh==='PDH'||x.sh==='PDL'){if(!vis(x.p))continue;g.strokeStyle='#ffd166';g.lineWidth=1;g.setLineDash([5,3]);g.beginPath();g.moveTo(0,y(x.p));g.lineTo(W-R,y(x.p));g.stroke();g.setLineDash([]);put(x.name+' '+x.p.toFixed(dg),4,y(x.p)+(x.s>0?-4:11),'#ffd166')}
       const vs=Q.sw.filter(w=>w.t>=t0&&vis(w.p));for(const [wi,w] of vs.entries()){const lab=wi>=vs.length-(narrow?2:5),xs=tx(w.t),xl=Math.max(0,xs-6*cw);if(lab){g.strokeStyle='#ffd166';g.lineWidth=1.5;g.beginPath();g.moveTo(xl,y(w.p));g.lineTo(xs+cw/2,y(w.p));g.stroke()}
         g.fillStyle='#ffd166';g.beginPath();g.arc(xs,y(w.ext),3,0,7);g.fill();if(lab)put('⚡'+w.sh,Math.min(Math.max(2,xs-14),W-R-60),w.d<0?y(w.ext)-8:y(w.ext)+16,'#ffd166')}}
-    g.font='12px "Instrument Sans",sans-serif'}
+    g.font='12px "Inter",sans-serif'}
   // VWAP (session, OHLC4) and EMA9 of this timeframe
   if(LY.vwap){const VW=vwapS(full),E9=ema9(full);for(const [arr,c] of [[VW,'#f2a33a'],[E9,'#4fc3f7']]){g.strokeStyle=c;g.lineWidth=1.6;g.beginPath();let st=false;for(let i=0;i<N;i++){const v=arr[off+i];if(!vis(v)){st=false;continue}if(st)g.lineTo(x(i),y(v));else{g.moveTo(x(i),y(v));st=true}}g.stroke()}}
   // swing highs and lows of this timeframe (5-candle swings, as the rule uses)
@@ -2141,33 +2277,33 @@ function drawTD(cv,g,W,H,K,a,S,dg){
     if(b.h>=Math.max(full[j-1].h,full[j-2].h,full[j+1].h,full[j+2].h)){g.fillStyle=K.red;const yy=y(b.h)-8;g.beginPath();g.moveTo(x(i)-4,yy-4);g.lineTo(x(i)+4,yy-4);g.lineTo(x(i),yy+2);g.fill()}
     if(b.l<=Math.min(full[j-1].l,full[j-2].l,full[j+1].l,full[j+2].l)){g.fillStyle=K.go;const yy=y(b.l)+8;g.beginPath();g.moveTo(x(i)-4,yy+4);g.lineTo(x(i)+4,yy+4);g.lineTo(x(i),yy-2);g.fill()}}
   // breaks of structure: a close beyond the last swing. CHoCH = the break that turned the structure around, BOS = a break that continued it.
-  g.font='bold 11px "Instrument Sans",sans-serif';
+  g.font='bold 11px "Inter",sans-serif';
   const brks=[];for(let i=1;i<N;i++){const j=off+i;if(j<1)continue;
     for(const d of [1,-1]){const lvx=d>0?ST.swH[j-1]:ST.swL[j-1];if(!isFinite(lvx))continue;
       if(d>0?full[j].c>lvx&&full[j-1].c<=lvx:full[j].c<lvx&&full[j-1].c>=lvx)brks.push({i,d,lvx,ch:ST.ms[j-1]!==d})}}
   if(LY.bos)for(const k of brks.slice(narrow?-3:-6)){g.strokeStyle=K.ink;g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(x(Math.max(0,k.i-8)),y(k.lvx));g.lineTo(x(k.i),y(k.lvx));g.stroke();g.setLineDash([]);put(k.ch?'CHoCH':'BOS',Math.min(x(k.i)+3,W-R-40),y(k.lvx)+(k.d>0?-4:12),K.ink)}
-  g.font='12px "Instrument Sans",sans-serif';
+  g.font='12px "Inter",sans-serif';
   // the levels that would flip this timeframe's structure
   const ms=ST.ms[last];
   if(LY.flip&&ms>=0)hline(swLo,K.red,`${TF_NAME[tf]} swing low ${fmtP(pair,swLo)}`,[8,3],1,W-R-150);
   if(LY.flip&&ms<=0)hline(swHi,K.go,`${TF_NAME[tf]} swing high ${fmtP(pair,swHi)}`,[8,3],1,W-R-150);
   // entry, stop, target: the same levels on every timeframe
-  g.font='bold 11px "Instrument Sans",sans-serif';
+  g.font='bold 11px "Inter",sans-serif';
   if(LY.levels&&lv){const from=tf==='m5'?N-40:N-25;for(const [v,c,t] of [[lv.e,'#c9a227','Entry'],[lv.st,K.red,'Stop'],...(lv.tps&&new Set(lv.tps.map(v=>(+v).toFixed(dg))).size>1?lv.tps.map((v,i)=>[v,K.go,'TP'+(i+1)]):[[lv.tg??(lv.tps&&lv.tps[0]),K.go,'Target']])]){if(!vis(v))continue;g.strokeStyle=c;g.lineWidth=2;g.beginPath();g.moveTo(x(from),y(v));g.lineTo(W-R,y(v));g.stroke();put(t+' '+v.toFixed(dg),x(from),y(v)-4,c)}}
   // Liquidity near the stop: untouched pools (previous day, sessions, swing highs/lows) between the entry and 0.5R past the stop, where a
   // sweep could take the stop before the move. A warning only: skipping these trades or moving the stop past them made less money (60-day replay).
   let sweepTxt='';if(LY.liq&&lv&&tf!=='d'){const d=lv.e>lv.st?1:-1,risk=Math.abs(lv.e-lv.st),PLs=liqPools(M);if(PLs&&risk>0){const L5=PLs.L;
     const near=PLs.P.filter(p=>p.s===-d&&p.taken<0&&p.from<=L5&&L5<p.from+p.ttl&&(lv.e-p.p)*d>0&&(lv.st-p.p)*d<=0.5*risk).sort((p,q)=>Math.abs(p.p-lv.st)-Math.abs(q.p-lv.st)).slice(0,3);
-    g.font='bold 10px "Instrument Sans",sans-serif';for(const p of near){const past=(lv.st-p.p)*d/risk;if(!vis(p.p))continue;g.strokeStyle='#ffb020';g.lineWidth=1.5;g.setLineDash([2,2]);g.beginPath();g.moveTo(x(Math.max(0,N-60)),y(p.p));g.lineTo(W-R,y(p.p));g.stroke();g.setLineDash([]);
+    g.font='bold 10px "Inter",sans-serif';for(const p of near){const past=(lv.st-p.p)*d/risk;if(!vis(p.p))continue;g.strokeStyle='#ffb020';g.lineWidth=1.5;g.setLineDash([2,2]);g.beginPath();g.moveTo(x(Math.max(0,N-60)),y(p.p));g.lineTo(W-R,y(p.p));g.stroke();g.setLineDash([]);
       put(`⚠ ${p.name} ${fmtP(pair,p.p)}: ${past>0?past.toFixed(2)+'R past the stop':'inside the stop'} (sweep risk)`,Math.max(4,W-R-300),y(p.p)+(d>0?12:-4),'#ffb020')}
     if(near.length)sweepTxt=` ⚠ Sweep risk: ${near.map(p=>p.name+' '+fmtP(pair,p.p)).join(', ')} ${near.length>1?'sit':'sits'} between the entry and just past the stop (orange dotted), where a liquidity sweep could take the stop before the move. The tested rule keeps the stop where it is (wider stops and skipping these trades made less money), so size the trade for the full stop.`;
-    g.font='12px "Instrument Sans",sans-serif'}}
+    g.font='12px "Inter",sans-serif'}}
   // Why it is (or isn't) A+, top-left.
   {const ar=v=>v>0?'▲ up':v<0?'▼ down':'– none',txt=aDir?`Trend: ${aDir>0?'BUYS':'SELLS'} · Daily ${ar(dTr)} · 4H ${ar(hTr)}`:`Trend: mixed · Daily ${ar(dTr)} · 4H ${ar(hTr)}`;
-    g.font='bold 12px "Instrument Sans",sans-serif';const w=g.measureText(txt).width+14,c=aDir>0?K.go:aDir<0?K.red:K.mute;g.globalAlpha=.88;g.fillStyle=K.bg;g.fillRect(4,4,w,20);g.globalAlpha=1;g.strokeStyle=c;g.lineWidth=1.5;g.strokeRect(4,4,w,20);g.fillStyle=c;g.fillText(txt,11,18);g.font='12px "Instrument Sans",sans-serif'}
+    g.font='bold 12px "Inter",sans-serif';const w=g.measureText(txt).width+14,c=aDir>0?K.go:aDir<0?K.red:K.mute;g.globalAlpha=.88;g.fillStyle=K.bg;g.fillRect(4,4,w,20);g.globalAlpha=1;g.strokeStyle=c;g.lineWidth=1.5;g.strokeRect(4,4,w,20);g.fillStyle=c;g.fillText(txt,11,18);g.font='12px "Inter",sans-serif'}
   // last price, TradingView style: dotted line across in the last candle's colour and a coloured tag on the price axis
   const px=mv.end>=1?B[N-1].c:fxClosed(new Date())&&oaPx[pair]?oaPx[pair].px:livePx(pair)??B[N-1].c;if(px!=null&&vis(px)){const lc=B[N-1].c>=B[N-1].o?UP:DN,yy=Math.round(y(px))+.5;g.setLineDash([1,2]);g.strokeStyle=lc;g.lineWidth=1;g.beginPath();g.moveTo(0,yy);g.lineTo(W-R,yy);g.stroke();g.setLineDash([]);
-    g.fillStyle=lc;g.fillRect(W-R,yy-9,R,18);g.fillStyle='#fff';g.font='bold 11px -apple-system,"Trebuchet MS",Roboto,sans-serif';g.fillText(px.toFixed(dg),W-R+6,yy+4);g.font='12px "Instrument Sans",sans-serif'}
+    g.fillStyle=lc;g.fillRect(W-R,yy-9,R,18);g.fillStyle='#fff';g.font='bold 11px -apple-system,"Trebuchet MS",Roboto,sans-serif';g.fillText(px.toFixed(dg),W-R+6,yy+4);g.font='12px "Inter",sans-serif'}
   // what this timeframe is for, and what it says right now
   const sw=ms>0?'bullish':ms<0?'bearish':'not set yet',flip=ms>0?`A close below the swing low ${fmtP(pair,swLo)} would turn it bearish.`:ms<0?`A close above the swing high ${fmtP(pair,swHi)} would turn it bullish.`:'';
   const role=T.rc&&T.rc.f3?{d:`Daily structure is ${sw} (context only: this pair's entries don't use it). ${flip}`,h1:`1 hour structure is ${sw}. ${flip}`,m15:`15 min: the recent FVGs are the blue boxes (the dashed line is the 50% line). An FVG is only a gap until its 3rd candle shows its type. 15m structure is ${sw}.`,m5:`5 min: the limit fills here, and an FVG is deleted as soon as a 5-minute candle closes through it. 5m structure is ${sw}.`}[tf]:{d:`Daily sets the direction: ${sw}. ${flip}`,
@@ -2179,6 +2315,7 @@ function drawTD(cv,g,W,H,K,a,S,dg){
   $('mapNote').textContent=`${PAIRS[pair].name}, ${N} ${TF_NAME[tf].toLowerCase()} candles${mv.end>=1?`, scrolled back to ${new Date(+B[N-1].t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}`:', up to now'}. ${note} A+ now: ${aDir?(aDir>0?'buys':'sells')+' only. The daily and 4-hour trends both point '+(aDir>0?'up':'down')+', so only '+(aDir>0?'buy':'sell')+' FVGs count'+(LY.allfvg?'':'. Only the FVG in use is drawn (switch on "All FVGs" to see the unused ones)'):'none. The daily and 4-hour trends disagree, so the desk takes no trade on this pair until they line up'+(LY.allfvg?'':', and no FVGs are drawn (switch on "All FVGs" to see them)')}.${sweepTxt}${eqNote}${fibNote}`;
 }
 window.addEventListener('resize',()=>drawMap());
+document.addEventListener('click',e=>{const g=e.target.closest('[data-grow]');if(!g)return;const c=$(g.dataset.grow),big=!c.classList.contains('big');for(const x of document.querySelectorAll('.chartcard'))x.classList.remove('big');if(big)c.classList.add('big');g.textContent=big?'⤡':'⤢';requestAnimationFrame(()=>drawMap())});;
 // Zoom and scroll for the structure map: drag or swipe sideways to scroll back in time, pinch or mouse wheel to zoom,
 // double-tap or "Latest" to return to the newest candles. The view resets when the pair or timeframe changes.
 const mv={count:120,end:0,key:'',n:0,cw:5};

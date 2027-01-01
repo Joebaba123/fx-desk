@@ -175,7 +175,7 @@ async function publishData() {
     // Pinged trades: from the page, or (first publish of a run, before the page is open) carried over from the last published list.
     try { let sig = null; try { if (page) sig = await page.evaluate(() => window.fxPinged ? window.fxPinged() : null); } catch (e) {}
       if (sig == null) { const r = await fetch(`https://raw.githubusercontent.com/${repo}/data/signals.json?t=${Date.now()}`); if (r.ok) sig = await r.text(); }
-      if (sig != null) fs.writeFileSync(`${DIR}/signals.json`, sig); } catch (e) { log('signals write failed:', e.message); }
+      if (sig != null) { fs.writeFileSync(`${DIR}/signals.json`, sig); await publishLedger(sig); } } catch (e) { log('signals write failed:', e.message); }
     try { fs.writeFileSync(`${DIR}/oanda.json`, JSON.stringify(await oaArchive())); } catch (e) { log('OANDA archive write failed:', e.message); }
     try { fs.writeFileSync(`${DIR}/fxcm.json`, JSON.stringify(await fxcmArchive())); } catch (e) { log("FXCM archive write failed:", e.message); }
     let state = null; try { state = page ? JSON.parse(await page.evaluate(() => window.fxBotState ? window.fxBotState() : '[]')) : null; } catch (e) {}
@@ -184,6 +184,45 @@ async function publishData() {
     try { sh('git branch -D data'); } catch (e) {}
     sh('git branch -m data'); sh('git push -q -f origin data');
   } catch (e) { console.log('data publish failed:', String(e.message).replace(/x-access-token:[^@]*@/g, '')); }
+}
+
+// Permanent paper record of the A+ (Jan 2027). The data branch is force-pushed on every publish, so the record lives on its own
+// branch, "ledger", in aplus_ledger.csv. Rows are only ever appended (one per event: PING, FILL, RESULT, CANCEL), never edited or
+// removed, and the branch is never force-pushed: a rejected push is retried on top of the latest ledger. Only A+ pings tagged with a
+// rule version (rv) are recorded, so the count starts when version 1 went live.
+const LDIR = '/tmp/fxledger', LFILE = 'aplus_ledger.csv';
+const LHEAD = 'logged_at,event,id,rule_version,ping_time,pair,direction,entry,stop,target,gap,swept_level,session,fill_time,exit_time,result_R,status';
+const lsh = c => execSync(c, { cwd: LDIR, stdio: 'pipe' }).toString();
+let ledgerReady = false;
+async function publishLedger(sigText) {
+  const repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN;
+  if (!repo || !token || !sigText) return;
+  let sig; try { sig = JSON.parse(sigText); } catch (e) { return; }
+  const trades = (Array.isArray(sig) ? sig : []).filter(x => x && x.sbf && x.rv);
+  if (!trades.length) return;
+  try {
+    if (!ledgerReady) { fs.mkdirSync(LDIR, { recursive: true }); lsh('git init -q'); lsh('git config user.name "fx-desk ledger"'); lsh('git config user.email "actions@users.noreply.github.com"');
+      lsh(`git remote add origin https://x-access-token:${token}@github.com/${repo}.git`); ledgerReady = true; }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let exists = true; try { lsh('git fetch -q origin ledger'); lsh('git checkout -q -B ledger FETCH_HEAD'); } catch (e) { exists = false; }
+      if (!exists) { try { lsh('git checkout -q --orphan ledger'); } catch (e) {} try { lsh('git rm -rq --cached .'); } catch (e) {} fs.writeFileSync(`${LDIR}/${LFILE}`, LHEAD + '\n'); }
+      const have = new Set(fs.readFileSync(`${LDIR}/${LFILE}`, 'utf8').trim().split('\n').slice(1).map(l => { const c = l.split(','); return c[2] + '|' + c[1]; }));
+      const iso = t => t ? new Date(+t).toISOString() : '', num = v => v == null || !isFinite(+v) ? '' : String(+(+v).toFixed(6)), clean = v => String(v == null ? '' : v).replace(/[,\n\r]/g, ' ');
+      const rows = [];
+      for (const x of trades) {
+        const row = ev => [new Date().toISOString(), ev, clean(x.id), x.rv, iso(+x.t + 900000), x.k, x.d > 0 ? 'buy' : 'sell', num(x.e), num(x.st0 != null ? x.st0 : x.st), num(x.tps && x.tps[0]), clean(x.gap), clean(x.lv), clean(x.sess),
+          ev === 'PING' ? '' : iso(x.tf), ev === 'RESULT' ? iso(x.te) : '', ev === 'RESULT' ? num(x.r) : '', clean(x.status)].join(',');
+        const evs = ['PING']; if (x.tf || ['open', 'tp', 'sl', 'time'].includes(x.status)) evs.push('FILL');
+        if (['tp', 'sl', 'time'].includes(x.status) && x.r != null) evs.push('RESULT'); if (x.status === 'cancelled') evs.push('CANCEL');
+        for (const ev of evs) if (!have.has(x.id + '|' + ev)) rows.push(row(ev));
+      }
+      if (!rows.length) return;
+      fs.appendFileSync(`${LDIR}/${LFILE}`, rows.join('\n') + '\n');
+      lsh(`git add ${LFILE}`); lsh(`git commit -q -m "A+ paper record: ${rows.length} row(s)"`);
+      try { lsh('git push -q origin ledger'); log('ledger: appended', rows.length, 'row(s)'); return; }
+      catch (e) { log('ledger push rejected, retrying on top of the latest ledger'); await sleep(3000); }
+    }
+  } catch (e) { log('ledger failed:', String(e.message).replace(/x-access-token:[^@]*@/g, '')); }
 }
 
 let page = null, openedAt = 0;

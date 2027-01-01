@@ -565,15 +565,22 @@ const nap=ms=>new Promise(r=>setTimeout(r,ms));
 const OA_TOL={EURUSD:0.0001,GBPUSD:0.0001,USDJPY:0.01,NZDUSD:0.0001};
 const oa=(()=>{const x=store.get('oaBars',null)||{};for(const k of Object.keys(PAIRS))x[k]=x[k]||{};return x})(),oaPx={};let oaSaved=0;
 const oaLive=k=>oaPx[k]&&Date.now()-oaPx[k].t<15000;
+// Same open, high, low and close as the candle before it: not a real candle. A live market cannot repeat all four (the next candle
+// opens where the last closed). It happens when the market is shut (e.g. New Year, Christmas): TradingView keeps returning its last
+// candle, which was being stamped onto every new 5 minutes (Dec 31 2026 glitch: a row of identical candles).
+const sameC=(a,b)=>!!(a&&b&&a.o===b.o&&a.h===b.h&&a.l===b.l&&a.c===b.c);
+const oaFirst={}; // pair|tf|kind -> {c: candle, t: the slot it was first seen in}: the same candle in a later slot is stale
+const oaStaleAt={}; // pair|tf -> last time a stale candle was seen: right after a shut market the 'previous' candle is the pre-close one
+const oaStale=(key,c,t)=>{const f=oaFirst[key];if(f&&sameC(f.c,c))return f.t!==t;oaFirst[key]={c,t};return false};
 async function pollOanda(){
   const cols=['close','open|5','high|5','low|5','close|5','open|15','high|15','low|15','close|15','open[1]|5','high[1]|5','low[1]|5','close[1]|5','open[1]|15','high[1]|15','low[1]|15','close[1]|15'];
   const req=async(m,tk)=>{try{return (await (await fetch(`https://scanner.tradingview.com/${m}/scan`,{method:'POST',body:JSON.stringify({symbols:{tickers:tk},columns:cols})})).json()).data||[]}catch(e){return []}};
   const [fx,cf]=await Promise.all([req('forex',Object.keys(PAIRS).map(k=>'OANDA:'+k)),Promise.resolve([])]),now=Date.now();
   for(const r of [...fx,...cf]){const k=(r.s||'').replace('OANDA:',''),d=r.d;if(!oa[k]||!d||!(d[0]>0))continue;
     for(const [m,i] of [[5,1],[15,5]]){const t0=Math.floor(now/(m*60000))*m*60000;if(now-t0<20000||fxClosed(new Date(t0))||!(d[i+1]>0)||!(d[i+2]>0))continue; // the first 20 s may still show the last candle
-      oa[k][m+':'+t0]={o:d[i],h:d[i+1],l:d[i+2],c:d[i+3],seen:now};
+      const cur={o:d[i],h:d[i+1],l:d[i+2],c:d[i+3]},prv=oa[k][m+':'+(t0-m*60000)];if(oaStale(k+m+'c',cur,t0)||sameC(cur,prv)){oaStaleAt[k+m]=now;continue}oa[k][m+':'+t0]={...cur,seen:now};
       // the candle that just finished, exactly as OANDA closed it: a page opened mid-session (or a bot restart) gets it too
-      const j=i+8,tp=t0-m*60000;if(d[j]>0&&d[j+1]>0&&d[j+2]>0&&d[j+3]>0&&!fxClosed(new Date(tp))&&!(oa[k][m+':'+tp]&&oa[k][m+':'+tp].fin))oa[k][m+':'+tp]={o:d[j],h:d[j+1],l:d[j+2],c:d[j+3],seen:t0,fin:1}}
+      const j=i+8,tp=t0-m*60000;if(d[j]>0&&d[j+1]>0&&d[j+2]>0&&d[j+3]>0&&!fxClosed(new Date(tp))&&!(now-(oaStaleAt[k+m]||0)<2*m*60000)&&!oaStale(k+m+'p',{o:d[j],h:d[j+1],l:d[j+2],c:d[j+3]},tp)&&!sameC({o:d[j],h:d[j+1],l:d[j+2],c:d[j+3]},oa[k][m+':'+(tp-m*60000)])&&!(oa[k][m+':'+tp]&&oa[k][m+':'+tp].fin))oa[k][m+':'+tp]={o:d[j],h:d[j+1],l:d[j+2],c:d[j+3],seen:t0,fin:1}}
     const first=!oaLive(k);oaPx[k]={px:d[0],t:now};if(!fxClosed(new Date(now)))onTick(k,d[0]);if(first)dirty[k]=1}
   if(now-oaSaved>30000){oaSaved=now;for(const k in oa)for(const id in oa[k])if(now-oa[k][id].seen>2*86400000)delete oa[k][id];store.set('oaBars',oa)}
 }
@@ -587,7 +594,8 @@ async function loadOaArc(){if(Date.now()-oaArcAt<2*60000)return;oaArcAt=Date.now
   // candles (median 0.15 pip, Dec 2026 check), where the Yahoo feed was off by up to ~8 pips on GBP/USD.
   try{const j=await (await fetch(GH_DATA+'fxcm.json?t='+Math.floor(Date.now()/600000))).json();
     for(const k in j){const A=fxArc[k]={};for(const m in j[k])for(const [t,o,h,l,c] of j[k][m])A[m+':'+t*1000]={o,h,l,c,fx:1}}}catch(e){}}
-const oaGet=(k,m,t)=>{if(fxClosed(new Date(t)))return null;const r=oa[k]&&oa[k][m+':'+t];if(r&&r.seen>=t+m*60000-30000)return r;return oaArc[k]&&oaArc[k][m+':'+t]||fxArc[k]&&fxArc[k][m+':'+t]||null};
+const oaGet=(k,m,t)=>{if(fxClosed(new Date(t)))return null;const p=m+':'+(t-m*60000),id=m+':'+t,r=oa[k]&&oa[k][id];if(r&&r.seen>=t+m*60000-30000&&!sameC(r,oa[k][p]))return r;
+  for(const A of [oaArc[k],fxArc[k]]){const x=A&&A[id];if(x&&!sameC(x,A[p]))return x}return null};
 // Replace feed candles by the checked OANDA ones (5 and 15 minutes); 1-hour candles are rebuilt from 12 OANDA 5-minute candles.
 function oaApply(k,b,m){if(!b)return b;const ms=m*60000;
   for(const x of b){const t=+x.t;let r=m<=15?oaGet(k,m,t):null;

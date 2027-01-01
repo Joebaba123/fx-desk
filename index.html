@@ -87,6 +87,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .step.pass{border-color:#5fe0a6aa;background:#1b6a4455}.step.pass b::after{content:" ✓";color:#7cf0b8}
 .step.fail{border-color:#ff9a90aa;background:#7a1e1a55}.step.wait{border-style:dashed;border-color:#ffffff40}
 .met{font-size:13px;color:#ffffffc8;margin:6px 0 0}
+.sure{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 10px;margin:8px 0 4px}.sure b{font:700 17px "Inter Tight",sans-serif}.sure small{grid-column:1/-1;font-size:12px;color:#ffffffb0}
+.surebar{position:relative;height:6px;border-radius:3px;background:#ffffff1f}.surebar i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:#fff}.surebar u{position:absolute;left:34%;top:-3px;bottom:-3px;width:2px;background:#ffffff80}
 .wl{margin:12px 0;padding:10px 12px;background:#00000030;border:1px solid #ffffff14;border-radius:var(--r2)}.wl ul{margin:6px 0 0;padding-left:18px}.wl li{margin:5px 0}
 .pingbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:0 0 12px}.pingbar .btn{margin:0}
 .pingbar.on .btn{background:var(--go);border-color:var(--go);color:#04140d;box-shadow:0 6px 20px -8px var(--go)}
@@ -1930,7 +1932,7 @@ setTimeout(pushCheck,1500);
 
 const OLD_AP_PINGS=false; // Dec 31 2026: the user switched A+ to the sweep → BOS → FVG/IFVG → Fib model (sbfTick); the old FVG setups are no longer pinged
 function apPlan(k){const L=(SBF[k]||[]).filter(x=>['limit','open'].includes(x.state));const S=L[L.length-1];if(!S)return null;const p=PAIRS[k],f=v=>(+v).toFixed(p.dg),pp=p.pip,B=S.d>0?'Buy':'Sell',lots=(45/((S.sd/pp)*p.per)).toFixed(2),open=S.state==='open';
-  return {cls:S.d>0?'go':'sell',html:`<p class="vlab">${esc(p.name)} · A+</p><div class="big">${open?B+' · in trade':B+' limit'}</div><div class="ticket"><div><span>Entry</span><b>${f(S.e)}</b></div><div><span>Stop</span><b>${f(S.st)}</b><small>${(S.sd/pp).toFixed(1)} pips</small></div><div><span>Target 1:2</span><b>${f(S.tg)}</b></div></div><p>${open?'Filled. Close at 16:00 New York if neither is hit.':`Place a ${B.toLowerCase()} limit. Cancel if not filled by ${new Date(S.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`} $45 risk = ${lots} lots.</p><p class="met">Swept the ${esc(S.lvName)} → BOS → ${S.gap.kind} → Fib 0.705</p>`}}
+  return {cls:S.d>0?'go':'sell',html:`<p class="vlab">${esc(p.name)} · A+</p><div class="big">${open?B+' · in trade':B+' limit'}</div><div class="ticket"><div><span>Entry</span><b>${f(S.e)}</b></div><div><span>Stop</span><b>${f(S.st)}</b><small>${(S.sd/pp).toFixed(1)} pips</small></div><div><span>Target 1:2</span><b>${f(S.tg)}</b></div></div><p>${open?'Filled. Close at 16:00 New York if neither is hit.':`Place a ${B.toLowerCase()} limit. Cancel if not filled by ${new Date(S.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}.`} $45 risk = ${lots} lots.</p><p class="sure"><b>${sbfSure(S).pct}% sure</b><span class="surebar"><i style="width:${sbfSure(S).pct}%"></i><u></u></span><small>${esc(sbfSure(S).signs)} · break-even 34%</small></p><p class="met">Swept the ${esc(S.lvName)} → BOS → ${S.gap.kind} → Fib 0.705</p>`}}
 /* ---------- A+ (Dec 31 2026): the user's model on 15-minute candles ----------
    Sweep of an untaken previous-day or 1-hour swing high/low (03:00-12:00 New York) -> within 8 candles a candle CLOSES past the
    last swing point before the sweep (BOS) while the sweep extreme holds -> the move left an FVG (or closed through an opposite FVG:
@@ -1938,6 +1940,12 @@ function apPlan(k){const L=(SBF[k]||[]).filter(x=>['limit','open'].includes(x.st
    the FVG/IFVG, valid for 8 candles -> stop 1 pip past the sweep, target 2R, closed at 16:00 New York.
    Same rules as the 8-year test (scratchpad bt/bt7.cjs, FXCM 2019-2026, costs included): 387 trades, 39% won, -3.0R
    (2019-22 +8.8R, 2023-26 -11.8R). About break-even: much better than the old FVG A+ (1,249 trades, -150R), not proven. */
+/* How sure (Jan 1 2027): in the same 8-year test three things lined up with more wins in BOTH halves: EUR/USD, an IFVG (not a plain
+   FVG), and a sweep in the New York session (08:00-12:00 NY, not London). Win rate by how many of the 3 were there (1:2, costs in):
+   0 -> 107 trades 35% won | 1 -> 152 tr 38% | 2 -> 109 tr 41% | 3 -> 19 tr 58%. Picked from the same data, so real odds are likely lower. */
+const SURE_PCT=[35,38,41,58],SURE_N=[107,152,109,19];
+function sbfSure(S){const ny=sbfNY(S.tSweep).m>=480,g=[['EUR/USD',S.k==='EURUSD'],[S.gap.kind==='IFVG'?'IFVG':'IFVG (this is a plain FVG)',S.gap.kind==='IFVG'],['New York session',ny]];const n=g.filter(x=>x[1]).length;
+  return {n,pct:SURE_PCT[n],trades:SURE_N[n],signs:g.map(x=>(x[1]?'✓ ':'✗ ')+x[0]).join(', '),txt:`How sure: ${SURE_PCT[n]}% (${n} of 3 good signs: ${g.map(x=>(x[1]?'✓ ':'✗ ')+x[0]).join(', ')}). In 8 years, ${SURE_N[n]} setups like this won ${SURE_PCT[n]}% of the time; at 1:2 you break even at about 34%.${n===3?' Only 19 past trades, so treat it as a good sign, not a promise.':''}`}}
 const SBF_TEST='8-year test (2019–2026, real costs): 387 trades, 39% won, −3R in total, about break-even (2019–22 +8.8R, 2023–26 −11.8R). The old FVG A+ lost −150R over the same years. Better, not proven: risk little.';
 const sbfNY=ms=>{const z=zoneHours(ms),d=new Date(ms+z.nyo*3600000);return {day:d.toISOString().slice(0,10),m:z.nyh*60+d.getUTCMinutes(),dow:z.nyDay}};
 function sbfScan(k){const M=mtf[k];if(!M||!M.m15||M.m15.length<150)return null;const now=Date.now(),P=PAIRS[k].pip,W=8,EX=960,FL=0.705;
@@ -1981,12 +1989,12 @@ function sbfTick(){if(!BOT)return;sbfAll();const sentSig=store.get('sentSig',{})
       const why=`Sweep of the ${S.lvName} (${f(S.lvP)}) → break of structure (candle closed ${S.d>0?'above':'below'} ${f(S.sw)}) → ${S.gap.kind} → Fib 0.705 of the move.`;
       if(!g){if(!['limit','open'].includes(S.state)||now-(S.tBos+900000)>20*60000)continue;
         pgNew(id,{k,d:S.d,e:S.e,st:S.st,tps:[S.tg],t:S.tBos,exp:S.exp,kind:'A+ sweep→BOS→Fib',status:'limit',e1:true,sbf:true});sentSig[id+'|lv']=S.e;ch=true;
-        notify(`${p.name}: A+ PLACE ${B_} LIMIT ${f(S.e)}`,`${why} ${B_} limit ${f(S.e)}, stop ${f(S.st)} (${(S.sd/pp).toFixed(1)} pips), target ${f(S.tg)} (1:2). With $45 risk: ${lots(S.sd)} lots. Cancel if not filled by ${new Date(S.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}; close at 16:00 New York. ${SBF_TEST}`,k,true);continue}
+        {const su=sbfSure(S);notify(`${p.name}: A+ PLACE ${B_} LIMIT ${f(S.e)} · ${su.pct}% sure`,`${su.txt} ${why} ${B_} limit ${f(S.e)}, stop ${f(S.st)} (${(S.sd/pp).toFixed(1)} pips), target ${f(S.tg)} (1:2). With $45 risk: ${lots(S.sd)} lots. Cancel if not filled by ${new Date(S.exp).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}; close at 16:00 New York. ${SBF_TEST}`,k,true)}continue}
       if(g.status==='limit'){
         if(S.state==='limit'&&Math.abs(S.e-(sentSig[id+'|lv']??g.e))>=0.5*pp){sentSig[id+'|lv']=S.e;g.e=S.e;g.tps=[S.tg];g.risk=Math.abs(S.e-S.st);ch=true;
-          notify(`${p.name}: A+ MOVE the ${dirTxt} limit to ${f(S.e)}`,`Price made a new ${S.d>0?'high':'low'} before filling, so the Fib 0.705 level moved. New limit ${f(S.e)}, stop ${f(S.st)} (same), target ${f(S.tg)}. With $45 risk: ${lots(S.sd)} lots.`,k,false)}
+          notify(`${p.name}: A+ MOVE the ${dirTxt} limit to ${f(S.e)} · ${sbfSure(S).pct}% sure`,`Price made a new ${S.d>0?'high':'low'} before filling, so the Fib 0.705 level moved. New limit ${f(S.e)}, stop ${f(S.st)} (same), target ${f(S.tg)}. With $45 risk: ${lots(S.sd)} lots.`,k,false)}
         if(['open','tp','sl','time'].includes(S.state)){g.status='open';g.e=S.e;g.tps=[S.tg];g.risk=Math.abs(S.e-S.st);g.tf=S.tFill;ch=true;
-          notify(`${p.name}: A+ ${B_} LIMIT FILLED at ${f(S.e)}`,`Stop ${f(S.st)}, target ${f(S.tg)} (1:2). Close it at 16:00 New York if neither is hit.`,k,true)}
+          notify(`${p.name}: A+ ${B_} LIMIT FILLED at ${f(S.e)} · ${sbfSure(S).pct}% sure`,`Stop ${f(S.st)}, target ${f(S.tg)} (1:2). Close it at 16:00 New York if neither is hit.`,k,true)}
         else if(['cancelled','skip'].includes(S.state)){g.status='cancelled';ch=true;notify(`${p.name}: cancel the A+ ${dirTxt} limit at ${f(g.e)}`,S.state==='skip'?`The Fib level moved out of the ${S.gap.kind} zone, so the setup is off. Delete the pending order.`:`Price did not come back to the limit in time (or hit the stop level first): no trade. Delete the pending order.`,k,false)}}
       if(g.status==='open'&&['tp','sl','time'].includes(S.state)){g.status=S.state;g.r=+S.r.toFixed(2);g.te=S.tExit;g.x=S.exit;ch=true;
         notify(`${p.name} A+ ${dirTxt} closed: ${S.state==='tp'?'target ✅':S.state==='sl'?'stopped ❌':'16:00 close '+(S.r>0?'✅':'❌')} ${S.r>0?'+':''}${S.r.toFixed(2)}R`,`Entry ${f(S.e)}, exit ${f(S.exit)} (${((S.exit-S.e)*S.d/pp).toFixed(1)} pips). Costs included.`,k,false)}}}
@@ -1995,7 +2003,7 @@ function renderSBF(){const el=$('sbfBody');if(!el)return;sbfAll();const rows=[];
   const lab={limit:'<i class="pill wait">Limit waiting</i>',open:'<i class="pill live">Open</i>',tp:'<i class="pill win">Target</i>',sl:'<i class="pill loss">Stopped</i>',time:'<i class="pill">Closed 16:00</i>',cancelled:'<i class="pill">Not filled</i>',skip:'<i class="pill">No trade</i>'};
   for(const k of Object.keys(PAIRS)){const L=SBF[k],p=PAIRS[k],f=v=>(+v).toFixed(p.dg);if(!L){rows.push(`<li><b>${p.name}</b>: loading candles…</li>`);continue}
     const last=L.slice(-4).reverse();if(!last.length){rows.push(`<li><b>${p.name}</b>: no setup in the last few days. Waiting for a sweep (03:00–12:00 New York).</li>`);continue}
-    rows.push(`<li><b>${p.name}</b><br>`+last.map(S=>`${new Date(S.tBos+900000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'})} · <b>${S.d>0?'BUY':'SELL'}</b> limit ${f(S.e)} · stop ${f(S.st)} · target ${f(S.tg)} · ${lab[S.state]||S.state}${S.r!=null?` ${S.r>0?'+':''}${S.r.toFixed(2)}R`:''}<br><small>Swept the ${esc(S.lvName)} → BOS → ${S.gap.kind} → Fib 0.705</small>`).join('<br>')+'</li>')}
+    rows.push(`<li><b>${p.name}</b><br>`+last.map(S=>`${new Date(S.tBos+900000).toLocaleString([],{weekday:'short',hour:'2-digit',minute:'2-digit'})} · <b>${S.d>0?'BUY':'SELL'}</b> limit ${f(S.e)} · stop ${f(S.st)} · target ${f(S.tg)} · ${lab[S.state]||S.state} · ${sbfSure(S).pct}% sure${S.r!=null?` ${S.r>0?'+':''}${S.r.toFixed(2)}R`:''}<br><small>Swept the ${esc(S.lvName)} → BOS → ${S.gap.kind} → Fib 0.705</small>`).join('<br>')+'</li>')}
   el.innerHTML=`<ul style="margin:0;padding-left:18px">${rows.join('')}</ul>`}
 
 // Rejection wick on the 5-minute candle that confirmed the entry (wick on the trade side >= 40% of its range). 8-year A+ test

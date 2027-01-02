@@ -1,0 +1,89 @@
+Candle prices treated as MID · previous-day levels: fixed · EURUSD, GBPUSD, USDJPY · 15m
+
+Sweep → BOS → FVG/IFVG → Fib 0.705 entry (15m) · 1:1 · bid/ask fills
+  ALL       391 tr  48% won  -0.088R/tr tot    -34.5R  random entries beaten 547/1000 => FAIL
+  won 47.6%, break-even 52.1% · average win 0.94R, loss 1.02R · 95% luck range -71R to 3R · random entries average -0.096R
+  2019-22   197 tr  47% won  -0.105R/tr tot    -20.8R
+  2023-26   194 tr  48% won  -0.071R/tr tot    -13.7R
+    EURUSD   141 tr  52% won   0.001R/tr tot      0.1R
+    GBPUSD   138 tr  45% won  -0.131R/tr tot    -18.1R
+    USDJPY   112 tr  45% won  -0.147R/tr tot    -16.5R
+    1H swing       350 tr  47% won  -0.092R/tr tot    -32.2R
+    previous day    41 tr  49% won  -0.057R/tr tot     -2.3R
+
+Sweep → BOS → FVG/IFVG → Fib 0.705 entry (15m) · 1:1 · touch fills
+  ALL       397 tr  49% won  -0.091R/tr tot    -36.3R  random entries beaten 602/1000 => FAIL
+  won 48.9%, break-even 53.5% · average win 0.91R, loss 1.05R · 95% luck range -75R to -0R · random entries average -0.105R
+  2019-22   199 tr  48% won  -0.108R/tr tot    -21.5R
+  2023-26   198 tr  50% won  -0.075R/tr tot    -14.8R
+    EURUSD   142 tr  53% won  -0.014R/tr tot     -2.0R
+    GBPUSD   142 tr  46% won  -0.150R/tr tot    -21.3R
+    USDJPY   113 tr  48% won  -0.115R/tr tot    -13.0R
+    1H swing       356 tr  49% won  -0.098R/tr tot    -34.8R
+    previous day    41 tr  51% won  -0.036R/tr tot     -1.5R
+
+Sweep → BOS → FVG/IFVG → Fib 0.705 entry (15m) · 1:2 · bid/ask fills
+  ALL       391 tr  38% won  -0.009R/tr tot     -3.6R  random entries beaten 837/1000 => FAIL
+  won 37.9%, break-even 38.2% · average win 1.64R, loss 1.02R · 95% luck range -55R to 52R · random entries average -0.073R
+  2019-22   197 tr  39% won   0.019R/tr tot      3.7R
+  2023-26   194 tr  37% won  -0.037R/tr tot     -7.3R
+    EURUSD   141 tr  43% won   0.094R/tr tot     13.2R
+    GBPUSD   138 tr  33% won  -0.102R/tr tot    -14.1R
+    USDJPY   112 tr  38% won  -0.025R/tr tot     -2.8R
+    1H swing       350 tr  38% won  -0.012R/tr tot     -4.3R
+    previous day    41 tr  39% won   0.018R/tr tot      0.7R
+
+Sweep → BOS → FVG/IFVG → Fib 0.705 entry (15m) · 1:2 · touch fills
+  ALL       397 tr  39% won  -0.011R/tr tot     -4.3R  random entries beaten 858/1000 => FAIL
+  won 38.8%, break-even 39.2% · average win 1.62R, loss 1.04R · 95% luck range -57R to 50R · random entries average -0.083R
+  2019-22   199 tr  40% won   0.031R/tr tot      6.2R
+  2023-26   198 tr  37% won  -0.053R/tr tot    -10.5R
+    EURUSD   142 tr  43% won   0.086R/tr tot     12.3R
+    GBPUSD   142 tr  35% won  -0.109R/tr tot    -15.5R
+    USDJPY   113 tr  39% won  -0.009R/tr tot     -1.0R
+    1H swing       356 tr  39% won  -0.011R/tr tot     -4.0R
+    previous day    41 tr  39% won  -0.008R/tr tot     -0.3R
+
+Sweep → BOS → FVG/IFVG → Fib 0.786 entry (15m) · 1:1 · bid/ask fills
+  ALL       327 tr  48% won  -0.115R/tr tot    -37.6R  random entries beaten 768/1000 => FAIL
+  won 47.7%, break-even 53.5% · average win 0.92R, loss 1.06R · 95% luck range -72R to -4R · random entries average -0.154R
+  2019-22   158 tr  44% won  -0.178R/tr tot    -28.1R
+  2023-26   169 tr  51% won  -0.056R/tr tot     -9.5R
+    EURUSD   112 tr  50% won  -0.070R/tr tot     -7.8R
+    GBPUSD   120 tr  48% won  -0.121R/tr tot    -14.5R
+    USDJPY    95 tr  45% won  -0.161R/tr tot    -15.3R
+    1H swing       298 tr  48% won  -0.106R/tr tot    -31.5R
+    previous day    29 tr  41% won  -0.211R/tr tot     -6.1R
+
+Sweep → BOS → FVG/IFVG → Fib 0.786 entry (15m) · 1:1 · touch fills
+  ALL       328 tr  49% won  -0.119R/tr tot    -39.1R  random entries beaten 623/1000 => FAIL
+  won 49.4%, break-even 55.4% · average win 0.88R, loss 1.10R · 95% luck range -74R to -2R · random entries average -0.139R
+  2019-22   159 tr  46% won  -0.175R/tr tot    -27.8R
+  2023-26   169 tr  53% won  -0.067R/tr tot    -11.3R
+    EURUSD   112 tr  51% won  -0.078R/tr tot     -8.8R
+    GBPUSD   121 tr  50% won  -0.125R/tr tot    -15.1R
+    USDJPY    95 tr  47% won  -0.160R/tr tot    -15.2R
+    1H swing       299 tr  50% won  -0.107R/tr tot    -31.9R
+    previous day    29 tr  41% won  -0.248R/tr tot     -7.2R
+
+Sweep → BOS → FVG/IFVG → Fib 0.786 entry (15m) · 1:2 · bid/ask fills
+  ALL       327 tr  34% won  -0.071R/tr tot    -23.2R  random entries beaten 751/1000 => FAIL
+  won 34.3%, break-even 36.7% · average win 1.82R, loss 1.05R · 95% luck range -72R to 28R · random entries average -0.122R
+  2019-22   158 tr  34% won  -0.084R/tr tot    -13.3R
+  2023-26   169 tr  35% won  -0.059R/tr tot     -9.9R
+    EURUSD   112 tr  36% won  -0.025R/tr tot     -2.9R
+    GBPUSD   120 tr  34% won  -0.077R/tr tot     -9.2R
+    USDJPY    95 tr  33% won  -0.117R/tr tot    -11.2R
+    1H swing       298 tr  35% won  -0.066R/tr tot    -19.5R
+    previous day    29 tr  31% won  -0.128R/tr tot     -3.7R
+
+Sweep → BOS → FVG/IFVG → Fib 0.786 entry (15m) · 1:2 · touch fills
+  ALL       328 tr  35% won  -0.084R/tr tot    -27.6R  random entries beaten 606/1000 => FAIL
+  won 35.1%, break-even 38.0% · average win 1.78R, loss 1.09R · 95% luck range -76R to 25R · random entries average -0.098R
+  2019-22   159 tr  35% won  -0.081R/tr tot    -12.9R
+  2023-26   169 tr  36% won  -0.087R/tr tot    -14.7R
+    EURUSD   112 tr  36% won  -0.051R/tr tot     -5.7R
+    GBPUSD   121 tr  35% won  -0.106R/tr tot    -12.8R
+    USDJPY    95 tr  35% won  -0.095R/tr tot     -9.0R
+    1H swing       299 tr  35% won  -0.076R/tr tot    -22.8R
+    previous day    29 tr  31% won  -0.165R/tr tot     -4.8R

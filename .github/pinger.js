@@ -191,30 +191,41 @@ async function publishData() {
 // removed, and the branch is never force-pushed: a rejected push is retried on top of the latest ledger. Only A+ pings tagged with a
 // rule version (rv) are recorded, so the count starts when version 1 went live.
 const LDIR = '/tmp/fxledger', LFILE = 'aplus_ledger.csv';
-const LHEAD = 'logged_at,event,id,rule_version,ping_time,pair,direction,entry,stop,target,gap,swept_level,session,fill_time,exit_time,result_R,status';
+const LHEAD = 'logged_at,event,strategy,id,rule_version,ping_time,pair,direction,entry,stop,target,gap,swept_level,session,fill_time,exit_time,exit_price,gross_pips,cost_pips,result_R,status';
 const lsh = c => execSync(c, { cwd: LDIR, stdio: 'pipe' }).toString();
 let ledgerReady = false;
-async function publishLedger(sigText) {
+let ledgerLock = Promise.resolve();
+function publishLedger(sigText) { return (ledgerLock = ledgerLock.then(() => publishLedger_(sigText), () => publishLedger_(sigText))); }
+async function publishLedger_(sigText) {
   const repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN;
-  if (!repo || !token || !sigText) return;
-  let sig; try { sig = JSON.parse(sigText); } catch (e) { return; }
+  if (!repo || !token) return;
+  let sig = []; try { sig = JSON.parse(sigText || '[]'); } catch (e) {}
   const trades = (Array.isArray(sig) ? sig : []).filter(x => x && x.sbf && x.rv);
-  if (!trades.length) return;
+  // Morning sell (EUR/USD 02:00-08:00 New York): every trade is logged from the candles, pinged or not (its pings are off since Jan 2027):
+  // an ENTRY row once the 02:00 candle exists, a RESULT row once the trade has ended.
+  let em = []; try { em = page ? JSON.parse(await page.evaluate(() => window.fxEmLedger ? window.fxEmLedger() : '[]')) : []; } catch (e) {}
+  if (!trades.length && !em.length) return;
   try {
     if (!ledgerReady) { fs.mkdirSync(LDIR, { recursive: true }); lsh('git init -q'); lsh('git config user.name "fx-desk ledger"'); lsh('git config user.email "actions@users.noreply.github.com"');
       lsh(`git remote add origin https://x-access-token:${token}@github.com/${repo}.git`); ledgerReady = true; }
     for (let attempt = 0; attempt < 3; attempt++) {
       let exists = true; try { lsh('git fetch -q origin ledger'); lsh('git checkout -q -B ledger FETCH_HEAD'); } catch (e) { exists = false; }
       if (!exists) { try { lsh('git checkout -q --orphan ledger'); } catch (e) {} try { lsh('git rm -rq --cached .'); } catch (e) {} fs.writeFileSync(`${LDIR}/${LFILE}`, LHEAD + '\n'); }
-      const have = new Set(fs.readFileSync(`${LDIR}/${LFILE}`, 'utf8').trim().split('\n').slice(1).map(l => { const c = l.split(','); return c[2] + '|' + c[1]; }));
+      const have = new Set(fs.readFileSync(`${LDIR}/${LFILE}`, 'utf8').trim().split('\n').slice(1).map(l => { const c = l.split(','); return c[3] + '|' + c[1]; }));
       const iso = t => t ? new Date(+t).toISOString() : '', num = v => v == null || !isFinite(+v) ? '' : String(+(+v).toFixed(6)), clean = v => String(v == null ? '' : v).replace(/[,\n\r]/g, ' ');
       const rows = [];
       for (const x of trades) {
-        const row = ev => [new Date().toISOString(), ev, clean(x.id), x.rv, iso(+x.t + 900000), x.k, x.d > 0 ? 'buy' : 'sell', num(x.e), num(x.st0 != null ? x.st0 : x.st), num(x.tps && x.tps[0]), clean(x.gap), clean(x.lv), clean(x.sess),
-          ev === 'PING' ? '' : iso(x.tf), ev === 'RESULT' ? iso(x.te) : '', ev === 'RESULT' ? num(x.r) : '', clean(x.status)].join(',');
+        const row = ev => [new Date().toISOString(), ev, 'A+', clean(x.id), x.rv, iso(+x.t + 900000), x.k, x.d > 0 ? 'buy' : 'sell', num(x.e), num(x.st0 != null ? x.st0 : x.st), num(x.tps && x.tps[0]), clean(x.gap), clean(x.lv), clean(x.sess),
+          ev === 'PING' ? '' : iso(x.tf), ev === 'RESULT' ? iso(x.te) : '', '', '', '', ev === 'RESULT' ? num(x.r) : '', clean(x.status)].join(',');
         const evs = ['PING']; if (x.tf || ['open', 'tp', 'sl', 'time'].includes(x.status)) evs.push('FILL');
         if (['tp', 'sl', 'time'].includes(x.status) && x.r != null) evs.push('RESULT'); if (x.status === 'cancelled') evs.push('CANCEL');
         for (const ev of evs) if (!have.has(x.id + '|' + ev)) rows.push(row(ev));
+      }
+      for (const x of em) {
+        const row = ev => [new Date().toISOString(), ev, x.strategy, clean(x.id), x.rv, '', x.k, 'sell', num(x.e), num(x.st), '', '', '', '02:00 New York',
+          clean(x.key) + ' 02:00 New York', ev === 'RESULT' ? 'by 08:00 New York' : '', ev === 'RESULT' ? num(x.exit) : '', ev === 'RESULT' ? num(x.gross) : '', ev === 'RESULT' ? num(x.cost) : '', ev === 'RESULT' ? num(x.r) : '', clean(x.status)].join(',');
+        if (!have.has(x.id + '|ENTRY')) { rows.push(row('ENTRY')); have.add(x.id + '|ENTRY'); }
+        if (x.done && x.r != null && !have.has(x.id + '|RESULT')) rows.push(row('RESULT'));
       }
       if (!rows.length) return;
       fs.appendFileSync(`${LDIR}/${LFILE}`, rows.join('\n') + '\n');
@@ -223,6 +234,68 @@ async function publishLedger(sigText) {
       catch (e) { log('ledger push rejected, retrying on top of the latest ledger'); await sleep(3000); }
     }
   } catch (e) { log('ledger failed:', String(e.message).replace(/x-access-token:[^@]*@/g, '')); }
+}
+
+// Morning sell broker check (Jan 2 2027). At 02:00 and 08:00 New York on weekdays the bot asks a DEMO account for the real EUR/USD bid and
+// ask and appends them to morning_sell_quotes.csv on the ledger branch. All costs in pips, positive = it cost the trade money:
+//   half_spread = (ask - bid) / 2 at the broker
+//   slippage    = how much worse the broker's own mid price was than the site's price the paper trade uses (02:00: sell, so lower is
+//                 worse; 08:00: buy back, so higher is worse)
+//   commission  = the round-turn commission in pips (repo variable BROKER_COMMISSION_PIPS, default 0), put on the 08:00 row
+//   trade_total_cost = (site mid - bid at 02:00) + (ask at 08:00 - site mid) + commission, on the 08:00 row when both quotes exist.
+// The backtest assumed about 0.7 pip a trade (FXCM's ~0.2-pip spread + 0.5 pip). Rule from the user: after 60 trades, if the average
+// total cost is above 0.9 pip the rule is retired. Off until the secrets BROKER_TOKEN and BROKER_ACCOUNT (OANDA practice) are set.
+// Quotes only, no orders are placed. Rows are only ever appended.
+const QFILE = 'morning_sell_quotes.csv', QHEAD = 'captured_at,date_ny,slot_ny,source,bid,ask,site_mid,half_spread_pips,slippage_pips,commission_pips,trade_total_cost_pips';
+const qDone = new Set(); let qWarned = false, qBusy = false;
+async function quoteTick() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour12: false, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  if (p.weekday === 'Sat' || p.weekday === 'Sun') return;
+  const sec = (+p.hour % 24) * 3600 + +p.minute * 60 + +p.second, day = `${p.year}-${p.month}-${p.day}`;
+  // 02:00:00-02:02:00 = the entry; 07:59:30-08:01:00 = the exit (the close of the last candle before 08:00)
+  const slot = sec >= 7200 && sec < 7320 ? '02:00' : sec >= 28770 && sec < 28860 ? '08:00' : null;
+  // A slot counts as done only once its row is saved (or already in the file); until then it is retried every 5 s inside the window.
+  if (!slot || qDone.has(day + slot) || qBusy) return;
+  const token = process.env.BROKER_TOKEN, acct = process.env.BROKER_ACCOUNT;
+  if (!token || !acct) { if (!qWarned) { qWarned = true; log('broker quotes: off (no BROKER_TOKEN / BROKER_ACCOUNT demo account set)'); } return; }
+  qBusy = true; try {
+  let bid = null, ask = null, mid = null;
+  try { const r = await fetch(`https://api-fxpractice.oanda.com/v3/accounts/${encodeURIComponent(acct)}/pricing?instruments=EUR_USD`, { headers: { Authorization: `Bearer ${token}` } });
+    const j = await r.json(), q = j.prices && j.prices[0]; bid = q && q.bids && +q.bids[0].price; ask = q && q.asks && +q.asks[0].price; } catch (e) { log('broker quote failed:', e.message); }
+  if (!(bid > 0 && ask > 0)) return; // no quote: try again in 5 s
+  try { mid = page ? await page.evaluate(() => window.fxMid ? window.fxMid('EURUSD') : null) : null; } catch (e) {}
+  const PIP = 0.0001, ok = v => v != null && isFinite(v) && v > 0, f = v => ok(v) ? String(+v.toFixed(6)) : '', g = v => v == null || !isFinite(v) ? '' : (Math.round(v * 100) / 100 || 0).toFixed(2);
+  const comm = +(process.env.BROKER_COMMISSION_PIPS || 0) || 0, half = ok(bid) && ok(ask) ? (ask - bid) / 2 / PIP : null;
+  const slip = ok(bid) && ok(ask) && ok(mid) ? (slot === '02:00' ? mid - (bid + ask) / 2 : (bid + ask) / 2 - mid) / PIP : null;
+  const rowsFn = text => {
+    const lines = text.trim().split('\n').slice(1).map(l => l.split(','));
+    if (lines.some(c => c[1] === day && c[2] === slot)) { qDone.add(day + slot); return []; } // already saved (e.g. by an earlier run)
+    let total = null;
+    if (slot === '08:00') { const r2 = text.trim().split('\n').slice(1).map(l => l.split(',')).find(c => c[1] === day && c[2] === '02:00');
+      if (r2 && ok(+r2[4]) && ok(+r2[6]) && ok(ask) && ok(mid)) total = (+r2[6] - +r2[4]) / PIP + (ask - mid) / PIP + comm; }
+    return [[new Date().toISOString(), day, slot, 'OANDA practice', f(bid), f(ask), f(mid), g(half), g(slip), slot === '08:00' ? g(comm) : '', g(total)].join(',')];
+  };
+  const saved = await (ledgerLock = ledgerLock.then(() => appendLedgerFile(QFILE, QHEAD, rowsFn), () => appendLedgerFile(QFILE, QHEAD, rowsFn)));
+  if (saved) qDone.add(day + slot);
+  } finally { qBusy = false; }
+}
+async function appendLedgerFile(file, head, rowsFn) {
+  const repo = process.env.GITHUB_REPOSITORY, token = process.env.GH_TOKEN; if (!repo || !token) return;
+  try {
+    if (!ledgerReady) { fs.mkdirSync(LDIR, { recursive: true }); lsh('git init -q'); lsh('git config user.name "fx-desk ledger"'); lsh('git config user.email "actions@users.noreply.github.com"');
+      lsh(`git remote add origin https://x-access-token:${token}@github.com/${repo}.git`); ledgerReady = true; }
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let exists = true; try { lsh('git fetch -q origin ledger'); lsh('git checkout -q -B ledger FETCH_HEAD'); } catch (e) { exists = false; }
+      if (!exists) { try { lsh('git checkout -q --orphan ledger'); } catch (e) {} try { lsh('git rm -rq --cached .'); } catch (e) {} }
+      if (!exists && !fs.existsSync(`${LDIR}/${LFILE}`)) fs.writeFileSync(`${LDIR}/${LFILE}`, LHEAD + '\n');
+      if (!fs.existsSync(`${LDIR}/${file}`)) fs.writeFileSync(`${LDIR}/${file}`, head + '\n');
+      const rows = rowsFn(fs.readFileSync(`${LDIR}/${file}`, 'utf8')); if (!rows.length) return false;
+      fs.appendFileSync(`${LDIR}/${file}`, rows.join('\n') + '\n');
+      lsh(`git add ${LFILE} ${file}`); lsh(`git commit -q -m "morning sell broker quote"`);
+      try { lsh('git push -q origin HEAD:ledger'); log('ledger: broker quote saved'); return true; } catch (e) { log('ledger push rejected, retrying'); await sleep(3000); }
+    }
+  } catch (e) { log('ledger quote write failed:', String(e.message).replace(/x-access-token:[^@]*@/g, '')); }
+  return false;
 }
 
 let page = null, openedAt = 0;
@@ -267,6 +340,7 @@ let page = null, openedAt = 0;
   await open();
   // new phones for notifications: checked every 20 s, so the welcome notification arrives quickly
   pollSubs(); setInterval(pollSubs, 20000);
+  setInterval(() => { quoteTick().catch(e => log('quote tick:', e.message)); }, 5000);
   // Test message: a card for the latest finished trade on the site (or plain text if none is loaded yet), so the picture can be checked.
   if (hookOk && process.env.PING_TEST === 'true') {
     let cj = '';

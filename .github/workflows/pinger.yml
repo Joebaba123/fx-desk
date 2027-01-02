@@ -43,6 +43,9 @@ jobs:
           PING_TEST: ${{ inputs.test }}
           PING_APLUS: ${{ vars.PING_APLUS }}  # repo variable: true = ping only A+ setups
           GH_TOKEN: ${{ github.token }}
+          BROKER_TOKEN: ${{ secrets.BROKER_TOKEN }}      # optional: OANDA practice (demo) API token, for the morning sell broker check
+          BROKER_ACCOUNT: ${{ secrets.BROKER_ACCOUNT }}  # optional: that demo account's id
+          BROKER_COMMISSION_PIPS: ${{ vars.BROKER_COMMISSION_PIPS }}  # optional repo variable: round-turn commission in pips
         run: node .github/pinger.js
       # Hand over to a fresh run so pings never stop. It waits in the queue (same concurrency group) until this run ends.
       # To stop the pings: Actions > Phone pings > ... > Disable workflow.

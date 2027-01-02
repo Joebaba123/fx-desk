@@ -1,0 +1,80 @@
+MORNING SELL RESULTS, version 2 (Jan 2 2027). Same rules as bt4.cjs, fixed engine, one run per setting.
+Base cost: the full FXCM spread paid once (half at 02:00, half at the exit) + 0.5 pip commission. 'extra cost' is added once per trade on top.
+Version 1's bid/ask runs (+46.3R for 2019-2026, +115.1R for 2012-2018) had bid and ask swapped and are withdrawn.
+
+=== Original bt4 cost model (mid prices, 02:00 spread + 0.5 pip charged at entry) + 5 sample trades with the corrected model ===
+MORNING SELL v2 (exact bt4 rules, fixed engine) · fills: original: spread + 0.5 pip at entry · extra cost 0 pip · 2019-2026, halves split at 2023
+  ALL     1937 tr 50.7% won +27.9R, 0.62 pips a trade (0.014R a trade)  random entries beaten 979/1000 => PASS
+  break-even 49.3% · average win 0.53R, loss 0.52R · average stop 41.3 pips · 95% luck range -32R to 87R
+  worst losing stretch -14.2R (2024-01-23 to 2025-06-19) · stops hit 235
+  first half (to 2022) 1016 tr 50.8% won +10.3R, 0.72 pips a trade
+  second half (2023 on) 921 tr 50.6% won +17.6R, 0.50 pips a trade
+  by year: 2019 +0.6R (0.09 pips) · 2020 -2.6R (0.78 pips) · 2021 +8.5R (1.31 pips) · 2022 +3.8R (0.65 pips) · 2023 +12.2R (1.70 pips) · 2024 +1.8R (0.29 pips) · 2025 +2.3R (0.29 pips) · 2026 +1.3R (-0.57 pips)
+
+MORNING SELL v2 (exact bt4 rules, fixed engine) · fills: bid/ask (full spread once + 0.5 pip commission) · extra cost 0 pip · 2019-2026, halves split at 2023
+  ALL     1937 tr 50.7% won +28.7R, 0.63 pips a trade (0.015R a trade)  random entries beaten 980/1000 => PASS
+  break-even 49.3% · average win 0.53R, loss 0.52R · average stop 41.3 pips · 95% luck range -31R to 87R
+  worst losing stretch -13.8R (2024-01-23 to 2025-06-19) · stops hit 237
+  first half (to 2022) 1016 tr 50.8% won +10.7R, 0.74 pips a trade
+  second half (2023 on) 921 tr 50.6% won +18.0R, 0.51 pips a trade
+  by year: 2019 +0.7R (0.10 pips) · 2020 -2.6R (0.77 pips) · 2021 +8.6R (1.32 pips) · 2022 +4.0R (0.69 pips) · 2023 +11.9R (1.63 pips) · 2024 +2.0R (0.31 pips) · 2025 +2.6R (0.33 pips) · 2026 +1.5R (-0.53 pips)
+  sample trades (every 387th): date | mid 02:00 open, spread | entry (bid) | exit time, mid, spread | exit (ask) | commission+extra | result
+  2019-02-04 | mid 1.14443 sp 0.18 | sell 1.14442 | 08:00 07:55 NY mid close 1.14478 sp 0.20 | buy 1.14479 | 0.50 pip | -4.2 pips = -0.155R (stop 27.1 pips)
+  2020-07-31 | mid 1.18883 sp 0.10 | sell 1.18882 | 08:00 07:55 NY mid close 1.18399 sp 0.02 | buy 1.18399 | 0.50 pip | +47.8 pips = +1.184R (stop 40.4 pips)
+  2022-01-27 | mid 1.12194 sp 0.06 | sell 1.12194 | 08:00 07:55 NY mid close 1.11575 sp 0.10 | buy 1.11576 | 0.50 pip | +61.3 pips = +1.992R (stop 30.8 pips)
+  2023-07-31 | mid 1.10145 sp 0.26 | sell 1.10144 | 08:00 07:55 NY mid close 1.10269 sp 0.20 | buy 1.10270 | 0.50 pip | -13.1 pips = -0.330R (stop 39.8 pips)
+  2025-02-28 | mid 1.03880 sp 0.28 | sell 1.03879 | 08:00 07:55 NY mid close 1.04072 sp 0.38 | buy 1.04073 | 0.50 pip | -20.0 pips = -0.541R (stop 36.9 pips)
+
+=== 2019_2026, extra cost 0 pip ===
+MORNING SELL v2 (exact bt4 rules, fixed engine) · fills: bid/ask (full spread once + 0.5 pip commission) · extra cost 0 pip · 2019-2026, halves split at 2023
+  ALL     1937 tr 50.7% won +28.7R, 0.63 pips a trade (0.015R a trade)  random entries beaten 980/1000 => PASS
+  break-even 49.3% · average win 0.53R, loss 0.52R · average stop 41.3 pips · 95% luck range -31R to 87R
+  worst losing stretch -13.8R (2024-01-23 to 2025-06-19) · stops hit 237
+  first half (to 2022) 1016 tr 50.8% won +10.7R, 0.74 pips a trade
+  second half (2023 on) 921 tr 50.6% won +18.0R, 0.51 pips a trade
+  by year: 2019 +0.7R (0.10 pips) · 2020 -2.6R (0.77 pips) · 2021 +8.6R (1.32 pips) · 2022 +4.0R (0.69 pips) · 2023 +11.9R (1.63 pips) · 2024 +2.0R (0.31 pips) · 2025 +2.6R (0.33 pips) · 2026 +1.5R (-0.53 pips)
+
+=== 2019_2026, extra cost 0.5 pip ===
+MORNING SELL v2 (exact bt4 rules, fixed engine) · fills: bid/ask (full spread once + 0.5 pip commission) · extra cost 0.5 pip · 2019-2026, halves split at 2023
+  ALL     1937 tr 50.2% won +2.3R, 0.13 pips a trade (0.001R a trade)  random entries beaten 980/1000 => FAIL
+  break-even 50.1% · average win 0.52R, loss 0.52R · average stop 41.3 pips · 95% luck range -58R to 61R
+  worst losing stretch -18.9R (2024-01-23 to 2025-06-19) · stops hit 237
+  first half (to 2022) 1016 tr 50.1% won -2.9R, 0.24 pips a trade
+  second half (2023 on) 921 tr 50.4% won +5.1R, 0.01 pips a trade
+  by year: 2019 -3.6R (-0.40 pips) · 2020 -5.6R (0.27 pips) · 2021 +4.8R (0.82 pips) · 2022 +1.6R (0.19 pips) · 2023 +8.8R (1.13 pips) · 2024 -2.1R (-0.19 pips) · 2025 -0.3R (-0.17 pips) · 2026 -1.3R (-1.03 pips)
+
+=== 2019_2026, extra cost 1 pip ===
+MORNING SELL v2 (exact bt4 rules, fixed engine) · fills: bid/ask (full spread once + 0.5 pip commission) · extra cost 1 pip · 2019-2026, halves split at 2023
+  ALL     1937 tr 49.4% won -24.2R, -0.37 pips a trade (-0.012R a trade)  random entries beaten 980/1000 => FAIL
+  break-even 50.6% · average win 0.52R, loss 0.53R · average stop 41.3 pips · 95% luck range -84R to 35R
+  worst losing stretch -32.3R (2019-02-15 to 2025-06-19) · stops hit 237
+  first half (to 2022) 1016 tr 49.3% won -16.4R, -0.26 pips a trade
+  second half (2023 on) 921 tr 49.5% won -7.8R, -0.49 pips a trade
+  by year: 2019 -8.0R (-0.90 pips) · 2020 -8.6R (-0.23 pips) · 2021 +0.9R (0.32 pips) · 2022 -0.8R (-0.31 pips) · 2023 +5.6R (0.63 pips) · 2024 -6.2R (-0.69 pips) · 2025 -3.1R (-0.67 pips) · 2026 -4.1R (-1.53 pips)
+
+=== 2012_2018, extra cost 0 pip ===
+MORNING SELL v2 (exact bt4 rules, fixed engine) · fills: bid/ask (full spread once + 0.5 pip commission) · extra cost 0 pip · 2012-2018, halves split at 2016
+  ALL     1804 tr 51.6% won +98.4R, 2.83 pips a trade (0.055R a trade)  random entries beaten 1000/1000 => PASS
+  break-even 46.2% · average win 0.55R, loss 0.48R · average stop 52.3 pips · 95% luck range 43R to 151R
+  worst losing stretch -12.1R (2012-07-24 to 2013-05-29) · stops hit 198
+  first half (to 2015) 1021 tr 51.0% won +56.4R, 2.91 pips a trade
+  second half (2016 on) 783 tr 52.2% won +42.0R, 2.72 pips a trade
+  by year: 2012 +13.3R (3.65 pips) · 2013 +7.7R (1.14 pips) · 2014 +17.2R (2.78 pips) · 2015 +18.2R (4.14 pips) · 2016 +9.1R (2.19 pips) · 2017 +14.9R (2.48 pips) · 2018 +16.0R (3.17 pips)
+
+=== 2012_2018, extra cost 0.5 pip ===
+MORNING SELL v2 (exact bt4 rules, fixed engine) · fills: bid/ask (full spread once + 0.5 pip commission) · extra cost 0.5 pip · 2012-2018, halves split at 2016
+  ALL     1804 tr 51.2% won +79.8R, 2.33 pips a trade (0.044R a trade)  random entries beaten 1000/1000 => PASS
+  break-even 46.9% · average win 0.55R, loss 0.48R · average stop 52.3 pips · 95% luck range 24R to 132R
+  worst losing stretch -14.0R (2012-07-24 to 2013-05-29) · stops hit 198
+  first half (to 2015) 1021 tr 50.6% won +46.5R, 2.41 pips a trade
+  second half (2016 on) 783 tr 51.9% won +33.3R, 2.22 pips a trade
+  by year: 2012 +11.4R (3.15 pips) · 2013 +5.1R (0.64 pips) · 2014 +13.9R (2.28 pips) · 2015 +16.1R (3.64 pips) · 2016 +6.1R (1.69 pips) · 2017 +12.0R (1.98 pips) · 2018 +13.2R (2.67 pips)
+
+=== 2012_2018, extra cost 1 pip ===
+MORNING SELL v2 (exact bt4 rules, fixed engine) · fills: bid/ask (full spread once + 0.5 pip commission) · extra cost 1 pip · 2012-2018, halves split at 2016
+  ALL     1804 tr 50.6% won +61.1R, 1.83 pips a trade (0.034R a trade)  random entries beaten 1000/1000 => PASS
+  break-even 47.3% · average win 0.54R, loss 0.49R · average stop 52.3 pips · 95% luck range 5R to 114R
+  worst losing stretch -15.8R (2012-07-24 to 2013-05-29) · stops hit 198
+  first half (to 2015) 1021 tr 50.2% won +36.6R, 1.91 pips a trade
+  second half (2016 on) 783 tr 51.1% won +24.5R, 1.72 pips a trade
+  by year: 2012 +9.4R (2.65 pips) · 2013 +2.5R (0.14 pips) · 2014 +10.6R (1.78 pips) · 2015 +14.1R (3.14 pips) · 2016 +3.2R (1.19 pips) · 2017 +9.0R (1.48 pips) · 2018 +10.4R (2.17 pips)

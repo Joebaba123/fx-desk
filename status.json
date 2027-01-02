@@ -1,0 +1,48 @@
+{
+ "at": "2027-01-02T15:46:13.429Z",
+ "runStarted": "2027-01-02T15:16:56.949Z",
+ "aplusOnly": true,
+ "target": "discord",
+ "pairs": [
+  {
+   "k": "EURUSD",
+   "last5m": "01-01T21:55",
+   "feed": "kraken",
+   "ready": true,
+   "err": null,
+   "open": null,
+   "pending": false,
+   "aplusNow": "sell",
+   "fvgs": 0
+  },
+  {
+   "k": "GBPUSD",
+   "last5m": "01-01T21:55",
+   "feed": "kraken",
+   "ready": true,
+   "err": null,
+   "open": null,
+   "pending": false,
+   "aplusNow": "sell",
+   "fvgs": 0
+  },
+  {
+   "k": "USDJPY",
+   "last5m": "01-01T21:55",
+   "feed": "yahoo",
+   "ready": true,
+   "err": null,
+   "open": null,
+   "pending": false,
+   "aplusNow": "buy",
+   "fvgs": 0
+  }
+ ],
+ "log": [
+  "2027-01-02T15:17:13Z OANDA archive loaded: EURUSD 1205, GBPUSD 1205, USDJPY 1205",
+  "2027-01-02T15:17:22Z pinged trades restored",
+  "2027-01-02T15:17:22Z site opened in background mode",
+  "2027-01-02T15:17:23Z phones with notifications: 1",
+  "2027-01-02T15:30:48Z alive [{\"k\":\"EURUSD\",\"last5m\":\"01-01T21:55\",\"feed\":\"kraken\",\"ready\":true,\"err\":null,\"open\":null,\"pending\":false,\"aplusNow\":\"sell\",\"fvgs\":0},{\"k\":\"GBPUSD\",\"last5m\":\"01-01T21:55\",\"feed\":\"kraken\",\"ready\":true,\"err\":null,\"open\":null,\"pending\":false,\"aplusNow\":\"sell\",\"fvgs\":0},{\"k\":\"USDJPY\",\"last5m\":\"01-01T21:55\",\"feed\":\"yahoo\",\"ready\":true,\"err\":null,\"open\":null,\"pending\":false,\"aplusNow\":\"buy\",\"fvgs\":0}]"
+ ]
+}
